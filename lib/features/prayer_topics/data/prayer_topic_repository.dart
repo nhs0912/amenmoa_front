@@ -1,0 +1,216 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../domain/prayer_topic.dart';
+
+class PrayerTopicFailure implements Exception {
+  const PrayerTopicFailure(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+abstract interface class PrayerTopicRepository {
+  bool get isAvailable;
+  Future<List<PrayerTopic>> loadTopics();
+  Future<List<PrayerPerson>> loadFriends();
+  Future<List<PrayerPerson>> searchMembers(String query);
+  Future<PrayerTopic> createTopic(
+    PrayerTopic topic, {
+    required String requestId,
+  });
+}
+
+abstract interface class PrayerSharedTopicRepository {
+  Future<List<PrayerTopic>> loadSharedTopics();
+}
+
+abstract interface class PrayerFriendshipRepository {
+  Future<List<PrayerPerson>> loadFriendRequests();
+  Future<void> requestFriend(String userId);
+  Future<void> acceptFriend(String requesterId);
+}
+
+abstract interface class PrayerMemberRepository {
+  Future<PrayerPerson> loadMyProfile();
+  Future<PrayerPerson> updateMyName(String name);
+}
+
+class UnavailablePrayerTopicRepository implements PrayerTopicRepository {
+  const UnavailablePrayerTopicRepository();
+  static const message = '로그인 후 기도제목을 저장하고 친구와 함께 기도할 수 있어요.';
+  static const _failure = PrayerTopicFailure(message);
+  @override
+  bool get isAvailable => false;
+  @override
+  Future<List<PrayerTopic>> loadTopics() async => throw _failure;
+  @override
+  Future<List<PrayerPerson>> loadFriends() async => throw _failure;
+  @override
+  Future<List<PrayerPerson>> searchMembers(String query) async =>
+      throw _failure;
+  @override
+  Future<PrayerTopic> createTopic(
+    PrayerTopic topic, {
+    required String requestId,
+  }) async => throw _failure;
+}
+
+/// Domain data goes through amenmoa-back. Supabase only supplies the login token.
+class ApiPrayerTopicRepository
+    implements
+        PrayerTopicRepository,
+        PrayerSharedTopicRepository,
+        PrayerFriendshipRepository,
+        PrayerMemberRepository {
+  ApiPrayerTopicRepository({
+    required this.baseUri,
+    required this.accessToken,
+    required this.isSignedIn,
+    http.Client? httpClient,
+  }) : _client = httpClient ?? http.Client();
+
+  final Uri baseUri;
+  final Future<String?> Function() accessToken;
+  final bool Function() isSignedIn;
+  final http.Client _client;
+
+  @override
+  bool get isAvailable => isSignedIn();
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+  }) async {
+    if (!isAvailable) throw const PrayerTopicFailure('로그인 후 다시 시도해 주세요.');
+    try {
+      final token = await accessToken();
+      if (token == null || token.isEmpty) {
+        throw const PrayerTopicFailure('로그인 시간이 만료됐어요. 다시 로그인해 주세요.');
+      }
+      final prefix = baseUri.path.replaceFirst(RegExp(r'/$'), '');
+      final uri = baseUri.replace(
+        path: '$prefix/api/$path',
+        queryParameters: query,
+      );
+      final request = http.Request(method, uri)
+        ..headers['Authorization'] = 'Bearer $token'
+        ..headers['Accept'] = 'application/json';
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode(body);
+      }
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 20));
+      final response = await http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 20));
+      dynamic data;
+      try {
+        data = response.body.isEmpty
+            ? null
+            : jsonDecode(utf8.decode(response.bodyBytes));
+      } on FormatException {
+        throw const PrayerTopicFailure('서버 응답을 확인하지 못했어요. API 연결 주소를 확인해 주세요.');
+      }
+      if (response.statusCode == 401) {
+        throw const PrayerTopicFailure('로그인 시간이 만료됐어요. 다시 로그인해 주세요.');
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final message = data is Map ? data['message'] : null;
+        throw PrayerTopicFailure(
+          message is String ? message : '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        );
+      }
+      return data;
+    } on PrayerTopicFailure {
+      rethrow;
+    } on TimeoutException {
+      throw const PrayerTopicFailure(
+        '서버 응답이 늦어지고 있어요. 다시 저장해도 같은 요청은 중복으로 추가되지 않아요.',
+      );
+    } catch (_) {
+      throw const PrayerTopicFailure(
+        '서버에 연결하지 못했어요. amenmoa-back 실행과 네트워크 연결을 확인해 주세요.',
+      );
+    }
+  }
+
+  List<PrayerPerson> _people(dynamic rows) => (rows as List)
+      .map((row) => PrayerPerson.fromJson(Map<String, dynamic>.from(row)))
+      .toList();
+
+  @override
+  Future<List<PrayerTopic>> loadTopics() async {
+    final rows = await _request('GET', 'prayer-topics');
+    return (rows as List)
+        .map((row) => PrayerTopic.fromJson(Map<String, dynamic>.from(row)))
+        .toList();
+  }
+
+  @override
+  Future<List<PrayerTopic>> loadSharedTopics() async {
+    final rows = await _request('GET', 'prayer-topics/shared');
+    return (rows as List)
+        .map((row) => PrayerTopic.fromJson(Map<String, dynamic>.from(row)))
+        .toList();
+  }
+
+  @override
+  Future<List<PrayerPerson>> loadFriends() async =>
+      _people(await _request('GET', 'friends'));
+
+  @override
+  Future<List<PrayerPerson>> searchMembers(String query) async {
+    if (query.trim().isEmpty) return [];
+    return _people(
+      await _request('GET', 'members', query: {'query': query.trim()}),
+    );
+  }
+
+  @override
+  Future<PrayerTopic> createTopic(
+    PrayerTopic topic, {
+    required String requestId,
+  }) async => PrayerTopic.fromJson(
+    Map<String, dynamic>.from(
+      await _request(
+        'POST',
+        'prayer-topics',
+        body: {'requestId': requestId, 'topic': topic.toJson()},
+      ),
+    ),
+  );
+
+  @override
+  Future<List<PrayerPerson>> loadFriendRequests() async =>
+      _people(await _request('GET', 'friends/requests'));
+
+  @override
+  Future<void> requestFriend(String userId) async =>
+      _request('POST', 'friends/requests', body: {'userId': userId});
+
+  @override
+  Future<void> acceptFriend(String requesterId) async => _request(
+    'POST',
+    'friends/requests/${Uri.encodeComponent(requesterId)}/accept',
+  );
+
+  @override
+  Future<PrayerPerson> loadMyProfile() async => PrayerPerson.fromJson(
+    Map<String, dynamic>.from(await _request('GET', 'me')),
+  );
+
+  @override
+  Future<PrayerPerson> updateMyName(String name) async => PrayerPerson.fromJson(
+    Map<String, dynamic>.from(
+      await _request('PATCH', 'me', body: {'name': name.trim()}),
+    ),
+  );
+
+  void dispose() => _client.close();
+}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:amenmoa_front/features/auth/data/secure_session_storage.dart';
@@ -72,7 +73,7 @@ class MemoryPkceStorage extends GotrueAsyncStorage {
 }
 
 class AuthFixture {
-  AuthFixture() {
+  AuthFixture({Future<void> Function(String)? syncProfile}) {
     httpClient = MockClient((request) => route(request));
     client = SupabaseClient(
       'https://project.supabase.co',
@@ -84,7 +85,11 @@ class AuthFixture {
       ),
     );
     storage = SecureSessionStorage(storageKey: storageKey);
-    repository = SupabaseEmailAuthRepository(client: client, storage: storage);
+    repository = SupabaseEmailAuthRepository(
+      client: client,
+      storage: storage,
+      syncProfile: syncProfile,
+    );
   }
 
   late final MockClient httpClient;
@@ -112,6 +117,35 @@ class AuthFixture {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  test(
+    'profile sync is nonblocking, coalesces overlapping calls, and retries',
+    () async {
+      final sent = <String>[];
+      final firstSync = Completer<void>();
+      final fixture = AuthFixture(
+        syncProfile: (token) async {
+          sent.add(token);
+          if (sent.length == 1) await firstSync.future;
+          throw http.ClientException('test API unavailable');
+        },
+      );
+      addTearDown(fixture.dispose);
+
+      final signedIn = await fixture.signIn();
+      final restored = await fixture.repository.restoreSession();
+      expect(signedIn.userId, testUserId);
+      expect(restored?.userId, testUserId);
+      final currentToken = fixture.client.auth.currentSession?.accessToken;
+      expect(currentToken, isNotNull);
+      expect(sent, [currentToken]);
+
+      firstSync.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect((await fixture.repository.restoreSession())?.userId, testUserId);
+      expect(sent, [currentToken, currentToken]);
+    },
+  );
 
   test('signup stays signed out until verified email session is securely persisted', () async {
     final fixture = AuthFixture();

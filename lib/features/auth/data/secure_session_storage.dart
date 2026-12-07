@@ -3,6 +3,12 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+const authSecureStorage = FlutterSecureStorage(
+  iOptions: IOSOptions(
+    accessibility: KeychainAccessibility.first_unlock_this_device,
+  ),
+);
+
 /// Persists tokens in Keychain/Keystore-backed storage rather than app prefs.
 /// On web the platform implementation requires HTTPS or localhost and uses
 /// browser storage; it cannot offer native Keychain isolation from page scripts.
@@ -10,13 +16,7 @@ class SecureSessionStorage extends LocalStorage {
   SecureSessionStorage({
     required this.storageKey,
     FlutterSecureStorage? storage,
-  }) : _storage =
-           storage ??
-           const FlutterSecureStorage(
-             iOptions: IOSOptions(
-               accessibility: KeychainAccessibility.first_unlock_this_device,
-             ),
-           );
+  }) : _storage = storage ?? authSecureStorage;
 
   final String storageKey;
   final FlutterSecureStorage _storage;

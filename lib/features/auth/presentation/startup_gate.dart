@@ -304,7 +304,10 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         userId: _session?.userId,
         accountEmail: _session?.email,
         accountNickname: _session?.nickname,
-        onEditNickname: _session == null ? null : _openNicknameEditor,
+        onEditNickname:
+            _session != null && widget.sessionRepository is NicknameRepository
+            ? _openNicknameEditor
+            : null,
         signingOut: _signingOut,
         onExitToLogin: _exitToLogin,
       );
@@ -314,7 +317,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       onRetry: _restore,
       onBrowse: () => setState(() => _guest = true),
       onEmailLogin: () => _openEmailPage(signUp: false),
-      onEmailSignUp: () => _openEmailPage(signUp: true),
+      onEmailSignUp: _emailAuth.supportsSignup
+          ? () => _openEmailPage(signUp: true)
+          : null,
     );
   }
 }
@@ -387,7 +392,7 @@ class LoginScreen extends StatelessWidget {
   final VoidCallback onBrowse;
   final VoidCallback onRetry;
   final VoidCallback onEmailLogin;
-  final VoidCallback onEmailSignUp;
+  final VoidCallback? onEmailSignUp;
   final String? error;
 
   @override
@@ -436,9 +441,11 @@ class LoginScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-              const Text(
-                '이메일로 가입하거나 로그인해 주세요.',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              Text(
+                onEmailSignUp == null
+                    ? '등록된 계정으로 로그인해 주세요.'
+                    : '이메일로 가입하거나 로그인해 주세요.',
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -446,28 +453,32 @@ class LoginScreen extends StatelessWidget {
                 style: TextStyle(color: Color(0xFF6C7E74), height: 1.6),
               ),
               const SizedBox(height: 20),
-              const _LoginOption(
-                label: '카카오톡으로 계속하기',
-                icon: Icons.chat_bubble_outline,
-              ),
-              const SizedBox(height: 10),
-              const _LoginOption(
-                label: 'Google로 계속하기',
-                icon: Icons.account_circle_outlined,
-              ),
-              const SizedBox(height: 10),
-              const _LoginOption(label: 'Apple로 계속하기', icon: Icons.apple),
-              const SizedBox(height: 10),
+              if (onEmailSignUp != null) ...[
+                const _LoginOption(
+                  label: '카카오톡으로 계속하기',
+                  icon: Icons.chat_bubble_outline,
+                ),
+                const SizedBox(height: 10),
+                const _LoginOption(
+                  label: 'Google로 계속하기',
+                  icon: Icons.account_circle_outlined,
+                ),
+                const SizedBox(height: 10),
+                const _LoginOption(label: 'Apple로 계속하기', icon: Icons.apple),
+                const SizedBox(height: 10),
+              ],
               _LoginOption(
                 label: '이메일로 로그인',
                 icon: Icons.mail_outline,
                 onPressed: onEmailLogin,
               ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: onEmailSignUp,
-                child: const Text('이메일로 가입'),
-              ),
+              if (onEmailSignUp != null) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: onEmailSignUp,
+                  child: const Text('이메일로 가입'),
+                ),
+              ],
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16),
                 child: Divider(),

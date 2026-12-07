@@ -139,22 +139,25 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
               busy: _busy,
               onPressed: _submit,
             ),
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
-                        builder: (_) => EmailSignUpPage(
-                          repository: widget.repository,
-                          onAuthenticated: widget.onAuthenticated,
-                          initialEmail: _email.text.trim(),
-                          availabilityChecker: widget.emailAvailabilityChecker,
+            if (widget.repository.supportsSignup) ...[
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).pushReplacement(
+                        MaterialPageRoute<void>(
+                          builder: (_) => EmailSignUpPage(
+                            repository: widget.repository,
+                            onAuthenticated: widget.onAuthenticated,
+                            initialEmail: _email.text.trim(),
+                            availabilityChecker:
+                                widget.emailAvailabilityChecker,
+                          ),
                         ),
                       ),
-                    ),
-              child: const Text('처음이신가요? 이메일로 가입'),
-            ),
+                child: const Text('처음이신가요? 이메일로 가입'),
+              ),
+            ],
           ],
         ),
       ),

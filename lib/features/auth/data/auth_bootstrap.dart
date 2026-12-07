@@ -1,13 +1,27 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/session_repository.dart';
 import 'secure_session_storage.dart';
+import 'spring_email_auth_repository.dart';
 import 'supabase_email_auth_repository.dart';
 
 /// Public, app-side configuration only. Never pass a Supabase secret/service key.
 Future<SessionRepository> createSessionRepository() async {
+  const mode = String.fromEnvironment('AUTH_MODE', defaultValue: 'supabase');
+  final apiOrigin = _configuredApiOrigin();
+  if (mode == 'spring') {
+    if (apiOrigin == null) {
+      return const _UnavailableAuthRepository('Spring 인증 서버의 주소를 확인해 주세요.');
+    }
+    return SpringEmailAuthRepository(apiOrigin: apiOrigin);
+  }
+  if (mode != 'supabase') {
+    return const _UnavailableAuthRepository('인증 서비스 모드 설정을 확인해 주세요.');
+  }
   const url = String.fromEnvironment(
     'SUPABASE_URL',
     defaultValue: 'https://hgytwbzapltumfdyqkkw.supabase.co',
@@ -52,6 +66,7 @@ Future<SessionRepository> createSessionRepository() async {
     return SupabaseEmailAuthRepository(
       client: supabase.client,
       storage: storage,
+      syncProfile: apiOrigin == null ? null : _profileSync(apiOrigin),
       emailVerificationMethod: verificationMethod == 'code'
           ? EmailVerificationMethod.code
           : EmailVerificationMethod.link,
@@ -61,6 +76,43 @@ Future<SessionRepository> createSessionRepository() async {
       '안전한 로그인 저장소를 열지 못했어요. 앱을 다시 실행해 주세요.',
     );
   }
+}
+
+Uri? _configuredApiOrigin() {
+  const baseUrl = String.fromEnvironment('API_BASE_URL');
+  Uri? origin;
+  if (baseUrl.isNotEmpty) {
+    origin = Uri.tryParse(baseUrl);
+  } else if (kIsWeb && Uri.base.hasAuthority) {
+    origin = Uri.parse(Uri.base.origin);
+  }
+  return origin != null && isSpringApiOrigin(origin) ? origin : null;
+}
+
+Future<void> Function(String) _profileSync(Uri origin) {
+  final client = http.Client();
+  return (accessToken) async {
+    final request = http.Request('GET', origin.resolve('/api/v1/me'))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $accessToken'
+      ..headers['Accept'] = 'application/json';
+    final response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 5));
+    if (response.statusCode != 200) {
+      debugPrint(
+        'Amenmoa profile synchronization returned HTTP ${response.statusCode}.',
+      );
+    } else if (!(response.headers['content-type']?.startsWith(
+          'application/json',
+        ) ??
+        false)) {
+      debugPrint(
+        'Amenmoa profile synchronization did not receive a JSON response.',
+      );
+    }
+  };
 }
 
 bool _isPublicKey(String key) {

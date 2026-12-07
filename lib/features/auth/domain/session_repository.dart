@@ -43,7 +43,6 @@ abstract interface class SessionRepository {
   Future<void> signOut();
 }
 
-/// Email verification is required before a session can be returned.
 abstract interface class EmailAuthRepository implements SessionRepository {
   bool get isConfigured;
   Stream<AppSession?> get sessionChanges;
@@ -61,6 +60,10 @@ abstract interface class EmailAuthRepository implements SessionRepository {
   });
   Future<void> resendVerificationEmail({required String email});
 }
+
+/// A provider that supports signing in with an existing account only.
+abstract interface class SignInOnlyAuthRepository
+    implements EmailAuthRepository {}
 
 class AuthFailure implements Exception {
   const AuthFailure(this.message);
@@ -113,6 +116,8 @@ abstract interface class EmailVerificationPolicy {
 }
 
 extension EmailAuthVerificationPolicy on EmailAuthRepository {
+  bool get supportsSignup => this is! SignInOnlyAuthRepository;
+
   EmailVerificationMethod get verificationMethod =>
       this is EmailVerificationPolicy
       ? (this as EmailVerificationPolicy).emailVerificationMethod

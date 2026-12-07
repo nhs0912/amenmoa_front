@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/session_repository.dart';
@@ -15,13 +16,16 @@ class SupabaseEmailAuthRepository
     required this.client,
     required this.storage,
     this.emailVerificationMethod = EmailVerificationMethod.code,
+    this.syncProfile,
   });
 
   final SupabaseClient client;
   final SecureSessionStorage storage;
+  final Future<void> Function(String accessToken)? syncProfile;
   @override
   final EmailVerificationMethod emailVerificationMethod;
   bool _allowSessionEvents = false;
+  final _syncingProfiles = <String>{};
   static const _requestTimeout = Duration(seconds: 10);
 
   @override
@@ -179,7 +183,24 @@ class SupabaseEmailAuthRepository
       throw const AuthFailure('로그인 정보를 안전하게 저장하지 못했어요. 다시 시도해 주세요.');
     }
     _allowSessionEvents = true;
+    final sync = syncProfile;
+    if (sync != null && _syncingProfiles.add(user.id)) {
+      unawaited(_syncProfile(sync, sessionWithUser));
+    }
     return result;
+  }
+
+  Future<void> _syncProfile(
+    Future<void> Function(String accessToken) sync,
+    Session session,
+  ) async {
+    try {
+      await sync(session.accessToken);
+    } catch (_) {
+      debugPrint('Amenmoa profile synchronization could not reach the API.');
+    } finally {
+      _syncingProfiles.remove(session.user.id);
+    }
   }
 
   @override
