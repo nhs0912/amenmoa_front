@@ -1,11 +1,10 @@
 import 'package:amenmoa_front/app/theme/app_theme.dart';
-import 'package:amenmoa_front/features/experience/experience.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
+import 'package:amenmoa_front/features/prayer_topics/domain/prayer_topic.dart';
 import 'package:amenmoa_front/features/prayer_topics/presentation/prayer_topic_form.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class _TopicRepository implements PrayerTopicRepository {
   final List<PrayerTopic> saved = [];
@@ -42,15 +41,10 @@ class _TopicRepository implements PrayerTopicRepository {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
-
-  Future<PrayerStore> openForm(
+  Future<void> openForm(
     WidgetTester tester,
     _TopicRepository repository,
   ) async {
-    final store = PrayerStore(userId: 'owner', topicRepository: repository);
-    await store.load();
-    addTearDown(store.dispose);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -60,7 +54,11 @@ void main() {
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
-              onPressed: () => addTopic(context, store),
+              onPressed: () => Navigator.of(context).push<PrayerTopic>(
+                MaterialPageRoute(
+                  builder: (_) => PrayerTopicForm(repository: repository),
+                ),
+              ),
               child: const Text('기도제목 작성'),
             ),
           ),
@@ -69,7 +67,6 @@ void main() {
     );
     await tester.tap(find.text('기도제목 작성'));
     await tester.pumpAndSettle();
-    return store;
   }
 
   Finder field(String label) => find.widgetWithText(TextFormField, label);
@@ -95,7 +92,7 @@ void main() {
     'important event and recurring prayer period save independently',
     (tester) async {
       final repository = _TopicRepository();
-      final store = await openForm(tester, repository);
+      await openForm(tester, repository);
       await fillRequired(tester);
       await tapVisible(tester, '친구만');
       expect(find.text('모든 친구'), findsOneWidget);
@@ -131,7 +128,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(PrayerTopicForm), findsNothing);
-      final saved = store.topics.single;
+      final saved = repository.saved.single;
       expect(saved.id, 'saved-topic');
       expect(saved.dDay, DateTime(2026, 11, 26));
       expect(saved.dDayLabel, '시험 보는 날');
@@ -144,8 +141,6 @@ void main() {
       expect(saved.visibility, '친구만 공개');
       expect(saved.allFriends, isTrue);
       expect(saved.companions, isEmpty);
-      final preferences = await SharedPreferences.getInstance();
-      expect(preferences.getString('account:owner:prayerTopics'), isNull);
       expect(tester.takeException(), isNull);
     },
   );
@@ -154,13 +149,12 @@ void main() {
     tester,
   ) async {
     final repository = _TopicRepository()..failNextSave = true;
-    final store = await openForm(tester, repository);
+    await openForm(tester, repository);
     await fillRequired(tester);
     await tester.tap(find.text('기도제목 저장'));
     await tester.pumpAndSettle();
     expect(find.byType(PrayerTopicForm), findsOneWidget);
     expect(find.text('저장 연결이 끊겼어요.'), findsOneWidget);
-    expect(store.topics, isEmpty);
     expect(repository.saved, isEmpty);
     expect(find.text('시험을 준비하는 마음'), findsOneWidget);
     expect(find.text('평안한 마음으로 준비하도록 기도해요.'), findsOneWidget);
@@ -171,7 +165,6 @@ void main() {
     expect(repository.requestIds[1], repository.requestIds[0]);
     expect(repository.submitted[1].toJson(), repository.submitted[0].toJson());
     expect(repository.saved, hasLength(1));
-    expect(store.topics, hasLength(1));
     expect(find.byType(PrayerTopicForm), findsNothing);
     expect(tester.takeException(), isNull);
   });
