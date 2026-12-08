@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -97,19 +98,26 @@ class SpringEmailAuthRepository implements SignInOnlyAuthRepository {
   Future<void> signOut() => _serialize(() async {
     final stored = await _loadTokens();
     if (stored == null) return;
-    http.Response? response;
-    if (!stored.isExpired) {
-      response = await _request('POST', '/auth/logout', tokens: stored);
+    try {
+      if (!stored.isExpired) {
+        final response = await _request('POST', '/auth/logout', tokens: stored);
+        if (response.statusCode != 401) return;
+      }
+      final renewed = await _refresh(stored, persist: false);
+      if (renewed != null) {
+        await _request('POST', '/auth/logout', tokens: renewed);
+      }
+    } on TimeoutException {
+      // Keep logout usable when the server cannot be reached.
+    } on http.ClientException {
+      // The device can still end its local session offline.
+    } on AuthFailure {
+      // The server could not renew the session for revocation.
+    } on FormatException {
+      // The server did not provide usable credentials for revocation.
+    } finally {
+      await _clearTokens();
     }
-    if (response == null || response.statusCode == 401) {
-      final renewed = await _refresh(stored);
-      if (renewed == null) return;
-      response = await _request('POST', '/auth/logout', tokens: renewed);
-    }
-    if (response.statusCode != 204 && response.statusCode != 401) {
-      throw _invalidResponse;
-    }
-    await _clearTokens();
   });
 
   @override
@@ -149,19 +157,22 @@ class SpringEmailAuthRepository implements SignInOnlyAuthRepository {
     );
   }
 
-  Future<_SpringTokens?> _refresh(_SpringTokens tokens) async {
+  Future<_SpringTokens?> _refresh(
+    _SpringTokens tokens, {
+    bool persist = true,
+  }) async {
     final response = await _request(
       'POST',
       '/auth/refresh',
       body: {'refreshToken': tokens.refreshToken},
     );
     if (response.statusCode == 401) {
-      await _clearTokens();
+      if (persist) await _clearTokens();
       return null;
     }
     final renewed = _SpringTokens.fromResponse(_readJson(response));
     // The server has invalidated the previous refresh token at this point.
-    await _saveTokens(renewed);
+    if (persist) await _saveTokens(renewed);
     return renewed;
   }
 

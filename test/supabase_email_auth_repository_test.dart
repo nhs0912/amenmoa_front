@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:amenmoa_front/features/auth/data/secure_session_storage.dart';
 import 'package:amenmoa_front/features/auth/data/supabase_email_auth_repository.dart';
+import 'package:amenmoa_front/features/auth/data/supabase_password_login_api.dart';
 import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +74,11 @@ class MemoryPkceStorage extends GotrueAsyncStorage {
 }
 
 class AuthFixture {
-  AuthFixture({Future<void> Function(String)? syncProfile}) {
+  AuthFixture({
+    Future<void> Function(String)? syncProfile,
+    SupabasePasswordLoginApi? passwordLoginApi,
+    Future<void> Function(String, String)? registerSpringPassword,
+  }) {
     httpClient = MockClient((request) => route(request));
     client = SupabaseClient(
       'https://project.supabase.co',
@@ -89,6 +94,8 @@ class AuthFixture {
       client: client,
       storage: storage,
       syncProfile: syncProfile,
+      passwordLoginApi: passwordLoginApi,
+      registerSpringPassword: registerSpringPassword,
     );
   }
 
@@ -146,6 +153,113 @@ void main() {
       expect(sent, [currentToken, currentToken]);
     },
   );
+
+  test(
+    'Spring-backed password sign-in restores the Supabase session',
+    () async {
+      final server = MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(
+          request.url.toString(),
+          'https://app.example/api/v1/auth/supabase/login',
+        );
+        expect(request.followRedirects, isFalse);
+        expect(jsonDecode(request.body), {
+          'email': testEmail,
+          'password': testPassword,
+        });
+        return response({
+          ...sessionJson(),
+          'spring_credential_status': 'email_conflict',
+        });
+      });
+      addTearDown(server.close);
+      final fixture = AuthFixture(
+        passwordLoginApi: SupabasePasswordLoginApi(
+          Uri.parse('https://app.example'),
+          client: server,
+        ),
+      );
+      addTearDown(fixture.dispose);
+      fixture.route = (request) async {
+        if (request.url.path.endsWith('/user')) return response(userJson());
+        throw StateError('A second sign-in should never be sent to Supabase');
+      };
+
+      final signedIn = await fixture.signIn();
+      expect(signedIn.userId, testUserId);
+      expect(signedIn.signInNotice, contains('관리자에게 문의해 주세요'));
+      final saved = (await fixture.storage.accessToken())!;
+      expect(saved, isNot(contains(testPassword)));
+      expect(saved, isNot(contains('spring_credential_status')));
+
+      final restored = await fixture.repository.restoreSession();
+      expect(restored?.userId, testUserId);
+      expect(restored?.signInNotice, isNull);
+    },
+  );
+
+  test('Spring login errors do not install a session or fall back', () async {
+    final server = MockClient((request) async => response({}, 503));
+    addTearDown(server.close);
+    final fixture = AuthFixture(
+      passwordLoginApi: SupabasePasswordLoginApi(
+        Uri.parse('https://app.example'),
+        client: server,
+      ),
+    );
+    addTearDown(fixture.dispose);
+    fixture.route = (_) async => fail('The server error must be surfaced');
+
+    await expectLater(fixture.signIn(), throwsA(isA<AuthFailure>()));
+    expect(fixture.client.auth.currentSession, isNull);
+    expect(await fixture.storage.accessToken(), isNull);
+  });
+
+  test(
+    'manual password setup is reserved for social accounts without email login',
+    () async {
+      final fixture = AuthFixture(registerSpringPassword: (_, _) async {});
+      addTearDown(fixture.dispose);
+      var providers = ['google'];
+      fixture.route = (_) async {
+        final session = sessionJson();
+        final user = session['user'] as Map<String, dynamic>;
+        user['app_metadata'] = {'provider': 'google', 'providers': providers};
+        return response(session);
+      };
+      await fixture.signIn();
+      expect(fixture.repository.supportsSpringPassword, isTrue);
+
+      providers = ['google', 'email'];
+      await fixture.signIn();
+      expect(fixture.repository.supportsSpringPassword, isFalse);
+    },
+  );
+
+  test('a restore already verifying the user cannot undo logout', () async {
+    final fixture = AuthFixture();
+    addTearDown(fixture.dispose);
+    await fixture.signIn();
+    final lookupStarted = Completer<void>();
+    final lookup = Completer<http.Response>();
+    fixture.route = (request) async {
+      if (request.url.path.endsWith('/user')) {
+        lookupStarted.complete();
+        return lookup.future;
+      }
+      if (request.url.path.endsWith('/logout')) return response({});
+      throw StateError('Unexpected test request: ${request.url.path}');
+    };
+
+    final restore = fixture.repository.restoreSession();
+    await lookupStarted.future;
+    await fixture.repository.signOut();
+    lookup.complete(response(userJson()));
+    expect(await restore, isNull);
+    expect(fixture.client.auth.currentSession, isNull);
+    expect(await fixture.storage.accessToken(), isNull);
+  });
 
   test('signup stays signed out until verified email session is securely persisted', () async {
     final fixture = AuthFixture();

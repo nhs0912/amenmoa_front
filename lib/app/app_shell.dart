@@ -16,7 +16,7 @@ class AppShell extends StatefulWidget {
     this.onEditSpringPassword,
     this.signingOut = false,
   });
-  final VoidCallback? onExitToLogin;
+  final Future<void> Function()? onExitToLogin;
   final String? userId;
   final String? accountEmail;
   final String? accountNickname;

@@ -1305,7 +1305,7 @@ class ProfileScreen extends StatelessWidget {
     this.signingOut = false,
   });
   final PrayerStore store;
-  final VoidCallback? onExitToLogin;
+  final Future<void> Function()? onExitToLogin;
   final String? accountEmail;
   final String? nickname;
   final VoidCallback? onEditNickname;
@@ -1357,6 +1357,19 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
       ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.settings_outlined),
+        title: const Text('설정'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openPage(
+          context,
+          _SettingsPage(
+            store: store,
+            onSignOut: authenticated ? onExitToLogin : null,
+          ),
+        ),
+      ),
+      ListTile(
         title: const Text('내 그룹'),
         trailing: Text('${store.groups.length}개'),
         onTap: () => openPage(
@@ -1380,48 +1393,19 @@ class ProfileScreen extends StatelessWidget {
         onPressed: () => addTopic(context, store),
         child: const Text('기도제목 추가'),
       ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('모임 알림 수신 선호'),
-        subtitle: const Text('기기에 선호만 저장 · 알림 전송 연결 전'),
-        value: store.reminders,
-        onChanged: (v) {
-          store.reminders = v;
-          unawaited(store.save());
-        },
-      ),
-      heading('글씨 크기'),
-      SegmentedButton<double>(
-        segments: const [
-          ButtonSegment(value: 1, label: Text('기본')),
-          ButtonSegment(value: 1.2, label: Text('크게')),
-          ButtonSegment(value: 1.4, label: Text('더 크게')),
-        ],
-        selected: {store.textScale},
-        onSelectionChanged: (v) {
-          store.textScale = v.first;
-          unawaited(store.save());
-        },
-      ),
       if (onEditSpringPassword != null)
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.lock_outline),
-          title: const Text('전환용 비밀번호'),
+          title: const Text('이메일 로그인 비밀번호'),
           trailing: const Icon(Icons.chevron_right),
           onTap: signingOut ? null : onEditSpringPassword,
         ),
-      if (onExitToLogin != null)
+      if (!authenticated && onExitToLogin != null)
         OutlinedButton.icon(
-          onPressed: signingOut ? null : onExitToLogin,
-          icon: Icon(authenticated ? Icons.logout : Icons.login),
-          label: Text(
-            signingOut
-                ? '로그아웃 중'
-                : authenticated
-                ? '로그아웃'
-                : '로그인 화면으로',
-          ),
+          onPressed: onExitToLogin,
+          icon: const Icon(Icons.login),
+          label: const Text('로그인 화면으로'),
         ),
       Paper(
         color: sage,
@@ -1432,6 +1416,82 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+class _SettingsPage extends StatefulWidget {
+  const _SettingsPage({required this.store, this.onSignOut});
+
+  final PrayerStore store;
+  final Future<void> Function()? onSignOut;
+
+  @override
+  State<_SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<_SettingsPage> {
+  bool _signingOut = false;
+
+  Future<void> _signOut() async {
+    final signOut = widget.onSignOut;
+    if (_signingOut || signOut == null) return;
+    setState(() => _signingOut = true);
+    try {
+      await signOut();
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.store,
+    builder: (context, _) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(
+          MediaQuery.textScalerOf(context).scale(1) * widget.store.textScale,
+        ),
+      ),
+      child: DetailScaffold(
+        title: '설정',
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('모임 알림 수신 선호'),
+              subtitle: const Text('기기에 선호만 저장 · 알림 전송 연결 전'),
+              value: widget.store.reminders,
+              onChanged: (v) {
+                widget.store.reminders = v;
+                unawaited(widget.store.save());
+              },
+            ),
+            heading('글씨 크기'),
+            SegmentedButton<double>(
+              segments: const [
+                ButtonSegment(value: 1, label: Text('기본')),
+                ButtonSegment(value: 1.2, label: Text('크게')),
+                ButtonSegment(value: 1.4, label: Text('더 크게')),
+              ],
+              selected: {widget.store.textScale},
+              onSelectionChanged: (v) {
+                widget.store.textScale = v.first;
+                unawaited(widget.store.save());
+              },
+            ),
+            if (widget.onSignOut != null) ...[
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: _signingOut ? null : _signOut,
+                icon: const Icon(Icons.logout),
+                label: Text(_signingOut ? '로그아웃 중' : '로그아웃'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
   );
 }
 

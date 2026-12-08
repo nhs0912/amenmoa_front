@@ -26,6 +26,7 @@ class FakeEmailAuthRepository implements EmailAuthRepository {
   Future<void> Function(String, String)? onSignUp;
   Future<AppSession> Function(String, String)? onVerify;
   Future<void> Function(String)? onResend;
+  Future<void> Function()? onSignOut;
   int restoreCalls = 0;
   int signInCalls = 0;
   int signUpCalls = 0;
@@ -86,6 +87,7 @@ class FakeEmailAuthRepository implements EmailAuthRepository {
   @override
   Future<void> signOut() async {
     signOutCalls++;
+    await onSignOut?.call();
     savedSession = null;
     changes.add(null);
   }
@@ -100,13 +102,16 @@ class FakeLinkEmailAuthRepository extends FakeEmailAuthRepository
       EmailVerificationMethod.link;
 }
 
-AppSession verifiedSession({Duration lifetime = const Duration(hours: 1)}) =>
-    AppSession(
-      userId: 'verified-email-user',
-      email: 'seoyun@example.com',
-      nickname: '서윤',
-      expiresAt: DateTime.now().add(lifetime),
-    );
+AppSession verifiedSession({
+  Duration lifetime = const Duration(hours: 1),
+  String? signInNotice,
+}) => AppSession(
+  userId: 'verified-email-user',
+  email: 'seoyun@example.com',
+  nickname: '서윤',
+  signInNotice: signInNotice,
+  expiresAt: DateTime.now().add(lifetime),
+);
 
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty ||
@@ -353,13 +358,14 @@ void main() {
   testWidgets(
     'email login errors stay on the form and successful login survives restart',
     (tester) async {
+      const notice = '전환용 계정 정보를 저장하지 못했어요.';
       final repository = FakeEmailAuthRepository();
       repository.onSignIn = (email, password) async {
         expect(email, 'seoyun@example.com');
         if (password != 'Peaceful2026!') {
           throw const AuthFailure('이메일 또는 비밀번호를 확인해 주세요.');
         }
-        return verifiedSession();
+        return verifiedSession(signInNotice: notice);
       };
       await mountApp(tester, repository);
       await tapVisible(tester, find.text('이메일로 로그인'));
@@ -388,10 +394,12 @@ void main() {
         find.byKey(const ValueKey('email-login-submit')),
       );
       expect(find.byType(AppShell), findsOneWidget);
+      expect(find.text(notice), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       await mountApp(tester, repository);
       expect(find.byType(AppShell), findsOneWidget);
+      expect(find.text(notice), findsNothing);
       expect(repository.restoreCalls, 2);
       expect(repository.signInCalls, 2);
       await disposeApp(tester, repository);
@@ -416,37 +424,48 @@ void main() {
     },
   );
 
-  testWidgets('logout clears the session and restart returns to login', (
-    tester,
-  ) async {
-    final repository = FakeEmailAuthRepository()
-      ..savedSession = verifiedSession();
-    await mountApp(tester, repository);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('프로필'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tapVisible(tester, find.text('로그아웃'));
-    final confirmation = find.byType(AlertDialog);
-    if (confirmation.evaluate().isNotEmpty) {
+  testWidgets(
+    'settings logout clears the session and restart returns to login',
+    (tester) async {
+      final signOut = Completer<void>();
+      final repository = FakeEmailAuthRepository()
+        ..savedSession = verifiedSession()
+        ..onSignOut = () => signOut.future;
+      await mountApp(tester, repository);
       await tester.tap(
-        find.descendant(of: confirmation, matching: find.text('로그아웃')),
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('프로필'),
+        ),
       );
       await tester.pumpAndSettle();
-    }
-    expect(repository.signOutCalls, 1);
-    expect(repository.savedSession, isNull);
-    expect(find.byKey(const ValueKey('login-screen')), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-    await mountApp(tester, repository);
-    expect(find.byKey(const ValueKey('login-screen')), findsOneWidget);
-    expect(find.byType(AppShell), findsNothing);
-    await disposeApp(tester, repository);
-  });
+      await tapVisible(tester, find.text('설정'));
+      expect(find.widgetWithText(AppBar, '설정'), findsOneWidget);
+      expect(find.text('모임 알림 수신 선호'), findsOneWidget);
+      await tapVisible(tester, find.text('로그아웃'));
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, '로그아웃 중'),
+            )
+            .onPressed,
+        isNull,
+      );
+      signOut.complete();
+      await tester.pumpAndSettle();
+      expect(repository.signOutCalls, 1);
+      expect(repository.savedSession, isNull);
+      expect(find.byKey(const ValueKey('login-screen')), findsOneWidget);
+      expect(find.widgetWithText(AppBar, '설정'), findsNothing);
+      expect(find.text('아멘모아 시작하기'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await mountApp(tester, repository);
+      expect(find.byKey(const ValueKey('login-screen')), findsOneWidget);
+      expect(find.byType(AppShell), findsNothing);
+      await disposeApp(tester, repository);
+    },
+  );
 
   testWidgets(
     'verification resend is requested without authenticating the user',

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/session_repository.dart';
 import 'secure_session_storage.dart';
+import 'supabase_password_login_api.dart';
 
 class SupabaseEmailAuthRepository
     implements
@@ -18,17 +19,20 @@ class SupabaseEmailAuthRepository
     required this.storage,
     this.emailVerificationMethod = EmailVerificationMethod.code,
     this.syncProfile,
+    this.passwordLoginApi,
     this.registerSpringPassword,
   });
 
   final SupabaseClient client;
   final SecureSessionStorage storage;
   final Future<void> Function(String accessToken)? syncProfile;
+  final SupabasePasswordLoginApi? passwordLoginApi;
   final Future<void> Function(String accessToken, String password)?
   registerSpringPassword;
   @override
   final EmailVerificationMethod emailVerificationMethod;
   bool _allowSessionEvents = false;
+  int _logoutGeneration = 0;
   final _syncingProfiles = <String>{};
   static const _requestTimeout = Duration(seconds: 10);
 
@@ -47,6 +51,7 @@ class SupabaseEmailAuthRepository
       .asyncMap((state) async {
         if (state.event == AuthChangeEvent.signedOut) {
           _allowSessionEvents = false;
+          _logoutGeneration++;
           return null;
         }
         final session = state.session;
@@ -63,6 +68,7 @@ class SupabaseEmailAuthRepository
 
   @override
   Future<AppSession?> restoreSession() async {
+    final generation = _logoutGeneration;
     try {
       var session = client.auth.currentSession;
       if (session == null) return null;
@@ -70,16 +76,18 @@ class SupabaseEmailAuthRepository
         session = (await client.auth.refreshSession().timeout(_requestTimeout))
             .session;
       }
-      if (session == null) return null;
+      if (session == null || generation != _logoutGeneration) return null;
       // A local JWT alone cannot establish a trusted authenticated user.
       final response = await client.auth.getUser().timeout(_requestTimeout);
       final user = response.user;
+      if (generation != _logoutGeneration) return null;
       if (user == null || !_isVerified(user) || user.id != session.user.id) {
         await _clearLocalSession();
         return null;
       }
       return await _acceptSession(session, user);
     } on AuthException catch (error) {
+      if (generation != _logoutGeneration) return null;
       if (_isInvalidSession(error)) {
         await _clearLocalSession();
         return null;
@@ -87,6 +95,7 @@ class SupabaseEmailAuthRepository
       // Keep the refresh token on transient failures so Retry can restore it.
       throw _failureFor(error);
     } catch (error) {
+      if (generation != _logoutGeneration) return null;
       if (error is AuthFailure) rethrow;
       throw _failureFor(error);
     }
@@ -98,6 +107,22 @@ class SupabaseEmailAuthRepository
     required String password,
   }) async {
     try {
+      final loginApi = passwordLoginApi;
+      if (loginApi != null) {
+        final generation = _logoutGeneration;
+        final login = await loginApi.signIn(
+          email: email.trim(),
+          password: password,
+        );
+        _requireCurrentGeneration(generation);
+        _allowSessionEvents = false;
+        storage.suspendWrites();
+        final response = await client.auth
+            .recoverSession(jsonEncode(login.session.toJson()))
+            .timeout(_requestTimeout);
+        _requireCurrentGeneration(generation);
+        return await _validateAndAccept(response, signInNotice: login.notice);
+      }
       final response = await client.auth
           .signInWithPassword(email: email.trim(), password: password)
           .timeout(_requestTimeout);
@@ -162,19 +187,31 @@ class SupabaseEmailAuthRepository
     }
   }
 
-  Future<AppSession> _validateAndAccept(AuthResponse response) async {
+  Future<AppSession> _validateAndAccept(
+    AuthResponse response, {
+    String? signInNotice,
+  }) async {
     final session = response.session;
     final user = response.user;
     if (session == null || user == null || !_isVerified(user)) {
       await _clearLocalSession();
       throw const AuthFailure('이메일 인증을 마친 뒤 로그인해 주세요.');
     }
-    return _acceptSession(session, user);
+    return _acceptSession(session, user, signInNotice: signInNotice);
   }
 
-  Future<AppSession> _acceptSession(Session session, User user) async {
+  Future<AppSession> _acceptSession(
+    Session session,
+    User user, {
+    String? signInNotice,
+  }) async {
+    final generation = _logoutGeneration;
     final sessionWithUser = session.copyWith(user: user);
-    final result = _toAppSession(sessionWithUser, user);
+    final result = _toAppSession(
+      sessionWithUser,
+      user,
+      signInNotice: signInNotice,
+    );
     if (!result.isValid) {
       throw const AuthFailure('로그인 시간이 만료됐어요. 다시 로그인해 주세요.');
     }
@@ -183,9 +220,11 @@ class SupabaseEmailAuthRepository
       // Explicitly await persistence: the SDK's auth-event persistence is async.
       await storage.persistSession(jsonEncode(sessionWithUser.toJson()));
     } catch (_) {
+      _requireCurrentGeneration(generation);
       await _clearLocalSession();
       throw const AuthFailure('로그인 정보를 안전하게 저장하지 못했어요. 다시 시도해 주세요.');
     }
+    _requireCurrentGeneration(generation);
     _allowSessionEvents = true;
     final sync = syncProfile;
     if (sync != null && _syncingProfiles.add(user.id)) {
@@ -273,7 +312,13 @@ class SupabaseEmailAuthRepository
   }
 
   @override
-  bool get supportsSpringPassword => registerSpringPassword != null;
+  bool get supportsSpringPassword {
+    final user = client.auth.currentUser;
+    if (registerSpringPassword == null || user == null) return false;
+    final providers = user.appMetadata['providers'];
+    return user.appMetadata['provider'] != 'email' &&
+        !(providers is List && providers.contains('email'));
+  }
 
   @override
   Future<void> saveSpringPassword({
@@ -282,7 +327,7 @@ class SupabaseEmailAuthRepository
   }) async {
     final register = registerSpringPassword;
     final session = client.auth.currentSession;
-    if (register == null) {
+    if (register == null || !supportsSpringPassword) {
       throw const AuthFailure('전환용 비밀번호 설정에 연결할 수 없어요.');
     }
     if (!_allowSessionEvents ||
@@ -297,7 +342,14 @@ class SupabaseEmailAuthRepository
   @override
   Future<void> signOut() => _clearLocalSession();
 
+  void _requireCurrentGeneration(int generation) {
+    if (generation != _logoutGeneration) {
+      throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
+    }
+  }
+
   Future<void> _clearLocalSession() async {
+    _logoutGeneration++;
     _allowSessionEvents = false;
     storage.suspendWrites();
     try {
@@ -319,7 +371,12 @@ class SupabaseEmailAuthRepository
   static bool _isVerified(User user) =>
       user.email?.isNotEmpty == true && user.emailConfirmedAt != null;
 
-  static AppSession _toAppSession(Session session, User user) => AppSession(
+  static AppSession _toAppSession(
+    Session session,
+    User user, {
+    String? signInNotice,
+  }) => AppSession(
+    signInNotice: signInNotice,
     userId: user.id,
     expiresAt: DateTime.fromMillisecondsSinceEpoch(
       (session.expiresAt ?? 0) * 1000,

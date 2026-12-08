@@ -6,5 +6,10 @@ import 'features/auth/data/auth_bootstrap.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final repository = await createSessionRepository();
-  runApp(AmenMoaApp(sessionRepository: repository));
+  runApp(
+    AmenMoaApp(
+      sessionRepository: repository,
+      emailAvailabilityChecker: createEmailAvailabilityChecker(),
+    ),
+  );
 }

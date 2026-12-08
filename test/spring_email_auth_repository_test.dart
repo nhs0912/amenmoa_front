@@ -96,6 +96,35 @@ void main() {
     expect(await reopened.restoreSession(), isNull);
   });
 
+  test('offline Spring logout clears the saved session', () async {
+    var revokeAttempts = 0;
+    final client = MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/v1/auth/login':
+          return _tokens('first');
+        case '/api/v1/me':
+          return _profile();
+        case '/api/v1/auth/logout':
+          revokeAttempts++;
+          throw http.ClientException('offline');
+        default:
+          throw StateError('Unexpected request ${request.url.path}');
+      }
+    });
+
+    final repository = SpringEmailAuthRepository(
+      apiOrigin: apiOrigin,
+      client: client,
+    );
+    await repository.signInWithEmail(
+      email: 'member@example.com',
+      password: 'example-password',
+    );
+    await repository.signOut();
+    expect(revokeAttempts, 1);
+    expect(await repository.restoreSession(), isNull);
+  });
+
   test('uses the Supabase UUID for a linked account in Spring mode', () async {
     const supabaseUserId = 'ddeb27fb-d9a0-4624-be4d-4615062daed4';
     final repository = SpringEmailAuthRepository(

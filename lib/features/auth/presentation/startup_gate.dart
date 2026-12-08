@@ -174,6 +174,15 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = null;
     });
     _scheduleSessionCheck();
+    final notice = session.signInNotice;
+    if (notice != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _session?.userId == session.userId && !_signingOut) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(notice)));
+        }
+      });
+    }
   }
 
   Future<AppSession> _saveNickname(String nickname) async {
@@ -263,7 +272,10 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         );
       }
     } finally {
-      if (mounted) setState(() => _signingOut = false);
+      if (mounted) {
+        setState(() => _signingOut = false);
+        _scheduleSessionCheck();
+      }
     }
   }
 
@@ -296,7 +308,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         email: session.email,
         onSave: (password) {
           if (!mounted || _signingOut || _session?.userId != session.userId) {
-            throw const AuthFailure('다시 로그인한 뒤 전환용 비밀번호를 설정해 주세요.');
+            throw const AuthFailure('다시 로그인한 뒤 이메일 로그인 비밀번호를 설정해 주세요.');
           }
           return passwords.saveSpringPassword(
             userId: session.userId,
@@ -307,7 +319,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     );
     if (saved == true && mounted && _session?.userId == session.userId) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('전환용 비밀번호를 저장했어요.')));
+          .showSnackBar(const SnackBar(content: Text('이메일 로그인 비밀번호를 저장했어요.')));
     }
   }
 

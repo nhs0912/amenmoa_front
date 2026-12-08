@@ -4,16 +4,23 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/email_availability.dart';
 import '../domain/session_repository.dart';
+import 'api_email_availability_checker.dart';
 import 'secure_session_storage.dart';
 import 'spring_email_auth_repository.dart';
 import 'supabase_email_auth_repository.dart';
+import 'supabase_password_login_api.dart';
 import 'supabase_spring_password_api.dart';
 
 /// Public, app-side configuration only. Never pass a Supabase secret/service key.
 Future<SessionRepository> createSessionRepository() async {
   const mode = String.fromEnvironment('AUTH_MODE', defaultValue: 'supabase');
   final apiOrigin = _configuredApiOrigin();
+  if (const String.fromEnvironment('API_BASE_URL').isNotEmpty &&
+      apiOrigin == null) {
+    return const _UnavailableAuthRepository('인증 서버의 주소를 확인해 주세요.');
+  }
   if (mode == 'spring') {
     if (apiOrigin == null) {
       return const _UnavailableAuthRepository('Spring 인증 서버의 주소를 확인해 주세요.');
@@ -68,6 +75,9 @@ Future<SessionRepository> createSessionRepository() async {
       client: supabase.client,
       storage: storage,
       syncProfile: apiOrigin == null ? null : _profileSync(apiOrigin),
+      passwordLoginApi: apiOrigin == null
+          ? null
+          : SupabasePasswordLoginApi(apiOrigin),
       registerSpringPassword: apiOrigin == null
           ? null
           : SupabaseSpringPasswordApi(apiOrigin).save,
@@ -88,9 +98,23 @@ Uri? _configuredApiOrigin() {
   if (baseUrl.isNotEmpty) {
     origin = Uri.tryParse(baseUrl);
   } else if (kIsWeb && Uri.base.hasAuthority) {
-    origin = Uri.parse(Uri.base.origin);
+    final webOrigin = Uri.base;
+    final isLocalDevelopment =
+        webOrigin.scheme == 'http' &&
+        webOrigin.port == 3000 &&
+        const {'localhost', '127.0.0.1'}.contains(webOrigin.host);
+    origin = isLocalDevelopment
+        ? Uri(scheme: 'http', host: webOrigin.host, port: 8080)
+        : Uri.parse(webOrigin.origin);
   }
   return origin != null && isSpringApiOrigin(origin) ? origin : null;
+}
+
+EmailAvailabilityChecker createEmailAvailabilityChecker() {
+  final origin = _configuredApiOrigin();
+  return origin == null
+      ? const UnconfiguredEmailAvailabilityChecker()
+      : ApiEmailAvailabilityChecker(origin: origin);
 }
 
 Future<void> Function(String) _profileSync(Uri origin) {

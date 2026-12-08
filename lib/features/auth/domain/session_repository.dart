@@ -7,12 +7,16 @@ class AppSession {
     required this.expiresAt,
     this.email,
     this.nickname,
+    this.signInNotice,
   });
 
   final String userId;
   final DateTime expiresAt;
   final String? email;
   final String? nickname;
+
+  /// Displayed after an interactive sign-in and kept out of session storage.
+  final String? signInNotice;
 
   bool get hasNickname => validateNickname(nickname) == null;
 

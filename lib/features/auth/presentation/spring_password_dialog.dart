@@ -55,7 +55,7 @@ class _SpringPasswordDialogState extends State<SpringPasswordDialog> {
     canPop: !_saving,
     child: AlertDialog(
       scrollable: true,
-      title: const Text('전환용 비밀번호'),
+      title: const Text('이메일 로그인 비밀번호'),
       content: Form(
         key: _form,
         child: Column(
