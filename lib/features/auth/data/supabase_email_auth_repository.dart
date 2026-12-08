@@ -19,10 +19,12 @@ class SupabaseEmailAuthRepository
     required this.storage,
     this.emailVerificationMethod = EmailVerificationMethod.code,
     this.syncProfile,
+    this.confirmationRedirectUrl,
     this.passwordLoginApi,
     this.registerSpringPassword,
   });
 
+  final String? confirmationRedirectUrl;
   final SupabaseClient client;
   final SecureSessionStorage storage;
   final Future<void> Function(String accessToken)? syncProfile;
@@ -142,7 +144,11 @@ class SupabaseEmailAuthRepository
     storage.suspendWrites();
     try {
       final response = await client.auth
-          .signUp(email: email.trim(), password: password)
+          .signUp(
+            email: email.trim(),
+            password: password,
+            emailRedirectTo: confirmationRedirectUrl,
+          )
           .timeout(_requestTimeout);
       if (response.session != null) {
         // The app's signup contract requires email confirmation on the server.
@@ -180,7 +186,11 @@ class SupabaseEmailAuthRepository
   Future<void> resendVerificationEmail({required String email}) async {
     try {
       await client.auth
-          .resend(type: OtpType.signup, email: email.trim())
+          .resend(
+            type: OtpType.signup,
+            email: email.trim(),
+            emailRedirectTo: confirmationRedirectUrl,
+          )
           .timeout(_requestTimeout);
     } catch (error) {
       throw _failureFor(error);

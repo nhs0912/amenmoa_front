@@ -1,3 +1,4 @@
 {
-  "AUTH_MODE": "supabase"
+  "AUTH_MODE": "supabase",
+  "EMAIL_CONFIRMATION_REDIRECT_URL": "https://amenmoa-dev.duckdns.org/auth/email-confirmed/"
 }

@@ -39,6 +39,9 @@ Future<SessionRepository> createSessionRepository() async {
     'EMAIL_VERIFICATION_METHOD',
     defaultValue: 'link',
   );
+  const confirmationRedirect = String.fromEnvironment(
+    'EMAIL_CONFIRMATION_REDIRECT_URL',
+  );
   const legacyAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
   // This is a public frontend key, not a Supabase secret/service-role key.
   const defaultPublishableKey =
@@ -74,6 +77,10 @@ Future<SessionRepository> createSessionRepository() async {
     return SupabaseEmailAuthRepository(
       client: supabase.client,
       storage: storage,
+      confirmationRedirectUrl:
+          verificationMethod != 'code' && confirmationRedirect.isNotEmpty
+          ? confirmationRedirect
+          : null,
       syncProfile: apiOrigin == null ? null : _profileSync(apiOrigin),
       passwordLoginApi: apiOrigin == null
           ? null

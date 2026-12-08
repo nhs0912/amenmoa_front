@@ -699,7 +699,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
           const SizedBox(height: 24),
           if (_usesLink)
             const Text(
-              '메일의 인증 링크를 누른 후 이 화면으로 돌아와 주세요.',
+              '휴대폰에서도 인증 링크를 열 수 있어요. 인증을 마치면 가입을 시작한 기기의 이 화면으로 돌아와 아래 버튼을 눌러 주세요.',
               style: TextStyle(
                 color: AppTheme.seedColor,
                 fontWeight: FontWeight.w600,

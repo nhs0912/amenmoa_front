@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>아멘모아 · 이메일 인증</title>
+  <script>
+    const query = new URLSearchParams(location.search);
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const hasError = [query, fragment].some(params =>
+      ['error', 'error_code', 'error_description'].some(key => params.has(key))
+    );
+    const hasConfirmation =
+      query.has('code') ||
+      (fragment.get('type') === 'signup' && fragment.has('access_token'));
+
+    // The originating device signs in separately. Drop callback credentials.
+    if (location.search || location.hash) {
+      history.replaceState(null, '', location.pathname);
+    }
+  </script>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #193a30; background: #f6f8f3; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+    main { box-sizing: border-box; width: min(100%, 34rem); padding: 2rem; }
+    p { line-height: 1.7; }
+    h1 { font-size: 1.7rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <p>아멘모아</p>
+    <h1 id="title">이메일 인증 안내</h1>
+    <p id="detail">메일의 인증 링크를 열고, 가입을 시작한 기기의 화면에서 계속해 주세요.</p>
+  </main>
+  <script>
+    const title = document.getElementById('title');
+    const detail = document.getElementById('detail');
+
+    if (hasError) {
+      title.textContent = '인증 링크를 확인해 주세요';
+      detail.textContent =
+        '링크가 만료됐거나 이미 사용됐을 수 있어요. 가입을 시작한 기기에서 계속해 보고, 인증이 되지 않았다면 메일을 다시 보내 주세요.';
+    } else if (hasConfirmation) {
+      title.textContent = '이메일 인증을 마쳤어요';
+      detail.textContent =
+        '가입을 시작한 기기로 돌아가서 “인증했어요 · 계속하기”를 눌러 주세요.';
+    }
+  </script>
+</body>
+</html>

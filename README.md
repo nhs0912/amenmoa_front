@@ -26,7 +26,7 @@ flutter run -d chrome --web-port 3000
 - 무료 프로젝트에서 custom SMTP 없이 메일 템플릿을 편집할 수 없으므로 코드 대신 기본 인증 링크를 사용합니다. SMTP를 연결하면 `supabase/templates/confirmation.html`을 적용하고 아래 code 모드를 사용할 수 있습니다.
 - 서버의 Email OTP length는 **8자리**입니다. 보안 정책을 낮추지 않고 코드 모드 입력도 8자리로 맞췄습니다.
 
-현재 Site URL은 기본값 `http://localhost:3000`입니다. 메일에서 링크를 누른 뒤 개발 PC의 웹 앱으로 이동시키려면 아래 명령으로 웹 앱을 같은 포트에서 실행하세요. Android/iOS에서 가입했다면 메일 확인 후 원래 앱으로 돌아와 인증 확인 버튼을 누르면 됩니다. 실제 배포 전 Site URL을 운영 서비스 주소로 변경해야 합니다.
+개발 웹의 이메일 인증 링크는 `https://amenmoa-dev.duckdns.org/auth/email-confirmed/`로 돌아옵니다. `config/auth.dev.json`의 `EMAIL_CONFIRMATION_REDIRECT_URL`을 Supabase의 **Authentication → URL Configuration → Redirect URLs**에도 정확히 등록합니다. 휴대폰에서 인증 메시지를 확인한 뒤, 가입을 시작한 화면에서 **인증했어요 · 계속하기**를 누르면 로그인합니다. 그 화면을 이미 닫았다면 기존 이메일과 비밀번호로 로그인할 수 있습니다.
 
 ```bash
 flutter run -d chrome --web-port 3000

@@ -76,6 +76,7 @@ class MemoryPkceStorage extends GotrueAsyncStorage {
 class AuthFixture {
   AuthFixture({
     Future<void> Function(String)? syncProfile,
+    String? confirmationRedirectUrl,
     SupabasePasswordLoginApi? passwordLoginApi,
     Future<void> Function(String, String)? registerSpringPassword,
   }) {
@@ -94,6 +95,7 @@ class AuthFixture {
       client: client,
       storage: storage,
       syncProfile: syncProfile,
+      confirmationRedirectUrl: confirmationRedirectUrl,
       passwordLoginApi: passwordLoginApi,
       registerSpringPassword: registerSpringPassword,
     );
@@ -260,6 +262,32 @@ void main() {
     expect(fixture.client.auth.currentSession, isNull);
     expect(await fixture.storage.accessToken(), isNull);
   });
+
+  test(
+    'signup and resend direct confirmation to the configured page',
+    () async {
+      const landing = 'https://dev.example.com/auth/email-confirmed/';
+      final fixture = AuthFixture(confirmationRedirectUrl: landing);
+      addTearDown(fixture.dispose);
+      final paths = <String>[];
+      fixture.route = (request) async {
+        paths.add(request.url.path);
+        expect(request.url.queryParameters['redirect_to'], landing);
+        return request.url.path.endsWith('/signup')
+            ? response(userJson(confirmed: false))
+            : response({});
+      };
+
+      await fixture.repository.signUpWithEmail(
+        email: testEmail,
+        password: testPassword,
+      );
+      await fixture.repository.resendVerificationEmail(email: testEmail);
+
+      expect(paths, ['/auth/v1/signup', '/auth/v1/resend']);
+      expect(fixture.client.auth.currentSession, isNull);
+    },
+  );
 
   test('signup stays signed out until verified email session is securely persisted', () async {
     final fixture = AuthFixture();
