@@ -16,6 +16,35 @@
   -->
   <base href="$FLUTTER_BASE_HREF">
 
+  <script>
+    // Older signup emails can still return to the app root.
+    (() => {
+      const appRoot = new URL(document.baseURI);
+      if (location.pathname !== appRoot.pathname) return;
+
+      const query = new URLSearchParams(location.search);
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const hasError = [query, fragment].some(params =>
+        ['error', 'error_code', 'error_description'].some(key => params.has(key))
+      );
+      if (hasError) return;
+
+      const implicitSignup =
+        fragment.get('type') === 'signup' && Boolean(fragment.get('access_token'));
+      // Signup is the only enabled auth flow that sends a PKCE code to the root.
+      // Any future auth flow must use its own redirect path.
+      const pkceSignup =
+        query.size === 1 &&
+        !location.hash &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+          .test(query.get('code') ?? '');
+      if (!implicitSignup && !pkceSignup) return;
+
+      history.replaceState(null, '', location.pathname);
+      location.replace(new URL('auth/email-confirmed/#email_confirmation=complete', appRoot));
+    })();
+  </script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#287A58">

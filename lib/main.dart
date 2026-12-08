@@ -10,6 +10,9 @@ Future<void> main() async {
     AmenMoaApp(
       sessionRepository: repository,
       emailAvailabilityChecker: createEmailAvailabilityChecker(),
+      nicknameAvailabilityChecker: createNicknameAvailabilityChecker(
+        repository,
+      ),
     ),
   );
 }

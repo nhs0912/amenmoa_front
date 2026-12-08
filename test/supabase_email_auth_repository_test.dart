@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:amenmoa_front/features/auth/data/secure_session_storage.dart';
 import 'package:amenmoa_front/features/auth/data/supabase_email_auth_repository.dart';
+import 'package:amenmoa_front/features/auth/data/supabase_nickname_api.dart';
+import 'package:amenmoa_front/features/auth/domain/nickname_availability.dart';
 import 'package:amenmoa_front/features/auth/data/supabase_password_login_api.dart';
 import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -75,7 +77,7 @@ class MemoryPkceStorage extends GotrueAsyncStorage {
 
 class AuthFixture {
   AuthFixture({
-    Future<void> Function(String)? syncProfile,
+    SupabaseNicknameApi? nicknameApi,
     String? confirmationRedirectUrl,
     SupabasePasswordLoginApi? passwordLoginApi,
     Future<void> Function(String, String)? registerSpringPassword,
@@ -94,7 +96,7 @@ class AuthFixture {
     repository = SupabaseEmailAuthRepository(
       client: client,
       storage: storage,
-      syncProfile: syncProfile,
+      nicknameApi: nicknameApi,
       confirmationRedirectUrl: confirmationRedirectUrl,
       passwordLoginApi: passwordLoginApi,
       registerSpringPassword: registerSpringPassword,
@@ -127,34 +129,84 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  test(
-    'profile sync is nonblocking, coalesces overlapping calls, and retries',
-    () async {
-      final sent = <String>[];
-      final firstSync = Completer<void>();
-      final fixture = AuthFixture(
-        syncProfile: (token) async {
-          sent.add(token);
-          if (sent.length == 1) await firstSync.future;
-          throw http.ClientException('test API unavailable');
-        },
-      );
-      addTearDown(fixture.dispose);
+  test('the authenticated nickname API checks, saves, and restores the canonical nickname', () async {
+    String? savedNickname;
+    var profileUnavailable = false;
+    var availabilityChecks = 0;
+    final server = MockClient((request) async {
+      expect(request.headers['authorization'], startsWith('Bearer '));
+      expect(request.followRedirects, isFalse);
+      switch (request.url.path) {
+        case '/api/v1/me':
+          expect(request.method, 'GET');
+          if (profileUnavailable) return response({}, 503);
+        case '/api/v1/me/nickname':
+          expect(request.method, 'PUT');
+          final nickname = (jsonDecode(request.body) as Map)['nickname'];
+          if (nickname == '이미있어요') {
+            return response({'code': 'NICKNAME_TAKEN'}, 409);
+          }
+          expect(nickname, '평안한서윤');
+          savedNickname = nickname as String;
+        case '/api/v1/users/nickname-availability':
+          expect(request.method, 'POST');
+          availabilityChecks++;
+          final nickname = (jsonDecode(request.body) as Map)['nickname'];
+          return response({'available': nickname == '평안한서윤'});
+        default:
+          throw StateError('Unexpected API request ${request.url.path}');
+      }
+      return response({
+        'supabaseUserId': testUserId,
+        'nickname': savedNickname ?? '아멘모아 회원',
+        'nicknameRegistered': savedNickname != null,
+      });
+    });
+    addTearDown(server.close);
+    final api = SupabaseNicknameApi(
+      Uri.parse('https://app.example'),
+      client: server,
+    );
+    final fixture = AuthFixture(nicknameApi: api);
+    addTearDown(fixture.dispose);
+    final staleUser = userJson()..['user_metadata'] = {'nickname': '옛닉네임'};
+    fixture.route = (request) async => request.url.path.endsWith('/token')
+        ? response(sessionJson()..['user'] = staleUser)
+        : response(staleUser);
 
-      final signedIn = await fixture.signIn();
-      final restored = await fixture.repository.restoreSession();
-      expect(signedIn.userId, testUserId);
-      expect(restored?.userId, testUserId);
-      final currentToken = fixture.client.auth.currentSession?.accessToken;
-      expect(currentToken, isNotNull);
-      expect(sent, [currentToken]);
+    expect((await fixture.signIn()).hasNickname, isFalse);
+    expect(await fixture.repository.check('이미있어요'), NicknameAvailability.taken);
+    expect(
+      await fixture.repository.check(' 평안한서윤 '),
+      NicknameAvailability.available,
+    );
+    expect(availabilityChecks, 2);
+    await expectLater(
+      fixture.repository.saveNickname('이미있어요'),
+      throwsA(
+        isA<AuthFailure>().having(
+          (error) => error.message,
+          'message',
+          contains('이미'),
+        ),
+      ),
+    );
+    expect(
+      (await fixture.repository.saveNickname(' 평안한서윤 ')).nickname,
+      '평안한서윤',
+    );
 
-      firstSync.complete();
-      await Future<void>.delayed(Duration.zero);
-      expect((await fixture.repository.restoreSession())?.userId, testUserId);
-      expect(sent, [currentToken, currentToken]);
-    },
-  );
+    profileUnavailable = true;
+    expect((await fixture.repository.restoreSession())?.nickname, '평안한서윤');
+    profileUnavailable = false;
+    final restarted = AuthFixture(nicknameApi: api);
+    addTearDown(restarted.dispose);
+    restarted.route = (request) async => response(staleUser);
+    await restarted.client.auth.recoverSession(
+      (await fixture.storage.accessToken())!,
+    );
+    expect((await restarted.repository.restoreSession())?.nickname, '평안한서윤');
+  });
 
   test(
     'Spring-backed password sign-in restores the Supabase session',

@@ -309,12 +309,14 @@ void main() {
       expect(repository.savedSession, isNull);
       await tapVisible(tester, find.text('인증했어요 · 계속하기'));
       expect(find.text('메일의 인증 링크를 먼저 눌러 주세요.'), findsOneWidget);
+      expect(find.text('이메일 인증이 완료됐어요.'), findsNothing);
       expect(find.byType(AppShell), findsNothing);
       expect(repository.signInCalls, 1);
       expect(repository.verifyCalls, 0);
       confirmed = true;
       await tapVisible(tester, find.text('인증했어요 · 계속하기'));
       expect(find.byType(AppShell), findsOneWidget);
+      expect(find.text('이메일 인증이 완료됐어요.'), findsOneWidget);
       expect(repository.signInCalls, 2);
       final preferences = await SharedPreferences.getInstance();
       expect(

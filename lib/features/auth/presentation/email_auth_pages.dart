@@ -617,6 +617,10 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
       _cooldown?.cancel();
       _token.clear();
       _pendingPassword = null;
+      if (session.isValid) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('이메일 인증이 완료됐어요.')));
+      }
       widget.onAuthenticated(session);
     } catch (error) {
       if (mounted) setState(() => _error = _errorMessage(error));

@@ -13,12 +13,15 @@
       ['error', 'error_code', 'error_description'].some(key => params.has(key))
     );
     const hasConfirmation =
-      query.has('code') ||
-      (fragment.get('type') === 'signup' && fragment.has('access_token'));
+      Boolean(query.get('code')) ||
+      (fragment.get('type') === 'signup' && Boolean(fragment.get('access_token'))) ||
+      fragment.get('email_confirmation') === 'complete';
+    let confirmationResult = history.state?.emailConfirmationResult;
 
-    // The originating device signs in separately. Drop callback credentials.
+    // Keep only the result in this history entry so refresh can show it again.
     if (location.search || location.hash) {
-      history.replaceState(null, '', location.pathname);
+      confirmationResult = hasError ? 'error' : hasConfirmation ? 'confirmed' : null;
+      history.replaceState({emailConfirmationResult: confirmationResult}, '', location.pathname);
     }
   </script>
   <style>
@@ -39,12 +42,12 @@
     const title = document.getElementById('title');
     const detail = document.getElementById('detail');
 
-    if (hasError) {
+    if (confirmationResult === 'error') {
       title.textContent = '인증 링크를 확인해 주세요';
       detail.textContent =
         '링크가 만료됐거나 이미 사용됐을 수 있어요. 가입을 시작한 기기에서 계속해 보고, 인증이 되지 않았다면 메일을 다시 보내 주세요.';
-    } else if (hasConfirmation) {
-      title.textContent = '이메일 인증을 마쳤어요';
+    } else if (confirmationResult === 'confirmed') {
+      title.textContent = '이메일 인증이 완료됐어요';
       detail.textContent =
         '가입을 시작한 기기로 돌아가서 “인증했어요 · 계속하기”를 눌러 주세요.';
     }

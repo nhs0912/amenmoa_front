@@ -1,15 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/email_availability.dart';
+import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
 import 'api_email_availability_checker.dart';
 import 'secure_session_storage.dart';
 import 'spring_email_auth_repository.dart';
 import 'supabase_email_auth_repository.dart';
+import 'supabase_nickname_api.dart';
 import 'supabase_password_login_api.dart';
 import 'supabase_spring_password_api.dart';
 
@@ -81,7 +82,7 @@ Future<SessionRepository> createSessionRepository() async {
           verificationMethod != 'code' && confirmationRedirect.isNotEmpty
           ? confirmationRedirect
           : null,
-      syncProfile: apiOrigin == null ? null : _profileSync(apiOrigin),
+      nicknameApi: apiOrigin == null ? null : SupabaseNicknameApi(apiOrigin),
       passwordLoginApi: apiOrigin == null
           ? null
           : SupabasePasswordLoginApi(apiOrigin),
@@ -124,31 +125,11 @@ EmailAvailabilityChecker createEmailAvailabilityChecker() {
       : ApiEmailAvailabilityChecker(origin: origin);
 }
 
-Future<void> Function(String) _profileSync(Uri origin) {
-  final client = http.Client();
-  return (accessToken) async {
-    final request = http.Request('GET', origin.resolve('/api/v1/me'))
-      ..followRedirects = false
-      ..headers['Authorization'] = 'Bearer $accessToken'
-      ..headers['Accept'] = 'application/json';
-    final response = await client
-        .send(request)
-        .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 5));
-    if (response.statusCode != 200) {
-      debugPrint(
-        'Amenmoa profile synchronization returned HTTP ${response.statusCode}.',
-      );
-    } else if (!(response.headers['content-type']?.startsWith(
-          'application/json',
-        ) ??
-        false)) {
-      debugPrint(
-        'Amenmoa profile synchronization did not receive a JSON response.',
-      );
-    }
-  };
-}
+NicknameAvailabilityChecker createNicknameAvailabilityChecker(
+  SessionRepository repository,
+) => repository is SupabaseEmailAuthRepository && repository.nicknameApi != null
+    ? repository
+    : const UnconfiguredNicknameAvailabilityChecker();
 
 bool _isPublicKey(String key) {
   if (key.startsWith('sb_publishable_')) return true;

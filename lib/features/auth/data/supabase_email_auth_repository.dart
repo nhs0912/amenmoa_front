@@ -1,24 +1,26 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
 import 'secure_session_storage.dart';
+import 'supabase_nickname_api.dart';
 import 'supabase_password_login_api.dart';
 
 class SupabaseEmailAuthRepository
     implements
         EmailAuthRepository,
         EmailVerificationPolicy,
+        NicknameAvailabilityChecker,
         NicknameRepository,
         SpringPasswordRepository {
   SupabaseEmailAuthRepository({
     required this.client,
     required this.storage,
     this.emailVerificationMethod = EmailVerificationMethod.code,
-    this.syncProfile,
+    this.nicknameApi,
     this.confirmationRedirectUrl,
     this.passwordLoginApi,
     this.registerSpringPassword,
@@ -27,7 +29,7 @@ class SupabaseEmailAuthRepository
   final String? confirmationRedirectUrl;
   final SupabaseClient client;
   final SecureSessionStorage storage;
-  final Future<void> Function(String accessToken)? syncProfile;
+  final SupabaseNicknameApi? nicknameApi;
   final SupabasePasswordLoginApi? passwordLoginApi;
   final Future<void> Function(String accessToken, String password)?
   registerSpringPassword;
@@ -35,7 +37,8 @@ class SupabaseEmailAuthRepository
   final EmailVerificationMethod emailVerificationMethod;
   bool _allowSessionEvents = false;
   int _logoutGeneration = 0;
-  final _syncingProfiles = <String>{};
+  int _nicknameRevision = 0;
+  ({String userId, String? nickname})? _serverNickname;
   static const _requestTimeout = Duration(seconds: 10);
 
   @override
@@ -54,6 +57,7 @@ class SupabaseEmailAuthRepository
         if (state.event == AuthChangeEvent.signedOut) {
           _allowSessionEvents = false;
           _logoutGeneration++;
+          _serverNickname = null;
           return null;
         }
         final session = state.session;
@@ -217,6 +221,8 @@ class SupabaseEmailAuthRepository
   }) async {
     final generation = _logoutGeneration;
     final sessionWithUser = session.copyWith(user: user);
+    await _readServerNickname(sessionWithUser, generation);
+    _requireCurrentGeneration(generation);
     final result = _toAppSession(
       sessionWithUser,
       user,
@@ -236,23 +242,59 @@ class SupabaseEmailAuthRepository
     }
     _requireCurrentGeneration(generation);
     _allowSessionEvents = true;
-    final sync = syncProfile;
-    if (sync != null && _syncingProfiles.add(user.id)) {
-      unawaited(_syncProfile(sync, sessionWithUser));
-    }
     return result;
   }
 
-  Future<void> _syncProfile(
-    Future<void> Function(String accessToken) sync,
-    Session session,
-  ) async {
+  Future<void> _readServerNickname(Session session, int generation) async {
+    final api = nicknameApi;
+    if (api == null) return;
+    final revision = _nicknameRevision;
+    final userId = session.user.id;
     try {
-      await sync(session.accessToken);
+      final nickname = await api.read(session.accessToken, userId);
+      if (generation != _logoutGeneration ||
+          revision != _nicknameRevision ||
+          client.auth.currentSession?.user.id != userId) {
+        return;
+      }
+      _serverNickname = (userId: userId, nickname: nickname);
     } catch (_) {
-      debugPrint('Amenmoa profile synchronization could not reach the API.');
-    } finally {
-      _syncingProfiles.remove(session.user.id);
+      // A temporary profile failure keeps the Supabase session and the last
+      // nickname this API confirmed for the same user.
+    }
+  }
+
+  Future<Session> _nicknameSession(int generation) async {
+    final original = client.auth.currentSession;
+    if (original == null || !_isVerified(original.user)) {
+      throw const AuthFailure('다시 로그인한 뒤 닉네임을 설정해 주세요.');
+    }
+    final session = original.isExpired
+        ? (await client.auth.refreshSession().timeout(_requestTimeout)).session
+        : original;
+    _requireCurrentGeneration(generation);
+    if (session == null ||
+        session.user.id != original.user.id ||
+        client.auth.currentSession?.user.id != session.user.id ||
+        session.isExpired ||
+        !_isVerified(session.user)) {
+      throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
+    }
+    return session;
+  }
+
+  @override
+  Future<NicknameAvailability> check(String nickname) async {
+    final api = nicknameApi;
+    if (api == null) return NicknameAvailability.unavailable;
+    final generation = _logoutGeneration;
+    try {
+      final session = await _nicknameSession(generation);
+      final result = await api.check(session.accessToken, nickname.trim());
+      _requireCurrentGeneration(generation);
+      return result;
+    } catch (_) {
+      return NicknameAvailability.unavailable;
     }
   }
 
@@ -261,6 +303,27 @@ class SupabaseEmailAuthRepository
     final validation = validateNickname(nickname);
     if (validation != null) throw AuthFailure(validation);
     final normalized = nickname.trim();
+    final api = nicknameApi;
+    if (api != null) {
+      final generation = _logoutGeneration;
+      try {
+        final session = await _nicknameSession(generation);
+        final saved = await api.save(
+          session.accessToken,
+          session.user.id,
+          normalized,
+        );
+        final current = await _nicknameSession(generation);
+        if (current.user.id != session.user.id) {
+          throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
+        }
+        _nicknameRevision++;
+        _serverNickname = (userId: current.user.id, nickname: saved);
+        return _toAppSession(current, current.user);
+      } catch (error) {
+        throw _failureFor(error);
+      }
+    }
     final originalSession = client.auth.currentSession;
     if (originalSession == null || !_isVerified(originalSession.user)) {
       throw const AuthFailure('로그인 후 닉네임을 설정해 주세요.');
@@ -361,6 +424,7 @@ class SupabaseEmailAuthRepository
   Future<void> _clearLocalSession() async {
     _logoutGeneration++;
     _allowSessionEvents = false;
+    _serverNickname = null;
     storage.suspendWrites();
     try {
       // GoTrue removes the in-memory session before requesting revocation.
@@ -381,7 +445,7 @@ class SupabaseEmailAuthRepository
   static bool _isVerified(User user) =>
       user.email?.isNotEmpty == true && user.emailConfirmedAt != null;
 
-  static AppSession _toAppSession(
+  AppSession _toAppSession(
     Session session,
     User user, {
     String? signInNotice,
@@ -392,7 +456,11 @@ class SupabaseEmailAuthRepository
       (session.expiresAt ?? 0) * 1000,
     ),
     email: user.email,
-    nickname: user.userMetadata?['nickname'] is String
+    nickname: nicknameApi != null
+        ? _serverNickname?.userId == user.id
+              ? _serverNickname?.nickname
+              : null
+        : user.userMetadata?['nickname'] is String
         ? (user.userMetadata!['nickname'] as String).trim()
         : null,
   );
