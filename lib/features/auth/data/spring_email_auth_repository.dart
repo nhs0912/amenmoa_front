@@ -37,6 +37,9 @@ class SpringEmailAuthRepository implements SignInOnlyAuthRepository {
   Future<void> _pending = Future<void>.value();
 
   static const _requestTimeout = Duration(seconds: 8);
+  static final _supabaseId = RegExp(
+    r'^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$',
+  );
   static const _invalidResponse = AuthFailure('인증 서버의 응답을 확인하지 못했어요.');
   static const _signInOnly = AuthFailure('등록된 계정으로 로그인해 주세요.');
 
@@ -132,11 +135,14 @@ class SpringEmailAuthRepository implements SignInOnlyAuthRepository {
     final id = profile['id'];
     final email = profile['email'];
     final nickname = profile['nickname'];
+    final supabaseUserId = profile['supabaseUserId'];
     if (id is! int || email is! String || nickname is! String) {
       throw _invalidResponse;
     }
     return AppSession(
-      userId: 'spring:${apiOrigin.origin}:$id',
+      userId: supabaseUserId is String && _supabaseId.hasMatch(supabaseUserId)
+          ? supabaseUserId
+          : 'spring:${apiOrigin.origin}:$id',
       email: email,
       nickname: nickname,
       expiresAt: tokens.expiresAt,

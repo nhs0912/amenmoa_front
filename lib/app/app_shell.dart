@@ -13,6 +13,7 @@ class AppShell extends StatefulWidget {
     this.accountEmail,
     this.accountNickname,
     this.onEditNickname,
+    this.onEditSpringPassword,
     this.signingOut = false,
   });
   final VoidCallback? onExitToLogin;
@@ -20,6 +21,7 @@ class AppShell extends StatefulWidget {
   final String? accountEmail;
   final String? accountNickname;
   final VoidCallback? onEditNickname;
+  final VoidCallback? onEditSpringPassword;
   final bool signingOut;
   @override
   State<AppShell> createState() => _AppShellState();
@@ -83,6 +85,7 @@ class _AppShellState extends State<AppShell> {
                   accountEmail: widget.accountEmail,
                   nickname: widget.accountNickname,
                   onEditNickname: widget.onEditNickname,
+                  onEditSpringPassword: widget.onEditSpringPassword,
                   authenticated: widget.userId != null,
                   signingOut: widget.signingOut,
                 ),

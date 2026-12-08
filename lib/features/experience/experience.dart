@@ -1300,6 +1300,7 @@ class ProfileScreen extends StatelessWidget {
     this.accountEmail,
     this.nickname,
     this.onEditNickname,
+    this.onEditSpringPassword,
     this.authenticated = false,
     this.signingOut = false,
   });
@@ -1308,6 +1309,7 @@ class ProfileScreen extends StatelessWidget {
   final String? accountEmail;
   final String? nickname;
   final VoidCallback? onEditNickname;
+  final VoidCallback? onEditSpringPassword;
   String get _displayName => nickname ?? store.name;
   final bool authenticated;
   final bool signingOut;
@@ -1401,6 +1403,14 @@ class ProfileScreen extends StatelessWidget {
           unawaited(store.save());
         },
       ),
+      if (onEditSpringPassword != null)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.lock_outline),
+          title: const Text('전환용 비밀번호'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: signingOut ? null : onEditSpringPassword,
+        ),
       if (onExitToLogin != null)
         OutlinedButton.icon(
           onPressed: signingOut ? null : onExitToLogin,

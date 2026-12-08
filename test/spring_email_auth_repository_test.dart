@@ -96,6 +96,34 @@ void main() {
     expect(await reopened.restoreSession(), isNull);
   });
 
+  test('uses the Supabase UUID for a linked account in Spring mode', () async {
+    const supabaseUserId = 'ddeb27fb-d9a0-4624-be4d-4615062daed4';
+    final repository = SpringEmailAuthRepository(
+      apiOrigin: apiOrigin,
+      client: MockClient((request) async {
+        if (request.method == 'POST') return _tokens('linked');
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'id': 42,
+              'email': 'member@example.com',
+              'nickname': '모아',
+              'supabaseUserId': supabaseUserId,
+            }),
+          ),
+          200,
+        );
+      }),
+    );
+
+    final session = await repository.signInWithEmail(
+      email: 'member@example.com',
+      password: 'fallback-example-password',
+    );
+    expect(session.userId, supabaseUserId);
+    expect((await repository.restoreSession())?.userId, supabaseUserId);
+  });
+
   test('uses a separate secure storage entry for each server', () async {
     final client = MockClient((request) async {
       if (request.method == 'POST') return _tokens('first');

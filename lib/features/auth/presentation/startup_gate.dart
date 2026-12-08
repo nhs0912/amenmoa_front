@@ -10,6 +10,7 @@ import '../domain/session_repository.dart';
 import 'brand_logo.dart';
 import 'email_auth_pages.dart';
 import 'nickname_page.dart';
+import 'spring_password_dialog.dart';
 
 class StartupGate extends StatefulWidget {
   const StartupGate({
@@ -284,6 +285,32 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _openSpringPasswordEditor() async {
+    final session = _session;
+    final repository = widget.sessionRepository;
+    if (session == null || repository is! SpringPasswordRepository) return;
+    final passwords = repository as SpringPasswordRepository;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => SpringPasswordDialog(
+        email: session.email,
+        onSave: (password) {
+          if (!mounted || _signingOut || _session?.userId != session.userId) {
+            throw const AuthFailure('다시 로그인한 뒤 전환용 비밀번호를 설정해 주세요.');
+          }
+          return passwords.saveSpringPassword(
+            userId: session.userId,
+            password: password,
+          );
+        },
+      ),
+    );
+    if (saved == true && mounted && _session?.userId == session.userId) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('전환용 비밀번호를 저장했어요.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const StartupSplash();
@@ -299,6 +326,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       );
     }
     if (_session != null || _guest) {
+      final repository = widget.sessionRepository;
       return AppShell(
         key: ValueKey(_session?.userId ?? 'guest'),
         userId: _session?.userId,
@@ -307,6 +335,12 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         onEditNickname:
             _session != null && widget.sessionRepository is NicknameRepository
             ? _openNicknameEditor
+            : null,
+        onEditSpringPassword:
+            _session != null &&
+                repository is SpringPasswordRepository &&
+                (repository as SpringPasswordRepository).supportsSpringPassword
+            ? _openSpringPasswordEditor
             : null,
         signingOut: _signingOut,
         onExitToLogin: _exitToLogin,

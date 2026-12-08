@@ -11,17 +11,21 @@ class SupabaseEmailAuthRepository
     implements
         EmailAuthRepository,
         EmailVerificationPolicy,
-        NicknameRepository {
+        NicknameRepository,
+        SpringPasswordRepository {
   SupabaseEmailAuthRepository({
     required this.client,
     required this.storage,
     this.emailVerificationMethod = EmailVerificationMethod.code,
     this.syncProfile,
+    this.registerSpringPassword,
   });
 
   final SupabaseClient client;
   final SecureSessionStorage storage;
   final Future<void> Function(String accessToken)? syncProfile;
+  final Future<void> Function(String accessToken, String password)?
+  registerSpringPassword;
   @override
   final EmailVerificationMethod emailVerificationMethod;
   bool _allowSessionEvents = false;
@@ -266,6 +270,28 @@ class SupabaseEmailAuthRepository
           _isVerified(remaining.user) &&
           remaining.user.id == userId;
     }
+  }
+
+  @override
+  bool get supportsSpringPassword => registerSpringPassword != null;
+
+  @override
+  Future<void> saveSpringPassword({
+    required String userId,
+    required String password,
+  }) async {
+    final register = registerSpringPassword;
+    final session = client.auth.currentSession;
+    if (register == null) {
+      throw const AuthFailure('전환용 비밀번호 설정에 연결할 수 없어요.');
+    }
+    if (!_allowSessionEvents ||
+        session == null ||
+        session.user.id != userId ||
+        session.isExpired) {
+      throw const AuthFailure('다시 로그인한 뒤 전환용 비밀번호를 설정해 주세요.');
+    }
+    await register(session.accessToken, password);
   }
 
   @override

@@ -58,6 +58,18 @@ flutter build web --release --dart-define-from-file=config/auth.local.json
 
 비밀번호와 인증코드는 앱 저장소에 저장하지 않습니다. 네이티브에서는 Keychain/Keystore 기반 저장소에 인증 세션을 보관합니다. 웹은 HTTPS(또는 localhost)와 브라우저 보안 저장소 구현을 사용하며 네이티브 Keychain과 같은 격리는 제공하지 않습니다. 네트워크 일시 오류로 갱신에 실패해도 저장한 refresh token을 지우지 않고 재시도합니다. 로그아웃, 서버의 세션 취소, 갱신 토큰 만료 시에는 다시 로그인해야 합니다.
 
+## Spring 로그인 전환
+
+Supabase로 로그인한 뒤 **프로필 → 전환용 비밀번호**에서 비밀번호를 저장합니다. 로그인한 지 10분이 지났다면 다시 로그인한 뒤 저장합니다. Spring 모드에서 해당 이메일과 전환용 비밀번호로 로그인하면 기존 MySQL 회원 및 같은 기기의 기도 기록을 사용합니다.
+
+전환 전 Spring 서버에 기존 `AUTH_JWT_SECRET`과 Redis 연결을 준비하고, 서버 환경과 Flutter 빌드에서 각각 `AUTH_MODE=spring`을 설정합니다. 현재 앱과 서버의 인증 모드는 모두 `supabase`입니다.
+
+로컬 Chrome에서 테스트할 때는 먼저 백엔드를 실행하고, Flutter에서 백엔드 주소를 지정합니다.
+
+```sh
+flutter run -d chrome --web-port 3000 --dart-define=API_BASE_URL=http://localhost:8080
+```
+
 ## 가입 이메일 중복 확인
 
 가입 이메일 입력이 **1초 동안 멈추면** 앞뒤 공백을 제외한 주소를 중복 확인합니다. 형식이 잘못되었거나 IME로 글자를 조합 중이면 조회하지 않습니다. 새 입력은 대기를 다시 시작하고, 이전 요청의 늦은 응답이나 화면 종료 후 응답은 무시합니다. 이메일 주소를 클라이언트에서 임의로 소문자로 바꾸지 않으며 정규화 기준은 서버가 결정합니다.

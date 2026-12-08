@@ -8,6 +8,7 @@ import '../domain/session_repository.dart';
 import 'secure_session_storage.dart';
 import 'spring_email_auth_repository.dart';
 import 'supabase_email_auth_repository.dart';
+import 'supabase_spring_password_api.dart';
 
 /// Public, app-side configuration only. Never pass a Supabase secret/service key.
 Future<SessionRepository> createSessionRepository() async {
@@ -24,7 +25,7 @@ Future<SessionRepository> createSessionRepository() async {
   }
   const url = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://hgytwbzapltumfdyqkkw.supabase.co',
+    defaultValue: 'https://ekbrttaugdjbbwowtigp.supabase.co',
   );
   const publishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
   const verificationMethod = String.fromEnvironment(
@@ -34,7 +35,7 @@ Future<SessionRepository> createSessionRepository() async {
   const legacyAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
   // This is a public frontend key, not a Supabase secret/service-role key.
   const defaultPublishableKey =
-      'sb_publishable_q4kFMuw9r85zqWCp09UdfA_j15TLKeQ';
+      'sb_publishable_sQZ3tB4vwGUB4IPHfiV_Mw_jEvesXYa';
   final key = publishableKey.isNotEmpty
       ? publishableKey
       : legacyAnonKey.isNotEmpty
@@ -67,6 +68,9 @@ Future<SessionRepository> createSessionRepository() async {
       client: supabase.client,
       storage: storage,
       syncProfile: apiOrigin == null ? null : _profileSync(apiOrigin),
+      registerSpringPassword: apiOrigin == null
+          ? null
+          : SupabaseSpringPasswordApi(apiOrigin).save,
       emailVerificationMethod: verificationMethod == 'code'
           ? EmailVerificationMethod.code
           : EmailVerificationMethod.link,

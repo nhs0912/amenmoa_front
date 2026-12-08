@@ -72,6 +72,15 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
+/// Lets a Supabase user set a separate password for Spring sign-in.
+abstract interface class SpringPasswordRepository {
+  bool get supportsSpringPassword;
+  Future<void> saveSpringPassword({
+    required String userId,
+    required String password,
+  });
+}
+
 /// Keeps email forms available without pretending that mail has been sent.
 class UnconfiguredSessionRepository implements EmailAuthRepository {
   const UnconfiguredSessionRepository();
