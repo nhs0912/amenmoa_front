@@ -194,7 +194,10 @@ class _AppShellState extends State<AppShell> {
             ? null
             : () => openPage(
                 context,
-                FeedMemberPage(repository: widget.feedRepository!),
+                FeedMemberPage(
+                  repository: widget.feedRepository!,
+                  nameDisplay: store.feedNameDisplay,
+                ),
               ),
         onEditNickname: widget.onEditNickname,
         onEditSpringPassword: widget.onEditSpringPassword,

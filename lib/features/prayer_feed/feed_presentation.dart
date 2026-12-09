@@ -1,0 +1,107 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import 'prayer_feed.dart';
+
+String relativeFeedTime(DateTime postedAt, DateTime now) {
+  final age = now.difference(postedAt);
+  if (age.inMinutes < 1) return '방금 전';
+  if (age.inHours < 1) return '${age.inMinutes}분 전';
+  if (age.inDays < 1) return '${age.inHours}시간 전';
+  if (age.inDays < 7) return '${age.inDays}일 전';
+  if (age.inDays < 30) return '${age.inDays ~/ 7}주 전';
+  if (age.inDays < 60) return '한 달 전';
+  if (age.inDays < 365) return '${age.inDays ~/ 30}개월 전';
+  return '${age.inDays ~/ 365}년 전';
+}
+
+class FeedTimestamp extends StatefulWidget {
+  const FeedTimestamp(this.date, {super.key});
+  final DateTime date;
+
+  @override
+  State<FeedTimestamp> createState() => _FeedTimestampState();
+}
+
+class _FeedTimestampState extends State<FeedTimestamp> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = widget.date.toLocal();
+    final minutes = date.minute.toString().padLeft(2, '0');
+    final hours = date.hour.toString().padLeft(2, '0');
+    return TextButton(
+      onPressed: () => setState(() => _expanded = !_expanded),
+      style: TextButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      child: Text(
+        _expanded
+            ? '${date.year}년 ${date.month}월 ${date.day}일 $hours:$minutes'
+            : relativeFeedTime(date, DateTime.now()),
+      ),
+    );
+  }
+}
+
+class FeedAvatar extends StatelessWidget {
+  const FeedAvatar({
+    super.key,
+    required this.repository,
+    required this.memberId,
+    required this.version,
+    this.onTap,
+    this.size = 36,
+  });
+
+  final PrayerFeedRepository repository;
+  final String? memberId, version;
+  final VoidCallback? onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final fallback = ColoredBox(
+      color: colors.secondaryContainer,
+      child: Icon(
+        Icons.person_outline,
+        color: colors.onSecondaryContainer,
+        size: size * .52,
+      ),
+    );
+    final id = memberId;
+    final revision = version;
+    final photo = id == null || revision == null
+        ? fallback
+        : FutureBuilder<Uint8List>(
+            future: repository.loadMemberAvatar(id, revision),
+            builder: (context, snapshot) =>
+                snapshot.connectionState == ConnectionState.done &&
+                    snapshot.hasData
+                ? Image.memory(
+                    snapshot.data!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => fallback,
+                  )
+                : fallback,
+          );
+    return SizedBox.square(
+      dimension: size,
+      child: Material(
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: photo,
+        ),
+      ),
+    );
+  }
+}

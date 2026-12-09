@@ -1,7 +1,12 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 
 class FeedMemberPage extends StatefulWidget {
@@ -10,11 +15,13 @@ class FeedMemberPage extends StatefulWidget {
     required this.repository,
     this.memberId,
     this.onFollowChanged,
+    this.nameDisplay = FeedNameDisplay.userName,
   });
 
   final PrayerFeedRepository repository;
   final String? memberId;
   final ValueChanged<FeedMember>? onFollowChanged;
+  final FeedNameDisplay nameDisplay;
 
   @override
   State<FeedMemberPage> createState() => _FeedMemberPageState();
@@ -25,6 +32,7 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
     widget.memberId,
   );
   bool _saving = false;
+  bool _savingPhoto = false;
 
   void _reload() => setState(() {
     _profile = widget.repository.loadMember(widget.memberId);
@@ -58,10 +66,71 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
           initialList: list,
           repository: widget.repository,
           onFollowChanged: widget.onFollowChanged,
+          nameDisplay: widget.nameDisplay,
         ),
       ),
     );
     if (mounted) _reload();
+  }
+
+  Future<void> _changePhoto({bool remove = false}) async {
+    if (_savingPhoto) return;
+    setState(() => _savingPhoto = true);
+    try {
+      Uint8List? png;
+      if (!remove) {
+        final image = await openFile(
+          acceptedTypeGroups: const [
+            XTypeGroup(
+              label: '이미지',
+              extensions: ['png', 'jpg', 'jpeg', 'webp'],
+              mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
+              uniformTypeIdentifiers: ['public.image'],
+            ),
+          ],
+        );
+        if (image == null) return;
+        if (await image.length() > 8 * 1024 * 1024) {
+          throw const PrayerTopicFailure('8MB 이하의 사진을 선택해 주세요.');
+        }
+        final buffer = await ui.ImmutableBuffer.fromUint8List(
+          await image.readAsBytes(),
+        );
+        final codec = await ui.instantiateImageCodecWithSize(
+          buffer,
+          getTargetSize: (width, height) => width >= height
+              ? ui.TargetImageSize(width: width > 192 ? 192 : width)
+              : ui.TargetImageSize(height: height > 192 ? 192 : height),
+        );
+        try {
+          final frame = await codec.getNextFrame();
+          try {
+            final data = await frame.image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            if (data == null) throw const PrayerTopicFailure('사진을 읽지 못했어요.');
+            png = data.buffer.asUint8List(
+              data.offsetInBytes,
+              data.lengthInBytes,
+            );
+          } finally {
+            frame.image.dispose();
+          }
+        } finally {
+          codec.dispose();
+        }
+      }
+      if (!mounted) return;
+      final updated = await widget.repository.setMyAvatar(png);
+      if (mounted) setState(() => _profile = Future.value(updated));
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_message(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _savingPhoto = false);
+    }
   }
 
   @override
@@ -83,16 +152,21 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
           return const Center(child: CircularProgressIndicator());
         }
         return PageBody(
-          title: member.name ?? member.userName,
-          subtitle: '@${member.userName}',
+          title: widget.nameDisplay.format(
+            member.userName,
+            member.name,
+            markUserName: true,
+          ),
           children: [
             Paper(
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    backgroundColor: sage,
-                    foregroundColor: forest,
-                    child: Icon(Icons.person_outline),
+                  FeedAvatar(
+                    repository: widget.repository,
+                    memberId: member.id,
+                    version: member.avatarVersion,
+                    size: 44,
+                    onTap: member.mine && !_savingPhoto ? _changePhoto : null,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -112,6 +186,23 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                 ],
               ),
             ),
+            if (member.mine)
+              Wrap(
+                children: [
+                  TextButton.icon(
+                    onPressed: _savingPhoto ? null : _changePhoto,
+                    icon: const Icon(Icons.photo_outlined),
+                    label: const Text('프로필 사진 변경'),
+                  ),
+                  if (member.avatarVersion != null)
+                    TextButton(
+                      onPressed: _savingPhoto
+                          ? null
+                          : () => _changePhoto(remove: true),
+                      child: const Text('사진 삭제'),
+                    ),
+                ],
+              ),
             if (!member.mine)
               FilledButton.icon(
                 onPressed: _saving ? null : () => _follow(member),
@@ -122,6 +213,12 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                 ),
                 label: Text(member.followed ? '팔로우 취소' : '팔로우'),
               ),
+            heading('올린 기도제목'),
+            _MemberTopics(
+              key: ValueKey((member.id, member.followed)),
+              repository: widget.repository,
+              memberId: member.id,
+            ),
           ],
         );
       },
@@ -135,12 +232,14 @@ class _ConnectionsPage extends StatefulWidget {
     required this.initialList,
     required this.repository,
     this.onFollowChanged,
+    required this.nameDisplay,
   });
 
   final FeedMember owner;
   final ConnectionList initialList;
   final PrayerFeedRepository repository;
   final ValueChanged<FeedMember>? onFollowChanged;
+  final FeedNameDisplay nameDisplay;
 
   @override
   State<_ConnectionsPage> createState() => _ConnectionsPageState();
@@ -250,15 +349,25 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
         const SizedBox(height: 12),
         for (final member in _items)
           ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-            title: Text('@${member.userName}'),
-            subtitle: member.name == null ? null : Text(member.name!),
+            leading: FeedAvatar(
+              repository: widget.repository,
+              memberId: member.id,
+              version: member.avatarVersion,
+            ),
+            title: Text(
+              widget.nameDisplay.format(
+                member.userName,
+                member.name,
+                markUserName: true,
+              ),
+            ),
             onTap: () => openPage(
               context,
               FeedMemberPage(
                 repository: widget.repository,
                 memberId: member.id,
                 onFollowChanged: _applyMember,
+                nameDisplay: widget.nameDisplay,
               ),
             ),
             trailing: member.mine
@@ -286,3 +395,85 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
 
 String _message(Object error) =>
     error is PrayerTopicFailure ? error.message : '회원 정보를 불러오지 못했어요.';
+
+class _MemberTopics extends StatefulWidget {
+  const _MemberTopics({
+    super.key,
+    required this.repository,
+    required this.memberId,
+  });
+
+  final PrayerFeedRepository repository;
+  final String memberId;
+
+  @override
+  State<_MemberTopics> createState() => _MemberTopicsState();
+}
+
+class _MemberTopicsState extends State<_MemberTopics> {
+  List<FeedTopic> _posts = [];
+  String? _before, _error;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final page = await widget.repository.loadMemberTopics(
+        widget.memberId,
+        before: _before,
+      );
+      if (mounted) {
+        setState(() {
+          _posts = [..._posts, ...page.items];
+          _before = page.nextBefore;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = _message(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final post in _posts)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Paper(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                heading(post.title),
+                if (post.body.isNotEmpty) SelectableText(post.body),
+                if (post.tags.isNotEmpty)
+                  note(post.tags.map((tag) => '#$tag').join(' ')),
+                FeedTimestamp(post.createdAt, key: ValueKey(post.id)),
+              ],
+            ),
+          ),
+        ),
+      if (_loading)
+        const LinearProgressIndicator()
+      else if (_error case final error?) ...[
+        Text(error),
+        TextButton(onPressed: _load, child: const Text('다시 시도')),
+      ] else if (_posts.isEmpty)
+        note('볼 수 있는 기도제목이 아직 없어요.')
+      else if (_before != null)
+        TextButton(onPressed: _load, child: const Text('더 보기')),
+    ],
+  );
+}

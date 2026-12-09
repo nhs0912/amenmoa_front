@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_member_page.dart';
+import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 
 class FeedCommentsPage extends StatefulWidget {
@@ -14,12 +15,14 @@ class FeedCommentsPage extends StatefulWidget {
     required this.repository,
     required this.onChanged,
     this.onFollowChanged,
+    this.nameDisplay = FeedNameDisplay.userName,
   });
 
   final FeedTopic topic;
   final PrayerFeedRepository repository;
   final ValueChanged<int> onChanged;
   final ValueChanged<FeedMember>? onFollowChanged;
+  final FeedNameDisplay nameDisplay;
 
   @override
   State<FeedCommentsPage> createState() => _FeedCommentsPageState();
@@ -33,6 +36,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
   bool _loading = true;
   bool _saving = false;
   String? _deleting;
+  final _heartUpdates = <String>{};
 
   bool get _busy => _loading || _saving || _deleting != null;
 
@@ -153,89 +157,183 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => DetailScaffold(
-    title: '댓글',
-    child: ListView(
-      padding: const EdgeInsets.all(16),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      children: [
-        heading(widget.topic.title),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _body,
-          decoration: const InputDecoration(labelText: '댓글 쓰기'),
-          enabled: !_saving,
-          maxLength: 1000,
-          minLines: 2,
-          maxLines: 5,
-        ),
-        if (_error case final error?)
-          Text(
-            error,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+  Future<void> _toggleHeart(FeedComment comment) async {
+    if (!_heartUpdates.add(comment.id)) return;
+    setState(() {});
+    try {
+      final updated = await widget.repository.setCommentHeart(
+        widget.topic.id,
+        comment.id,
+        !comment.hearted,
+      );
+      if (mounted) {
+        setState(
+          () => _comments = [
+            for (final item in _comments)
+              item.id == updated.id ? updated : item,
+          ],
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _error = _message(error, '댓글 하트를 저장하지 못했어요.'));
+      }
+    } finally {
+      if (mounted) setState(() => _heartUpdates.remove(comment.id));
+    }
+  }
+
+  Widget _comment(FeedComment comment) {
+    final name = widget.nameDisplay.format(comment.author, comment.authorName);
+    final id = comment.authorId;
+    void openMember() => openPage(
+      context,
+      FeedMemberPage(
+        repository: widget.repository,
+        memberId: id,
+        nameDisplay: widget.nameDisplay,
+        onFollowChanged: widget.onFollowChanged,
+      ),
+    );
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      key: ValueKey(comment.id),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FeedAvatar(
+            repository: widget.repository,
+            memberId: id,
+            version: comment.authorAvatarVersion,
+            onTap: id == null ? null : openMember,
+            size: 34,
           ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton(
-            onPressed: _busy ? null : _submit,
-            child: Text(_saving ? '저장 중' : '댓글 올리기'),
-          ),
-        ),
-        const Divider(height: 24),
-        if (_loading && _comments.isEmpty) const LinearProgressIndicator(),
-        if (!_loading && _comments.isEmpty && _loadError == null)
-          note('아직 댓글이 없어요.'),
-        for (final comment in _comments)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: InkWell(
-              onTap: comment.authorId == null
-                  ? null
-                  : () => openPage(
-                      context,
-                      FeedMemberPage(
-                        repository: widget.repository,
-                        memberId: comment.authorId,
-                        onFollowChanged: widget.onFollowChanged,
-                      ),
-                    ),
-              child: Text(
-                comment.mine ? '${comment.author} · 나' : comment.author,
-              ),
-            ),
-            subtitle: Column(
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (comment.authorName case final name?) note(name),
-                note(
-                  MaterialLocalizations.of(context)
-                      .formatShortDate(comment.createdAt.toLocal()),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    InkWell(
+                      onTap: id == null ? null : openMember,
+                      child: Text(
+                        comment.mine ? '$name · 나' : name,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    FeedTimestamp(comment.createdAt),
+                  ],
                 ),
-                const SizedBox(height: 4),
                 SelectableText(comment.body),
+                if (comment.mine)
+                  TextButton(
+                    onPressed: _busy ? null : () => _remove(comment),
+                    child: const Text('댓글 삭제'),
+                  ),
               ],
             ),
-            trailing: comment.mine
-                ? IconButton(
-                    tooltip: '댓글 삭제',
-                    onPressed: _busy ? null : () => _remove(comment),
-                    icon: const Icon(Icons.delete_outline),
-                  )
-                : null,
           ),
-        if (_loadError case final error?) ...[
-          Text(error),
-          TextButton(
-            onPressed: _busy ? null : () => _load(more: _before != null),
-            child: const Text('댓글 다시 불러오기'),
+          Column(
+            children: [
+              IconButton(
+                tooltip: comment.hearted ? '댓글 하트 취소' : '댓글 하트',
+                onPressed:
+                    _heartUpdates.contains(comment.id) ||
+                        _deleting == comment.id
+                    ? null
+                    : () => _toggleHeart(comment),
+                color: comment.hearted ? colors.error : colors.onSurfaceVariant,
+                icon: Icon(
+                  comment.hearted ? Icons.favorite : Icons.favorite_border,
+                  size: 20,
+                ),
+              ),
+              if (comment.heartCount > 0) Text('${comment.heartCount}'),
+            ],
           ),
-        ] else if (_before != null)
-          TextButton(
-            onPressed: _busy ? null : () => _load(more: true),
-            child: Text(_loading ? '불러오는 중' : '이전 댓글 더 보기'),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedPadding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    duration: const Duration(milliseconds: 160),
+    child: SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          Text('댓글', style: Theme.of(context).textTheme.titleLarge),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              children: [
+                if (_loading && _comments.isEmpty)
+                  const LinearProgressIndicator(),
+                if (!_loading && _comments.isEmpty && _loadError == null)
+                  note('아직 댓글이 없어요.'),
+                for (final comment in _comments) _comment(comment),
+                if (_loadError case final error?) ...[
+                  Text(error),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _load(more: _before != null),
+                    child: const Text('댓글 다시 불러오기'),
+                  ),
+                ] else if (_before != null)
+                  TextButton(
+                    onPressed: _busy ? null : () => _load(more: true),
+                    child: Text(_loading ? '불러오는 중' : '이전 댓글 더 보기'),
+                  ),
+              ],
+            ),
           ),
-      ],
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_error case final error?)
+                  Text(
+                    error,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _body,
+                        decoration: const InputDecoration(
+                          labelText: '댓글 쓰기',
+                          counterText: '',
+                        ),
+                        enabled: !_saving,
+                        maxLength: 1000,
+                        minLines: 1,
+                        maxLines: 3,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : _submit,
+                      child: Text(_saving ? '저장 중' : '댓글 올리기'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

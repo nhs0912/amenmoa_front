@@ -1,6 +1,25 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 enum FeedSource { all, following, groups, mine, saved, reposted }
+
+enum FeedNameDisplay {
+  userName('User name'),
+  name('Name'),
+  both('Name과 User name');
+
+  const FeedNameDisplay(this.label);
+  final String label;
+
+  String format(String userName, String? name, {bool markUserName = false}) {
+    if (name == null ||
+        name.trim().isEmpty ||
+        this == FeedNameDisplay.userName) {
+      return markUserName ? '@$userName' : userName;
+    }
+    return this == FeedNameDisplay.name ? name : '$name · @$userName';
+  }
+}
 
 enum FeedVisibility {
   private('나만 보기', 'PRIVATE'),
@@ -18,6 +37,7 @@ class FeedTopic {
       author = json['author'] as String,
       authorId = json['authorId'] as String?,
       authorName = json['authorName'] as String?,
+      authorAvatarVersion = json['authorAvatarVersion'] as String?,
       authorFollowed = json['authorFollowed'] as bool? ?? false,
       mine = json['mine'] as bool,
       title = json['title'] as String,
@@ -39,6 +59,7 @@ class FeedTopic {
        author = topic.author,
        authorId = topic.authorId,
        authorName = topic.authorName,
+       authorAvatarVersion = topic.authorAvatarVersion,
        authorFollowed = authorFollowed ?? topic.authorFollowed,
        mine = topic.mine,
        title = topic.title,
@@ -50,7 +71,7 @@ class FeedTopic {
        repostedBy = topic.repostedBy;
 
   final String id, author, title, body;
-  final String? authorId, authorName;
+  final String? authorId, authorName, authorAvatarVersion;
   final bool authorFollowed;
   final bool mine;
   final FeedVisibility visibility;
@@ -109,12 +130,17 @@ class FeedComment {
       author = json['author'] as String,
       authorId = json['authorId'] as String?,
       authorName = json['authorName'] as String?,
+      authorAvatarVersion = json['authorAvatarVersion'] as String?,
+      heartCount = json['heartCount'] as int? ?? 0,
+      hearted = json['hearted'] as bool? ?? false,
       mine = json['mine'] as bool,
       body = json['body'] as String,
       createdAt = DateTime.parse(json['createdAt'] as String);
 
   final String id, author, body;
-  final String? authorId, authorName;
+  final String? authorId, authorName, authorAvatarVersion;
+  final int heartCount;
+  final bool hearted;
   final bool mine;
   final DateTime createdAt;
 }
@@ -144,9 +170,10 @@ class PrayerParticipant {
   PrayerParticipant.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String?,
       userName = json['nickname'] as String,
-      name = json['name'] as String?;
+      name = json['name'] as String?,
+      avatarVersion = json['avatarVersion'] as String?;
 
-  final String? id, name;
+  final String? id, name, avatarVersion;
   final String userName;
 }
 
@@ -155,13 +182,14 @@ class FeedMember {
     : id = json['id'] as String,
       userName = json['userName'] as String,
       name = json['name'] as String?,
+      avatarVersion = json['avatarVersion'] as String?,
       mine = json['mine'] as bool,
       followed = json['followed'] as bool,
       followers = json['followers'] as int,
       following = json['following'] as int;
 
   final String id, userName;
-  final String? name;
+  final String? name, avatarVersion;
   final bool mine, followed;
   final int followers, following;
 }
@@ -183,6 +211,9 @@ typedef FeedConnectionPage = ({List<FeedMember> items, String? nextBefore});
 abstract interface class PrayerFeedRepository {
   Future<FeedPage> loadFeed(FeedSource source, {String? before});
   Future<FeedMember> loadMember(String? id);
+  Future<FeedPage> loadMemberTopics(String id, {String? before});
+  Future<Uint8List> loadMemberAvatar(String id, String version);
+  Future<FeedMember> setMyAvatar(Uint8List? png);
   Future<FeedMember> setFollowing(String id, bool enabled);
   Future<FeedConnectionPage> loadConnections(
     String id,
@@ -212,6 +243,11 @@ abstract interface class PrayerFeedRepository {
     required String body,
   });
   Future<void> deleteComment(String topicId, String commentId);
+  Future<FeedComment> setCommentHeart(
+    String topicId,
+    String commentId,
+    bool enabled,
+  );
   Future<List<FollowedPerson>> loadFollowing();
   Future<void> follow(String nickname);
   Future<void> unfollow(String id);

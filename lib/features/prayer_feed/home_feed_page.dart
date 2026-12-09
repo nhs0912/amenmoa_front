@@ -7,6 +7,7 @@ import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_comments_page.dart';
 import 'feed_member_page.dart';
+import 'feed_presentation.dart';
 import 'prayer_participants_page.dart';
 import 'prayer_feed.dart';
 import 'topic_composer_page.dart';
@@ -164,27 +165,37 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   void _openComments(FeedTopic topic) {
     final repository = widget.repository;
     if (repository == null) return;
-    openPage(
-      context,
-      FeedCommentsPage(
-        topic: topic,
-        repository: repository,
-        onFollowChanged: _followChanged,
-        onChanged: (delta) {
-          if (!mounted) return;
-          setState(() {
-            _topics = [
-              for (final item in _topics)
-                if (item.id == topic.id)
-                  FeedTopic.withInteractions(
-                    item,
-                    item.interactions.withCommentChange(delta),
-                  )
-                else
-                  item,
-            ];
-          });
-        },
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: 640),
+        builder: (context) => FractionallySizedBox(
+          heightFactor: .85,
+          child: FeedCommentsPage(
+            topic: topic,
+            repository: repository,
+            nameDisplay: widget.store.feedNameDisplay,
+            onFollowChanged: _followChanged,
+            onChanged: (delta) {
+              if (!mounted) return;
+              setState(() {
+                _topics = [
+                  for (final item in _topics)
+                    if (item.id == topic.id)
+                      FeedTopic.withInteractions(
+                        item,
+                        item.interactions.withCommentChange(delta),
+                      )
+                    else
+                      item,
+                ];
+              });
+            },
+          ),
+        ),
       ),
     );
   }
@@ -216,6 +227,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       repository: widget.repository!,
       memberId: id,
       onFollowChanged: _followChanged,
+      nameDisplay: widget.store.feedNameDisplay,
     ),
   );
 
@@ -381,10 +393,12 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                   final disabled =
                       _loading || _pendingActions.contains(topic.id);
                   return Padding(
+                    key: ValueKey(topic.id),
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _TopicCard(
                       topic: topic,
                       store: widget.store,
+                      repository: widget.repository!,
                       onAuthor: authorId == null
                           ? null
                           : () => _openMember(authorId),
@@ -401,6 +415,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                           topic: topic,
                           repository: widget.repository!,
                           onFollowChanged: _followChanged,
+                          nameDisplay: widget.store.feedNameDisplay,
                         ),
                       ),
                       onReact: disabled
@@ -526,6 +541,7 @@ class _TopicCard extends StatelessWidget {
   const _TopicCard({
     required this.topic,
     required this.store,
+    required this.repository,
     required this.onAuthor,
     required this.onFollow,
     required this.onPray,
@@ -537,13 +553,14 @@ class _TopicCard extends StatelessWidget {
   });
   final FeedTopic topic;
   final PrayerStore store;
+  final PrayerFeedRepository repository;
   final VoidCallback? onAuthor, onFollow;
   final VoidCallback? onPray, onReact, onComments, onRepost, onSave;
   final VoidCallback onParticipants;
 
   @override
   Widget build(BuildContext context) {
-    final date = store.prayerDate(topic.createdAt);
+    final name = store.feedNameDisplay.format(topic.author, topic.authorName);
     final label = topic.groupName ?? topic.visibility.label;
     final interactions = topic.interactions;
     final liked = interactions.myReaction == FeedInteractions.heart;
@@ -559,14 +576,11 @@ class _TopicCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                backgroundColor: sage,
-                foregroundColor: forest,
-                child: Icon(
-                  topic.groupName == null
-                      ? Icons.person_outline
-                      : Icons.groups_outlined,
-                ),
+              FeedAvatar(
+                repository: repository,
+                memberId: topic.authorId,
+                version: topic.authorAvatarVersion,
+                onTap: onAuthor,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -576,12 +590,11 @@ class _TopicCard extends StatelessWidget {
                     InkWell(
                       onTap: onAuthor,
                       child: Text(
-                        topic.mine ? '${topic.author} · 나' : topic.author,
+                        topic.mine ? '$name · 나' : name,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    if (topic.authorName case final name?) note(name),
-                    note('$label · ${date.year}.${date.month}.${date.day}'),
+                    note(label),
                   ],
                 ),
               ),
@@ -653,6 +666,7 @@ class _TopicCard extends StatelessWidget {
                 '${prayerTimeLabel(interactions.prayerSeconds)} 기도했어요',
               ),
             ),
+          FeedTimestamp(topic.createdAt),
         ],
       ),
     );

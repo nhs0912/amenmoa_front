@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -78,6 +79,7 @@ class ApiPrayerTopicRepository
   final Future<String?> Function() accessToken;
   final bool Function() isSignedIn;
   final http.Client _client;
+  final _avatars = <(String, String), Future<Uint8List>>{};
 
   @override
   bool get isAvailable => isSignedIn();
@@ -87,6 +89,7 @@ class ApiPrayerTopicRepository
     String path, {
     Map<String, String>? query,
     Object? body,
+    bool image = false,
   }) async {
     if (!isAvailable) throw const PrayerTopicFailure('로그인 후 다시 시도해 주세요.');
     try {
@@ -101,7 +104,9 @@ class ApiPrayerTopicRepository
       );
       final request = http.Request(method, uri)
         ..headers['Authorization'] = 'Bearer $token'
-        ..headers['Accept'] = 'application/json';
+        ..headers['Accept'] = image
+            ? 'image/png, application/json'
+            : 'application/json';
       if (body != null) {
         request.headers['Content-Type'] = 'application/json';
         request.body = jsonEncode(body);
@@ -111,6 +116,7 @@ class ApiPrayerTopicRepository
           .timeout(const Duration(seconds: 20));
       final response = await http.Response.fromStream(streamed)
           .timeout(const Duration(seconds: 20));
+      if (image && response.statusCode == 200) return response.bodyBytes;
       dynamic data;
       try {
         data = response.body.isEmpty
@@ -316,6 +322,45 @@ class ApiPrayerTopicRepository
   );
 
   @override
+  Future<FeedPage> loadMemberTopics(String id, {String? before}) async {
+    final page = await _request(
+      'GET',
+      '$_feed/members/${Uri.encodeComponent(id)}/topics',
+      query: {'before': ?before},
+    ) as Map<String, dynamic>;
+    return (
+      items: (page['items'] as List)
+          .map((row) => FeedTopic.fromJson(row as Map<String, dynamic>))
+          .toList(),
+      nextBefore: page['nextBefore'] as String?,
+    );
+  }
+
+  @override
+  Future<Uint8List> loadMemberAvatar(String id, String version) {
+    final key = (id, version);
+    final cached = _avatars.remove(key);
+    if (_avatars.length >= 96) _avatars.remove(_avatars.keys.first);
+    return _avatars[key] =
+        cached ??
+        _request(
+          'GET',
+          '$_feed/members/${Uri.encodeComponent(id)}/avatar',
+          query: {'version': version},
+          image: true,
+        ).then((bytes) => bytes as Uint8List);
+  }
+
+  @override
+  Future<FeedMember> setMyAvatar(Uint8List? png) async => FeedMember.fromJson(
+    await _request(
+      png == null ? 'DELETE' : 'PUT',
+      '$_feed/members/me/avatar',
+      body: png == null ? null : {'png': base64Encode(png)},
+    ) as Map<String, dynamic>,
+  );
+
+  @override
   Future<FeedMember> setFollowing(String id, bool enabled) async =>
       FeedMember.fromJson(
         await _request(
@@ -395,6 +440,18 @@ class ApiPrayerTopicRepository
         '$_feed/${Uri.encodeComponent(topicId)}/comments/'
             '${Uri.encodeComponent(commentId)}',
       );
+
+  @override
+  Future<FeedComment> setCommentHeart(
+    String topicId,
+    String commentId,
+    bool enabled,
+  ) async => FeedComment.fromJson(
+    await _request(
+      enabled ? 'PUT' : 'DELETE',
+      '$_feed/${Uri.encodeComponent(topicId)}/comments/${Uri.encodeComponent(commentId)}/heart',
+    ) as Map<String, dynamic>,
+  );
 
   @override
   Future<List<FollowedPerson>> loadFollowing() async =>

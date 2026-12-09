@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/experience/prayer_record.dart';
+import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,38 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('relative timestamps cover minutes through years', () {
+    final now = DateTime.utc(2026, 12, 9, 18);
+    const cases = [
+      (Duration(minutes: 10), '10분 전'),
+      (Duration(hours: 3), '3시간 전'),
+      (Duration(days: 1), '1일 전'),
+      (Duration(days: 7), '1주 전'),
+      (Duration(days: 21), '3주 전'),
+      (Duration(days: 30), '한 달 전'),
+      (Duration(days: 365), '1년 전'),
+    ];
+    for (final (age, label) in cases) {
+      expect(relativeFeedTime(now.subtract(age), now), label);
+    }
+  });
+
+  testWidgets('tapping a relative timestamp switches to exact local time', (
+    tester,
+  ) async {
+    final time = DateTime(2026, 3, 2, 7, 15);
+    final relative = relativeFeedTime(time, DateTime.now());
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: FeedTimestamp(time))),
+    );
+    await tester.tap(find.text(relative));
+    await tester.pump();
+    expect(find.text('2026년 3월 2일 07:15'), findsOneWidget);
+    await tester.tap(find.text('2026년 3월 2일 07:15'));
+    await tester.pump();
+    expect(find.text(relative), findsOneWidget);
+  });
+
   testWidgets('a public prayer links to a profile and its follower list', (
     tester,
   ) async {
@@ -57,6 +90,20 @@ void main() {
             response = member();
           case ('GET', '$feed/members/77'):
             response = member();
+          case ('GET', '$feed/members/77/topics'):
+            response = {
+              'items': [
+                {
+                  'id': '33',
+                  'author': 'prayer-friend',
+                  'title': '프로필의 공개 기도',
+                  'body': '',
+                  'mine': false,
+                  'visibility': 'PUBLIC',
+                  'createdAt': '2026-12-09T00:00:00Z',
+                },
+              ],
+            };
           case ('GET', '$feed/members/77/connections'):
             expect(request.url.queryParameters['list'], 'FOLLOWERS');
             response = {
@@ -93,6 +140,7 @@ void main() {
     await tester.tap(find.text('prayer-friend'));
     await tester.pumpAndSettle();
     expect(find.text('@prayer-friend'), findsOneWidget);
+    expect(find.text('프로필의 공개 기도'), findsOneWidget);
     expect(find.text('팔로잉 3'), findsOneWidget);
     await tester.tap(find.text('팔로워 1'));
     await tester.pumpAndSettle();
@@ -228,6 +276,16 @@ void main() {
               'body': data['body'],
               'createdAt': '2026-12-09T00:00:00Z',
             };
+          case ('PUT', '$feed/31/comments/15/heart'):
+            response = {
+              'id': '15',
+              'author': '나',
+              'mine': true,
+              'body': '함께 기도합니다',
+              'createdAt': '2026-12-09T00:00:00Z',
+              'heartCount': 1,
+              'hearted': true,
+            };
           default:
             fail('Unexpected request: ${request.method} $path');
         }
@@ -265,6 +323,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('함께 기도합니다'), findsOneWidget);
     expect(topic['commentCount'], 1);
+    await tester.tap(find.byTooltip('댓글 하트'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('댓글 하트 취소'), findsOneWidget);
+    expect(find.text('1'), findsWidgets);
   });
 
   testWidgets('topic timer links the record and opens the participant list', (

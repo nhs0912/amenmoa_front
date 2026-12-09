@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_member_page.dart';
+import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 
 String prayerTimeLabel(int seconds) {
@@ -20,11 +21,13 @@ class PrayerParticipantsPage extends StatefulWidget {
     required this.topic,
     required this.repository,
     this.onFollowChanged,
+    this.nameDisplay = FeedNameDisplay.userName,
   });
 
   final FeedTopic topic;
   final PrayerFeedRepository repository;
   final ValueChanged<FeedMember>? onFollowChanged;
+  final FeedNameDisplay nameDisplay;
 
   @override
   State<PrayerParticipantsPage> createState() => _PrayerParticipantsPageState();
@@ -78,9 +81,15 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
       children: [
         for (final person in _participants)
           ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: Text(person.userName),
-            subtitle: person.name == null ? null : Text(person.name!),
+            leading: FeedAvatar(
+              repository: widget.repository,
+              memberId: person.id,
+              version: person.avatarVersion,
+              size: 34,
+            ),
+            title: Text(
+              widget.nameDisplay.format(person.userName, person.name),
+            ),
             onTap: person.id == null
                 ? null
                 : () => openPage(
@@ -89,6 +98,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                       repository: widget.repository,
                       memberId: person.id,
                       onFollowChanged: widget.onFollowChanged,
+                      nameDisplay: widget.nameDisplay,
                     ),
                   ),
           ),

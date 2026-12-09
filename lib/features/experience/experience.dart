@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/widgets/content_frame.dart';
+import '../prayer_feed/prayer_feed.dart';
 
 import 'prayer_page_color.dart';
 import 'prayer_record.dart';
@@ -63,6 +64,7 @@ class PrayerStore extends ChangeNotifier {
   String name;
   double textScale = 1;
   bool reminders = true;
+  FeedNameDisplay feedNameDisplay = FeedNameDisplay.userName;
   PrayerTimerMode prayerTimerMode = PrayerTimerMode.countUp;
   int prayerTimerGoalMinutes = defaultPrayerTimerGoal;
   bool prayerLiveActivity = false;
@@ -94,6 +96,11 @@ class PrayerStore extends ChangeNotifier {
       name = p.getString(_key('name')) ?? name;
       textScale = p.getDouble(_key('textScale')) ?? 1;
       reminders = p.getBool(_key('reminders')) ?? true;
+      feedNameDisplay = switch (p.getString(_key('feedNameDisplay'))) {
+        'name' => FeedNameDisplay.name,
+        'both' => FeedNameDisplay.both,
+        _ => FeedNameDisplay.userName,
+      };
       prayerTimerMode = p.getBool(_key('prayerTimerCountDown')) == true
           ? PrayerTimerMode.countDown
           : PrayerTimerMode.countUp;
@@ -129,6 +136,7 @@ class PrayerStore extends ChangeNotifier {
     final savedName = name;
     final savedScale = textScale;
     final savedReminders = reminders;
+    final savedFeedNameDisplay = feedNameDisplay;
     final savedTimerMode = prayerTimerMode;
     final savedTimerGoal = prayerTimerGoalMinutes;
     final savedLiveActivity = prayerLiveActivity;
@@ -146,6 +154,7 @@ class PrayerStore extends ChangeNotifier {
           p.setString(_key('name'), savedName),
           p.setDouble(_key('textScale'), savedScale),
           p.setBool(_key('reminders'), savedReminders),
+          p.setString(_key('feedNameDisplay'), savedFeedNameDisplay.name),
           p.setBool(
             _key('prayerTimerCountDown'),
             savedTimerMode == PrayerTimerMode.countDown,
@@ -1640,7 +1649,7 @@ class ProfileScreen extends StatelessWidget {
       if (onOpenConnections != null)
         ListTile(
           leading: const Icon(Icons.people_outline),
-          title: const Text('팔로워·팔로잉'),
+          title: const Text('프로필 사진 및 팔로워·팔로잉'),
           trailing: const Icon(Icons.chevron_right),
           onTap: onOpenConnections,
         ),
@@ -1786,6 +1795,20 @@ class _SettingsPageState extends State<_SettingsPage> {
                 title: const Text('User name 및 Name 변경'),
                 onTap: widget.onEditProfile,
               ),
+            DropdownButtonFormField<FeedNameDisplay>(
+              initialValue: widget.store.feedNameDisplay,
+              decoration: const InputDecoration(labelText: '피드에 표시할 이름'),
+              items: [
+                for (final display in FeedNameDisplay.values)
+                  DropdownMenuItem(value: display, child: Text(display.label)),
+              ],
+              onChanged: (display) {
+                if (display == null) return;
+                widget.store.feedNameDisplay = display;
+                unawaited(widget.store.save());
+              },
+            ),
+            const SizedBox(height: 12),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('모임 알림 수신 선호'),
