@@ -41,6 +41,47 @@ void main() {
     restored.dispose();
   });
 
+  testWidgets('finishing prayer saves the time without asking for a memo', (
+    tester,
+  ) async {
+    final store = PrayerStore();
+    var time = DateTime.utc(2026, 12, 9);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => openPage(
+                context,
+                TimerPage(
+                  store: store,
+                  title: '감사',
+                  kind: '개인 기도',
+                  now: () => time,
+                ),
+              ),
+              child: const Text('시작'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('시작'));
+    await tester.pumpAndSettle();
+    time = time.add(const Duration(seconds: 75));
+
+    final finish = find.text('기도 마치기');
+    await tester.ensureVisible(finish);
+    await tester.tap(finish);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TimerPage), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(store.entries.single.seconds, 75);
+    expect(store.entries.single.note, isEmpty);
+    store.dispose();
+  });
+
   testWidgets('countdown completes at zero after the device resumes', (
     tester,
   ) async {

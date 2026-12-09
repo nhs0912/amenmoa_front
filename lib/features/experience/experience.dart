@@ -697,18 +697,8 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     clock.pause();
     liveActivity?.end();
     final seconds = clock.elapsed.inSeconds;
-    final memo = await textDialog(context, '기도를 마쳤어요', '오늘의 기도 메모 (선택)');
-    if (!mounted) return;
-    // Closing the memo still saves the measured prayer time.
     await widget.store.add(
-      PrayerEntry(
-        id,
-        widget.title,
-        seconds,
-        DateTime.now(),
-        memo ?? '',
-        widget.kind,
-      ),
+      PrayerEntry(id, widget.title, seconds, DateTime.now(), '', widget.kind),
     );
     if (mounted) {
       Navigator.pop(context);
@@ -1146,30 +1136,37 @@ class _RecordsScreenState extends State<RecordsScreen> {
             final hasEntry = widget.store.entries.any(
               (e) => sameDay(widget.store.prayerDate(e.date), day),
             );
-            return InkWell(
-              onTap: () => setState(
-                () => selected = selected != null && sameDay(selected!, day)
-                    ? null
-                    : day,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                margin: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: selected != null && sameDay(selected!, day)
-                      ? forest
-                      : hasEntry
-                      ? sage
-                      : null,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+            final isSelected = selected != null && sameDay(selected!, day);
+            void selectDay() =>
+                setState(() => selected = isSelected ? null : day);
+
+            return Semantics(
+              label: '${day.month}월 ${day.day}일, ${hasEntry ? '기도 기록 있음' : '기도 기록 없음'}',
+              selected: isSelected,
+              button: true,
+              excludeSemantics: true,
+              onTap: selectDay,
+              child: InkWell(
+                onTap: selectDay,
+                borderRadius: BorderRadius.circular(24),
                 child: Center(
-                  child: Text(
-                    '${day.day}${hasEntry ? '·' : ''}',
-                    style: TextStyle(
-                      color: selected != null && sameDay(selected!, day)
-                          ? Colors.white
-                          : forest,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: hasEntry ? forest : null,
+                      border: isSelected
+                          ? Border.all(color: hasEntry ? sage : forest, width: 2)
+                          : null,
+                    ),
+                    child: Text(
+                      '${day.day}',
+                      style: TextStyle(
+                        color: hasEntry ? Colors.white : forest,
+                        fontWeight: hasEntry ? FontWeight.bold : null,
+                      ),
                     ),
                   ),
                 ),
