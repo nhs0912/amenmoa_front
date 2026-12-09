@@ -1141,7 +1141,8 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 setState(() => selected = isSelected ? null : day);
 
             return Semantics(
-              label: '${day.month}월 ${day.day}일, ${hasEntry ? '기도 기록 있음' : '기도 기록 없음'}',
+              label:
+                  '${day.month}월 ${day.day}일, ${hasEntry ? '기도 기록 있음' : '기도 기록 없음'}',
               selected: isSelected,
               button: true,
               excludeSemantics: true,
@@ -1158,7 +1159,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
                       shape: BoxShape.circle,
                       color: hasEntry ? forest : null,
                       border: isSelected
-                          ? Border.all(color: hasEntry ? sage : forest, width: 2)
+                          ? Border.all(
+                              color: hasEntry ? sage : forest,
+                              width: 2,
+                            )
                           : null,
                     ),
                     child: Text(
