@@ -86,8 +86,7 @@ void main() {
     expect(find.text('기도 중'), findsOneWidget);
     await tester.tap(find.text('기도 마치기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('취소'));
-    await tester.pumpAndSettle();
+    expect(find.byType(TimerPage), findsNothing);
     expect(store.entries.length, 1);
     expect(store.entries.single.title, '감사');
     await tester.pumpWidget(const SizedBox());
