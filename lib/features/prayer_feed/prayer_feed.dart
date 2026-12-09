@@ -1,6 +1,6 @@
 import 'dart:math';
 
-enum FeedSource { all, following, groups, mine }
+enum FeedSource { all, following, groups, mine, saved, reposted }
 
 enum FeedVisibility {
   private('나만 보기', 'PRIVATE'),
@@ -13,7 +13,8 @@ enum FeedVisibility {
 
 class FeedTopic {
   FeedTopic.fromJson(Map<String, dynamic> json)
-    : author = json['author'] as String,
+    : id = json['id'] as String,
+      author = json['author'] as String,
       mine = json['mine'] as bool,
       title = json['title'] as String,
       body = json['body'] as String,
@@ -21,12 +22,78 @@ class FeedTopic {
         (value) => value.apiValue == json['visibility'],
       ),
       groupName = json['groupName'] as String?,
-      createdAt = DateTime.parse(json['createdAt'] as String);
+      createdAt = DateTime.parse(json['createdAt'] as String),
+      tags = List<String>.from(json['tags'] as List? ?? const []),
+      repostedBy = json['repostedBy'] as String?,
+      interactions = FeedInteractions.fromJson(json);
 
-  final String author, title, body;
+  FeedTopic.withInteractions(FeedTopic topic, this.interactions)
+    : id = topic.id,
+      author = topic.author,
+      mine = topic.mine,
+      title = topic.title,
+      body = topic.body,
+      visibility = topic.visibility,
+      groupName = topic.groupName,
+      createdAt = topic.createdAt,
+      tags = topic.tags,
+      repostedBy = topic.repostedBy;
+
+  final String id, author, title, body;
   final bool mine;
   final FeedVisibility visibility;
-  final String? groupName;
+  final String? groupName, repostedBy;
+  final DateTime createdAt;
+  final List<String> tags;
+  final FeedInteractions interactions;
+}
+
+class FeedInteractions {
+  const FeedInteractions({
+    this.reactionCounts = const {},
+    this.myReaction,
+    this.commentCount = 0,
+    this.repostCount = 0,
+    this.reposted = false,
+    this.saved = false,
+  });
+
+  FeedInteractions.fromJson(Map<String, dynamic> json)
+    : reactionCounts = Map<String, int>.from(
+        json['reactionCounts'] as Map? ?? const {},
+      ),
+      myReaction = json['myReaction'] as String?,
+      commentCount = json['commentCount'] as int? ?? 0,
+      repostCount = json['repostCount'] as int? ?? 0,
+      reposted = json['reposted'] as bool? ?? false,
+      saved = json['saved'] as bool? ?? false;
+
+  static const heart = 'HEART';
+  final Map<String, int> reactionCounts;
+  final String? myReaction;
+  final int commentCount, repostCount;
+  final bool reposted, saved;
+
+  FeedInteractions withCommentChange(int delta) => FeedInteractions(
+    reactionCounts: reactionCounts,
+    myReaction: myReaction,
+    commentCount: max(0, commentCount + delta),
+    repostCount: repostCount,
+    reposted: reposted,
+    saved: saved,
+  );
+}
+
+class FeedComment {
+  FeedComment.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      author = json['author'] as String,
+      mine = json['mine'] as bool,
+      body = json['body'] as String,
+      createdAt = DateTime.parse(json['createdAt'] as String);
+
+  final String id, author, body;
+  final bool mine;
   final DateTime createdAt;
 }
 
@@ -49,6 +116,7 @@ class FollowedPerson {
 }
 
 typedef FeedPage = ({List<FeedTopic> items, String? nextBefore});
+typedef FeedCommentPage = ({List<FeedComment> items, String? nextBefore});
 
 abstract interface class PrayerFeedRepository {
   Future<FeedPage> loadFeed(FeedSource source, {String? before});
@@ -58,7 +126,18 @@ abstract interface class PrayerFeedRepository {
     required String body,
     required FeedVisibility visibility,
     String? groupId,
+    List<String> tags = const [],
   });
+  Future<FeedInteractions> setReaction(String topicId, String? type);
+  Future<FeedInteractions> setRepost(String topicId, bool enabled);
+  Future<FeedInteractions> setBookmark(String topicId, bool enabled);
+  Future<FeedCommentPage> loadComments(String topicId, {String? before});
+  Future<FeedComment> addComment(
+    String topicId, {
+    required String requestId,
+    required String body,
+  });
+  Future<void> deleteComment(String topicId, String commentId);
   Future<List<FollowedPerson>> loadFollowing();
   Future<void> follow(String nickname);
   Future<void> unfollow(String id);

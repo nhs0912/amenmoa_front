@@ -15,6 +15,7 @@ class AppShell extends StatefulWidget {
     super.key,
     this.onExitToLogin,
     this.userId,
+    this.recordRepository,
     this.feedRepository,
     this.accountEmail,
     this.accountNickname,
@@ -24,6 +25,7 @@ class AppShell extends StatefulWidget {
   });
   final Future<void> Function()? onExitToLogin;
   final String? userId;
+  final PrayerRecordRepository? recordRepository;
   final PrayerFeedRepository? feedRepository;
   final String? accountEmail;
   final String? accountNickname;
@@ -54,7 +56,10 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    store = PrayerStore(userId: widget.userId);
+    store = PrayerStore(
+      userId: widget.userId,
+      recordRepository: widget.recordRepository,
+    );
     unawaited(store.load());
   }
 
@@ -64,7 +69,10 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void _select(int value) => setState(() => selected = value);
+  void _select(int value) {
+    setState(() => selected = value);
+    if (value == 3) unawaited(store.refreshRecords());
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

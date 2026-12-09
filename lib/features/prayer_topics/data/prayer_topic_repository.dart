@@ -238,6 +238,7 @@ class ApiPrayerTopicRepository
     required String body,
     required FeedVisibility visibility,
     String? groupId,
+    List<String> tags = const [],
   }) async {
     await _request(
       'POST',
@@ -248,9 +249,76 @@ class ApiPrayerTopicRepository
         'body': body,
         'visibility': visibility.apiValue,
         'groupId': ?groupId,
+        'tags': tags,
       },
     );
   }
+
+  Future<FeedInteractions> _updateInteraction(
+    String topicId,
+    String action,
+    bool enabled, {
+    Object? body,
+  }) async => FeedInteractions.fromJson(
+    await _request(
+      enabled ? 'PUT' : 'DELETE',
+      '$_feed/${Uri.encodeComponent(topicId)}/$action',
+      body: body,
+    ) as Map<String, dynamic>,
+  );
+
+  @override
+  Future<FeedInteractions> setReaction(String topicId, String? type) =>
+      _updateInteraction(
+        topicId,
+        'reaction',
+        type != null,
+        body: type == null ? null : {'type': type},
+      );
+
+  @override
+  Future<FeedInteractions> setRepost(String topicId, bool enabled) =>
+      _updateInteraction(topicId, 'repost', enabled);
+
+  @override
+  Future<FeedInteractions> setBookmark(String topicId, bool enabled) =>
+      _updateInteraction(topicId, 'bookmark', enabled);
+
+  @override
+  Future<FeedCommentPage> loadComments(String topicId, {String? before}) async {
+    final page = await _request(
+      'GET',
+      '$_feed/${Uri.encodeComponent(topicId)}/comments',
+      query: {'before': ?before},
+    ) as Map<String, dynamic>;
+    return (
+      items: (page['items'] as List)
+          .map((row) => FeedComment.fromJson(row as Map<String, dynamic>))
+          .toList(),
+      nextBefore: page['nextBefore'] as String?,
+    );
+  }
+
+  @override
+  Future<FeedComment> addComment(
+    String topicId, {
+    required String requestId,
+    required String body,
+  }) async => FeedComment.fromJson(
+    await _request(
+      'POST',
+      '$_feed/${Uri.encodeComponent(topicId)}/comments',
+      body: {'requestId': requestId, 'body': body},
+    ) as Map<String, dynamic>,
+  );
+
+  @override
+  Future<void> deleteComment(String topicId, String commentId) async =>
+      _request(
+        'DELETE',
+        '$_feed/${Uri.encodeComponent(topicId)}/comments/'
+            '${Uri.encodeComponent(commentId)}',
+      );
 
   @override
   Future<List<FollowedPerson>> loadFollowing() async =>

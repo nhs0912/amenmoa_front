@@ -348,9 +348,18 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     }
     if (_session != null || _guest) {
       final repository = widget.sessionRepository;
+      final userId = _session?.userId;
       return AppShell(
-        key: ValueKey(_session?.userId ?? 'guest'),
-        userId: _session?.userId,
+        key: ValueKey(userId ?? 'guest'),
+        userId: userId,
+        recordRepository: userId == null
+            ? null
+            : createPrayerRecordRepository(
+                repository,
+                userId: userId,
+                isCurrentAccount: () =>
+                    mounted && !_signingOut && _session?.userId == userId,
+              ),
         feedRepository: _session == null ? null : _feedRepository,
         accountEmail: _session?.email,
         accountNickname: _session?.nickname,

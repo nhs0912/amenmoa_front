@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../experience/api_prayer_record_repository.dart';
+import '../../experience/prayer_record.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../domain/email_availability.dart';
 import '../domain/nickname_availability.dart';
@@ -139,6 +141,35 @@ ApiPrayerTopicRepository? createPrayerFeedRepository(
     baseUri: origin,
     accessToken: readToken,
     isSignedIn: isSignedIn,
+  );
+}
+
+PrayerRecordRepository createPrayerRecordRepository(
+  SessionRepository repository, {
+  required String userId,
+  required bool Function() isCurrentAccount,
+}) {
+  final origin = _configuredApiOrigin();
+  if (origin == null) return const UnavailablePrayerRecordRepository();
+  final Future<String?> Function() readToken;
+  switch (repository) {
+    case SupabaseEmailAuthRepository():
+      readToken = () async {
+        final session = repository.client.auth.currentSession;
+        return session?.user.id == userId ? session?.accessToken : null;
+      };
+    case SpringEmailAuthRepository():
+      readToken = repository.readAccessToken;
+    default:
+      return const UnavailablePrayerRecordRepository();
+  }
+  return ApiPrayerRecordRepository(
+    origin: origin,
+    accessToken: () async {
+      if (!isCurrentAccount()) return null;
+      final token = await readToken();
+      return isCurrentAccount() ? token : null;
+    },
   );
 }
 

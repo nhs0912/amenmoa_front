@@ -18,6 +18,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _body = TextEditingController();
+  final _tags = TextEditingController();
   final _requestId = newFeedRequestId();
   FeedVisibility _visibility = FeedVisibility.private;
   String? _groupId, _error, _groupError;
@@ -28,7 +29,27 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   void dispose() {
     _title.dispose();
     _body.dispose();
+    _tags.dispose();
     super.dispose();
+  }
+
+  List<String> get _tagValues {
+    final tags = <String, String>{};
+    for (final part in _tags.text.trim().split(RegExp(r'[,\s]+'))) {
+      final tag = part.replaceFirst(RegExp(r'^#'), '');
+      if (part.isNotEmpty) tags.putIfAbsent(tag.toLowerCase(), () => tag);
+    }
+    return tags.values.toList();
+  }
+
+  String? _validateTags(String? _) {
+    final tags = _tagValues;
+    if (tags.length > 10) return '태그는 최대 10개까지 넣을 수 있어요.';
+    final allowed = RegExp(r'^[\p{L}\p{N}_-]{1,30}$', unicode: true);
+    if (tags.any((tag) => !allowed.hasMatch(tag))) {
+      return '태그는 글자·숫자·밑줄·하이픈을 사용해 1~30자로 입력해 주세요.';
+    }
+    return null;
   }
 
   Future<void> _loadGroups() async {
@@ -59,6 +80,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
         body: _body.text.trim(),
         visibility: _visibility,
         groupId: _visibility == FeedVisibility.group ? _groupId : null,
+        tags: _tagValues,
       );
       if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
@@ -96,6 +118,15 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             minLines: 4,
             maxLines: 8,
             enabled: !_saving,
+          ),
+          TextFormField(
+            controller: _tags,
+            decoration: const InputDecoration(
+              labelText: '태그 (선택)',
+              helperText: '쉼표나 공백으로 구분해 주세요.',
+            ),
+            enabled: !_saving,
+            validator: _validateTags,
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<FeedVisibility>(

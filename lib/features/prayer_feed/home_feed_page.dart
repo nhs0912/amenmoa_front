@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'feed_comments_page.dart';
 import 'prayer_feed.dart';
 import 'topic_composer_page.dart';
 
@@ -30,6 +31,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     with WidgetsBindingObserver {
   FeedSource _source = FeedSource.all;
   List<FeedTopic> _topics = [];
+  final _pendingActions = <String>{};
   String? _nextBefore;
   String? _error;
   bool _loading = false;
@@ -115,6 +117,74 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     }
   }
 
+  Future<void> _updateTopic(
+    FeedTopic topic,
+    Future<FeedInteractions> Function(PrayerFeedRepository) action,
+  ) async {
+    final repository = widget.repository;
+    if (repository == null || !_pendingActions.add(topic.id)) return;
+    setState(() {});
+    try {
+      final updated = await action(repository);
+      if (!mounted) return;
+      if (_loading) {
+        await _load();
+      } else {
+        setState(() {
+          _topics = [
+            for (final item in _topics)
+              if (item.id != topic.id)
+                item
+              else if ((_source != FeedSource.saved || updated.saved) &&
+                  (_source != FeedSource.reposted || updated.reposted))
+                FeedTopic.withInteractions(item, updated),
+          ];
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is PrayerTopicFailure
+                  ? error.message
+                  : '변경을 저장하지 못했어요. 다시 시도해 주세요.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pendingActions.remove(topic.id));
+    }
+  }
+
+  void _openComments(FeedTopic topic) {
+    final repository = widget.repository;
+    if (repository == null) return;
+    openPage(
+      context,
+      FeedCommentsPage(
+        topic: topic,
+        repository: repository,
+        onChanged: (delta) {
+          if (!mounted) return;
+          setState(() {
+            _topics = [
+              for (final item in _topics)
+                if (item.id == topic.id)
+                  FeedTopic.withInteractions(
+                    item,
+                    item.interactions.withCommentChange(delta),
+                  )
+                else
+                  item,
+            ];
+          });
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -172,6 +242,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                           (FeedSource.following, '팔로잉'),
                           (FeedSource.groups, '모임'),
                           (FeedSource.mine, '나의 글'),
+                          (FeedSource.saved, '저장한 글'),
+                          (FeedSource.reposted, '리포스트'),
                         ])
                           ChoiceChip(
                             label: Text(label),
@@ -198,12 +270,17 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         children: [
                           heading('아직 기도제목이 없어요'),
                           const SizedBox(height: 6),
-                          note(
-                            _source == FeedSource.mine
-                                ? '첫 기도제목을 기록해 보세요.'
-                                : '친구를 팔로우하거나 모임에 가입하면 공유한 기도제목이 여기에 모여요.',
-                          ),
-                          if (_source != FeedSource.mine)
+                          note(switch (_source) {
+                            FeedSource.mine => '첫 기도제목을 기록해 보세요.',
+                            FeedSource.saved => '피드에서 저장한 기도제목을 여기에서 볼 수 있어요.',
+                            FeedSource.reposted => '리포스트한 기도제목을 여기에서 볼 수 있어요.',
+                            _ => '친구를 팔로우하거나 모임에 가입하면 공유한 기도제목이 여기에 모여요.',
+                          }),
+                          if ([
+                            FeedSource.all,
+                            FeedSource.following,
+                            FeedSource.groups,
+                          ].contains(_source))
                             TextButton(
                               onPressed: widget.onOpenConnections,
                               child: const Text('친구와 모임'),
@@ -218,10 +295,50 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               padding: EdgeInsets.symmetric(horizontal: gutter),
               sliver: SliverList.builder(
                 itemCount: topics.length,
-                itemBuilder: (context, index) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _TopicCard(topic: topics[index], store: widget.store),
-                ),
+                itemBuilder: (context, index) {
+                  final topic = topics[index];
+                  final interactions = topic.interactions;
+                  final disabled =
+                      _loading || _pendingActions.contains(topic.id);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _TopicCard(
+                      topic: topic,
+                      store: widget.store,
+                      onReact: disabled
+                          ? null
+                          : () => _updateTopic(
+                              topic,
+                              (repository) => repository.setReaction(
+                                topic.id,
+                                interactions.myReaction ==
+                                        FeedInteractions.heart
+                                    ? null
+                                    : FeedInteractions.heart,
+                              ),
+                            ),
+                      onComments: disabled ? null : () => _openComments(topic),
+                      onRepost: disabled
+                          ? null
+                          : () => _updateTopic(
+                              topic,
+                              (repository) => repository.setRepost(
+                                topic.id,
+                                !interactions.reposted,
+                              ),
+                            ),
+                      onSave: disabled
+                          ? null
+                          : () => _updateTopic(
+                              topic,
+                              (repository) => repository.setBookmark(
+                                topic.id,
+                                !interactions.saved,
+                              ),
+                            ),
+                    ),
+                  );
+                },
               ),
             ),
             SliverPadding(
@@ -308,19 +425,34 @@ class _PrayerSummary extends StatelessWidget {
 }
 
 class _TopicCard extends StatelessWidget {
-  const _TopicCard({required this.topic, required this.store});
+  const _TopicCard({
+    required this.topic,
+    required this.store,
+    required this.onReact,
+    required this.onComments,
+    required this.onRepost,
+    required this.onSave,
+  });
   final FeedTopic topic;
   final PrayerStore store;
+  final VoidCallback? onReact, onComments, onRepost, onSave;
 
   @override
   Widget build(BuildContext context) {
     final date = store.prayerDate(topic.createdAt);
     final label =
         topic.groupName ?? (topic.mine ? topic.visibility.label : '팔로잉');
+    final interactions = topic.interactions;
+    final liked = interactions.myReaction == FeedInteractions.heart;
     return Paper(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (topic.repostedBy case final person?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: note('$person님이 리포스트했어요'),
+            ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -354,6 +486,14 @@ class _TopicCard extends StatelessWidget {
             const SizedBox(height: 6),
             SelectableText(topic.body, style: const TextStyle(height: 1.6)),
           ],
+          if (topic.tags.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [for (final tag in topic.tags) note('#$tag')],
+            ),
+          ],
           const SizedBox(height: 8),
           TextButton.icon(
             onPressed: () => openPage(
@@ -367,8 +507,67 @@ class _TopicCard extends StatelessWidget {
             icon: const Icon(Icons.volunteer_activism_outlined),
             label: const Text('이 제목으로 기도하기'),
           ),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _TopicAction(
+                label: liked ? '좋아요 취소' : '좋아요',
+                icon: liked ? Icons.favorite : Icons.favorite_border,
+                color: liked ? Theme.of(context).colorScheme.error : null,
+                count: interactions.reactionCounts[FeedInteractions.heart] ?? 0,
+                onPressed: onReact,
+              ),
+              _TopicAction(
+                label: '댓글',
+                icon: Icons.chat_bubble_outline,
+                count: interactions.commentCount,
+                onPressed: onComments,
+              ),
+              if (topic.visibility != FeedVisibility.private)
+                _TopicAction(
+                  label: interactions.reposted ? '리포스트 취소' : '리포스트',
+                  icon: Icons.repeat,
+                  color: interactions.reposted ? forest : null,
+                  count: interactions.repostCount,
+                  onPressed: onRepost,
+                ),
+              IconButton(
+                tooltip: interactions.saved ? '저장 취소' : '기도제목 저장',
+                icon: Icon(
+                  interactions.saved ? Icons.bookmark : Icons.bookmark_border,
+                ),
+                onPressed: onSave,
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+class _TopicAction extends StatelessWidget {
+  const _TopicAction({
+    required this.label,
+    required this.icon,
+    required this.count,
+    required this.onPressed,
+    this.color,
+  });
+
+  final String label;
+  final IconData icon;
+  final int count;
+  final VoidCallback? onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: TextButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, color: color),
+      label: Text('$count'),
+    ),
+  );
 }

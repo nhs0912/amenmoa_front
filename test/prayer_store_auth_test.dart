@@ -4,6 +4,59 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test(
+    'signed-in records import legacy entries and persist on the server',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final legacyStore = PrayerStore(userId: 'member');
+      final guest = PrayerStore();
+      final date = DateTime.utc(2026, 12, 8);
+      final legacy = PrayerEntry('legacy', '기존 기도', 60, date, '', '개인 기도');
+      final fresh = PrayerEntry('fresh', '새 기도', 120, date, '감사', '개인 기도');
+      await legacyStore.add(legacy);
+      await guest.add(PrayerEntry('guest', '둘러보기', 30, date, '', '개인 기도'));
+      legacyStore.dispose();
+      guest.dispose();
+
+      final preferences = await SharedPreferences.getInstance();
+      final remote = _RecordRepository()..failImport = true;
+      final store = PrayerStore(userId: 'member', recordRepository: remote);
+      await store.load();
+      expect(store.recordError, isNotNull);
+      expect(preferences.getString('account:member:entries'), isNotNull);
+
+      remote.failImport = false;
+      await store.refreshRecords();
+      expect(store.entries.single.id, 'legacy');
+      expect(store.recordError, isNull);
+      expect(preferences.getString('account:member:entries'), isNull);
+      expect(preferences.getString('entries'), isNotNull);
+
+      remote.failCreate = true;
+      expect(await store.add(fresh), isFalse);
+      expect(store.entries.single.id, 'legacy');
+      remote.failCreate = false;
+      await store.refreshRecords();
+      expect(
+        store.entries.map((entry) => entry.id),
+        containsAll(['legacy', 'fresh']),
+      );
+      await store.save();
+      expect(preferences.getString('account:member:entries'), isNull);
+      store.dispose();
+
+      final anotherDevice = PrayerStore(
+        userId: 'member',
+        recordRepository: remote,
+      );
+      await anotherDevice.load();
+      expect(anotherDevice.totalSeconds, 180);
+      expect(await anotherDevice.remove('legacy'), isTrue);
+      expect(remote.entries.keys, ['fresh']);
+      anotherDevice.dispose();
+    },
+  );
+
+  test(
     'Korea midnight determines the daily count and region stays per account',
     () async {
       SharedPreferences.setMockInitialValues({});
@@ -96,4 +149,32 @@ void main() {
       returnedGuest.dispose();
     },
   );
+}
+
+class _RecordRepository implements PrayerRecordRepository {
+  final entries = <String, PrayerEntry>{};
+  bool failImport = false;
+  bool failCreate = false;
+
+  @override
+  Future<List<PrayerEntry>> load() async => entries.values.toList();
+
+  @override
+  Future<void> importEntries(List<PrayerEntry> entries) async {
+    if (failImport) throw const PrayerRecordFailure('연결을 확인해 주세요.');
+    for (final entry in entries) {
+      this.entries.putIfAbsent(entry.id, () => entry);
+    }
+  }
+
+  @override
+  Future<void> create(PrayerEntry entry) async {
+    if (failCreate) throw const PrayerRecordFailure('연결을 확인해 주세요.');
+    entries.putIfAbsent(entry.id, () => entry);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    entries.remove(id);
+  }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,43 +8,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../shared/widgets/content_frame.dart';
 
 import 'prayer_page_color.dart';
+import 'prayer_record.dart';
 import 'prayer_timer.dart';
+
+export 'prayer_record.dart';
 
 const forest = Color(0xFF163F34);
 const sage = Color(0xFFE8EEDC);
 
 void openPage(BuildContext context, Widget child) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => child));
-}
-
-class PrayerEntry {
-  PrayerEntry(
-    this.id,
-    this.title,
-    this.seconds,
-    this.date,
-    this.note,
-    this.kind,
-  );
-  final String id, title, note, kind;
-  final int seconds;
-  final DateTime date;
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'title': title,
-    'seconds': seconds,
-    'date': date.toUtc().toIso8601String(),
-    'note': note,
-    'kind': kind,
-  };
-  factory PrayerEntry.fromJson(Map<String, dynamic> v) => PrayerEntry(
-    v['id'] as String,
-    v['title'] as String,
-    v['seconds'] as int,
-    DateTime.parse(v['date'] as String),
-    v['note'] as String,
-    v['kind'] as String,
-  );
 }
 
 const dailyPrayerGoals = [0, 5, 10, 15, 20, 30, 45, 60, 90];
@@ -62,10 +36,13 @@ enum PrayerDayBasis {
 }
 
 class PrayerStore extends ChangeNotifier {
-  PrayerStore({String? userId})
-    : _prefix = userId == null ? '' : 'account:$userId:',
+  PrayerStore({String? userId, PrayerRecordRepository? recordRepository})
+    : assert(recordRepository == null || userId != null),
+      _recordRepository = recordRepository,
+      _prefix = userId == null ? '' : 'account:$userId:',
       name = userId == null ? '서윤' : '나';
   final String _prefix;
+  final PrayerRecordRepository? _recordRepository;
   bool _disposed = false;
   String _key(String name) => '$_prefix$name';
   void _notify() {
@@ -93,13 +70,23 @@ class PrayerStore extends ChangeNotifier {
   int dailyPrayerGoalMinutes = 0;
   bool loaded = false;
   String? error;
+  String? recordError;
+  bool _refreshingRecords = false;
+  bool get recordsLoading =>
+      _recordRepository != null && (!loaded || _refreshingRecords);
+  final _pendingRecords = <String, PrayerEntry>{};
   Future<void> _writes = Future<void>.value();
+  Future<void> _recordOperations = Future<void>.value();
+
+  List<PrayerEntry> _readDeviceEntries(SharedPreferences preferences) =>
+      (jsonDecode(preferences.getString(_key('entries')) ?? '[]') as List)
+          .map((row) => PrayerEntry.fromJson(row as Map<String, dynamic>))
+          .toList();
+
   Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      entries = (jsonDecode(p.getString(_key('entries')) ?? '[]') as List)
-          .map((v) => PrayerEntry.fromJson(v as Map<String, dynamic>))
-          .toList();
+      if (_recordRepository == null) entries = _readDeviceEntries(p);
       groups = p.getStringList(_key('groups')) ?? groups;
       topics = p.getStringList(_key('topics')) ?? topics;
       schedules = p.getStringList(_key('schedules')) ?? schedules;
@@ -128,10 +115,13 @@ class PrayerStore extends ChangeNotifier {
     }
     loaded = true;
     _notify();
+    await refreshRecords();
   }
 
   Future<void> save() {
-    final snapshot = jsonEncode(entries.map((v) => v.toJson()).toList());
+    final snapshot = _recordRepository == null
+        ? jsonEncode(entries.map((v) => v.toJson()).toList())
+        : null;
     final savedGroups = List<String>.of(groups);
     final savedTopics = List<String>.of(topics);
     final savedSchedules = List<String>.of(schedules);
@@ -148,7 +138,7 @@ class PrayerStore extends ChangeNotifier {
       try {
         final p = await SharedPreferences.getInstance();
         final results = await Future.wait([
-          p.setString(_key('entries'), snapshot),
+          if (snapshot != null) p.setString(_key('entries'), snapshot),
           p.setStringList(_key('groups'), savedGroups),
           p.setStringList(_key('topics'), savedTopics),
           p.setStringList(_key('schedules'), savedSchedules),
@@ -188,12 +178,89 @@ class PrayerStore extends ChangeNotifier {
   }
 
   int get totalSeconds => entries.fold(0, (a, e) => a + e.seconds);
-  Future<void> add(PrayerEntry entry) async {
-    if (entries.any((e) => e.id == entry.id)) return;
-    entries.insert(0, entry);
+
+  Future<void> refreshRecords() async {
+    if (_recordRepository == null || _refreshingRecords || _disposed) return;
+    _refreshingRecords = true;
+    _notify();
+    await _updateRecords((repository) async {
+      entries = await repository.load();
+      final p = await SharedPreferences.getInstance();
+      final legacy = _readDeviceEntries(p);
+      final pending = _pendingRecords.values.toList();
+      for (final entry in pending) {
+        await repository.create(entry);
+        _pendingRecords.remove(entry.id);
+      }
+      if (legacy.isNotEmpty) {
+        await repository.importEntries(legacy);
+        await p.remove(_key('entries'));
+      }
+      if (legacy.isNotEmpty || pending.isNotEmpty) {
+        entries = await repository.load();
+      }
+    });
+    _refreshingRecords = false;
+    _notify();
+  }
+
+  Future<bool> _updateRecords(
+    Future<void> Function(PrayerRecordRepository) update,
+  ) {
+    final next = _recordOperations.then((_) async {
+      if (_disposed) return false;
+      try {
+        await update(_recordRepository!);
+        recordError = null;
+        return true;
+      } on PrayerRecordFailure catch (failure) {
+        recordError = failure.message;
+      } catch (_) {
+        recordError = '기도 기록을 동기화하지 못했어요. 다시 시도해 주세요.';
+      } finally {
+        _notify();
+      }
+      return false;
+    });
+    _recordOperations = next.then<void>((_) {});
+    return next;
+  }
+
+  Future<bool> add(PrayerEntry entry) async {
+    if (_recordRepository != null) {
+      return _updateRecords((repository) async {
+        _pendingRecords[entry.id] = entry;
+        await repository.create(entry);
+        _pendingRecords.remove(entry.id);
+        if (entries.every((record) => record.id != entry.id)) {
+          entries.add(entry);
+          entries.sort((a, b) => b.date.compareTo(a.date));
+        }
+      });
+    }
+    if (entries.every((record) => record.id != entry.id)) {
+      entries.insert(0, entry);
+    }
     await save();
+    return error == null;
+  }
+
+  Future<bool> remove(String id) async {
+    if (_recordRepository != null) {
+      return _updateRecords((repository) async {
+        await repository.delete(id);
+        _pendingRecords.remove(id);
+        entries.removeWhere((record) => record.id == id);
+      });
+    }
+    entries.removeWhere((record) => record.id == id);
+    await save();
+    return error == null;
   }
 }
+
+String _newRecordId(DateTime time) =>
+    '${time.microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 30)}';
 
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -635,6 +702,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   late final Timer ticker;
   late final String id;
   PrayerLiveActivity? liveActivity;
+  PrayerEntry? completed;
   bool finishing = false;
 
   @override
@@ -648,7 +716,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
           : null,
       now: widget.now,
     );
-    id = clock.now.microsecondsSinceEpoch.toString();
+    id = _newRecordId(clock.now);
     clock.resume();
     if (store.prayerLiveActivity && PrayerLiveActivity.supportsPlatform) {
       liveActivity = PrayerLiveActivity(id)..update(clock);
@@ -696,20 +764,24 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     setState(() => finishing = true);
     clock.pause();
     liveActivity?.end();
-    final seconds = clock.elapsed.inSeconds;
-    await widget.store.add(
-      PrayerEntry(id, widget.title, seconds, DateTime.now(), '', widget.kind),
+    final entry = completed ??= PrayerEntry(
+      id,
+      widget.title,
+      clock.elapsed.inSeconds,
+      DateTime.now(),
+      '',
+      widget.kind,
     );
-    if (mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.store.error ?? '${durationLabel(seconds)}의 기도를 기록했어요.',
-          ),
-        ),
-      );
+    final saved = await widget.store.add(entry);
+    if (!mounted) return;
+    if (!saved) {
+      setState(() => finishing = false);
+      return;
     }
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${durationLabel(entry.seconds)}의 기도를 기록했어요.')),
+    );
   }
 
   @override
@@ -800,7 +872,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                     ),
-                    onPressed: finishing || clock.goalReached
+                    onPressed: completed != null || clock.goalReached
                         ? null
                         : _togglePause,
                     child: Text(clock.running ? '일시정지' : '기도 이어가기'),
@@ -813,8 +885,32 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                       minimumSize: const Size(double.infinity, 52),
                     ),
                     onPressed: finishing ? null : finish,
-                    child: Text(finishing ? '기록하는 중' : '기도 마치기'),
+                    child: Text(
+                      finishing
+                          ? '기록하는 중'
+                          : completed == null
+                          ? '기도 마치기'
+                          : '기록 저장 다시 시도',
+                    ),
                   ),
+                  if (completed != null && !finishing)
+                    Text(
+                      widget.store.recordError ??
+                          widget.store.error ??
+                          '기도 기록을 저장하지 못했어요.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  if (completed != null &&
+                      !finishing &&
+                      widget.store.recordError != null)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('나중에 기록 탭에서 다시 시도'),
+                    ),
                   const SizedBox(height: 16),
                   const Text(
                     '화면을 벗어날 때 기도 기록을 저장해요.\n앱이 강제로 종료되면 진행 중인 시간은 복구되지 않아요.',
@@ -1093,6 +1189,22 @@ class _RecordsScreenState extends State<RecordsScreen> {
             '지금까지 쌓인 나의 기도',
           ),
         ),
+        if (widget.store.recordsLoading) const LinearProgressIndicator(),
+        if (widget.store.recordError case final message?)
+          Paper(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message),
+                TextButton(
+                  onPressed: widget.store.recordsLoading
+                      ? null
+                      : widget.store.refreshRecords,
+                  child: const Text('기도 기록 동기화 다시 시도'),
+                ),
+              ],
+            ),
+          ),
         Row(
           children: [
             IconButton(
@@ -1189,7 +1301,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
               ? '이번 달의 기도'
               : '${selected!.month}월 ${selected!.day}일의 기도',
         ),
-        if (entries.isEmpty)
+        if (entries.isEmpty &&
+            !widget.store.recordsLoading &&
+            widget.store.recordError == null)
           const Paper(child: Text('아직 기록이 없어요.\n오늘의 첫 기도를 남겨 보세요.')),
         ...entries.map(
           (e) => Paper(
@@ -1227,8 +1341,19 @@ class _RecordsScreenState extends State<RecordsScreen> {
                         ),
                       );
                       if (remove == true) {
-                        widget.store.entries.removeWhere((v) => v.id == e.id);
-                        await widget.store.save();
+                        final store = widget.store;
+                        final deleted = await store.remove(e.id);
+                        if (!deleted && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                store.recordError ??
+                                    store.error ??
+                                    '기도 기록을 삭제하지 못했어요.',
+                              ),
+                            ),
+                          );
+                        }
                       }
                     },
                     child: const Text('기록 삭제'),
@@ -1256,7 +1381,9 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
       minutes = TextEditingController(),
       memo = TextEditingController();
   DateTime date = DateTime.now();
+  late final String id = _newRecordId(DateTime.now());
   bool saving = false;
+  String? saveError;
   @override
   void dispose() {
     title.dispose();
@@ -1276,8 +1403,11 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
           TextFormField(
             controller: title,
             decoration: const InputDecoration(labelText: '기도제목'),
-            validator: (v) =>
-                v == null || v.trim().isEmpty ? '기도제목을 입력해 주세요.' : null,
+            validator: (v) {
+              final value = v?.trim() ?? '';
+              if (value.isEmpty) return '기도제목을 입력해 주세요.';
+              return value.length > 10000 ? '기도제목은 10,000자 이내로 입력해 주세요.' : null;
+            },
           ),
           TextFormField(
             controller: minutes,
@@ -1309,16 +1439,24 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
             minLines: 3,
             maxLines: 6,
             decoration: const InputDecoration(labelText: '기도 메모 (선택)'),
+            validator: (v) => (v?.trim().length ?? 0) > 50000
+                ? '기도 메모는 50,000자 이내로 입력해 주세요.'
+                : null,
           ),
+          if (saveError case final message?) Text(message),
           FilledButton(
             onPressed: saving
                 ? null
                 : () async {
                     if (!form.currentState!.validate()) return;
-                    setState(() => saving = true);
-                    await widget.store.add(
+                    setState(() {
+                      saveError = null;
+                      saving = true;
+                    });
+                    final store = widget.store;
+                    final saved = await store.add(
                       PrayerEntry(
-                        DateTime.now().microsecondsSinceEpoch.toString(),
+                        id,
                         title.text.trim(),
                         int.parse(minutes.text) * 60,
                         date,
@@ -1326,7 +1464,18 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
                         '개인 기도',
                       ),
                     );
-                    if (context.mounted) Navigator.pop(context);
+                    if (!context.mounted) return;
+                    if (saved) {
+                      Navigator.pop(context);
+                    } else {
+                      setState(() {
+                        saving = false;
+                        saveError =
+                            store.recordError ??
+                            store.error ??
+                            '기도 기록을 저장하지 못했어요.';
+                      });
+                    }
                   },
             child: Text(saving ? '저장 중' : '기록 저장'),
           ),
@@ -1454,9 +1603,7 @@ class ProfileScreen extends StatelessWidget {
       Paper(
         color: sage,
         child: Text(
-          authenticated
-              ? '이메일 계정으로 로그인했어요.\n\n기도 기록은 이 기기에 보관돼요. 로그아웃해도 지워지지 않으며 같은 계정으로 로그인하면 다시 볼 수 있어요. 클라우드 동기화와 실시간 공동 기도는 준비 중이에요.'
-              : '아멘모아 · 기기 저장 모드\n\n기도 기록·기도제목·프로필·예약을 이 기기에 저장합니다. 로그인하면 계정별 기기 기록을 사용할 수 있어요. 앱 데이터 삭제 시 기록도 삭제됩니다.',
+          authenticated ? '기도 기록은 계정에 저장돼요. 같은 계정으로 로그인하면 다른 기기에서도 볼 수 있어요.' : '아멘모아 · 기기 저장 모드\n\n둘러보기 중에 작성한 기록은 이 기기에 저장돼요. 계정으로 저장하려면 로그인해 주세요.',
         ),
       ),
     ],
