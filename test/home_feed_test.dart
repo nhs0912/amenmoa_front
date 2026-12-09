@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/experience/prayer_record.dart';
 import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
+import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +54,7 @@ void main() {
       var deleted = false;
       var hearted = true;
       var commentsEnabled = true;
+      var visibility = 'PUBLIC';
       var title = '내 기도제목';
       Map<String, Object?> topic() => {
         'id': '31',
@@ -60,7 +62,7 @@ void main() {
         'mine': true,
         'title': title,
         'body': '함께 기도해요',
-        'visibility': 'PUBLIC',
+        'visibility': visibility,
         'createdAt': '2026-12-09T00:00:00Z',
         'myReaction': hearted ? 'HEART' : null,
         'commentsEnabled': commentsEnabled,
@@ -82,8 +84,13 @@ void main() {
             },
             ('PUT', '$feed/31/settings') => () {
               final settings = jsonDecode(request.body) as Map;
-              expect(settings, {'commentsEnabled': false});
-              commentsEnabled = false;
+              if (settings.containsKey('visibility')) {
+                expect(settings, {'visibility': 'PRIVATE'});
+                visibility = 'PRIVATE';
+              } else {
+                expect(settings, {'commentsEnabled': false});
+                commentsEnabled = false;
+              }
               return topic();
             }(),
             ('GET', '$feed/31/comments') => {'items': []},
@@ -137,6 +144,14 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
       await tester.pumpAndSettle();
+
+      await tap(find.byTooltip('기도제목 메뉴'));
+      await tap(find.text('공개 범위 변경'));
+      await tap(find.byType(DropdownButton<FeedVisibility>));
+      await tap(find.text('나만 보기').last);
+      await tap(find.widgetWithText(FilledButton, '저장'));
+      expect(visibility, 'PRIVATE');
+      expect(find.text('나만 보기'), findsOneWidget);
 
       await tap(find.byTooltip('기도제목 메뉴'));
       await tap(find.text('기도제목 수정'));

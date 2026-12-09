@@ -223,6 +223,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     Icons.chat_bubble_outline,
                     topic.commentsEnabled ? '댓글 끄기' : '댓글 켜기',
                   ),
+                  item(
+                    _TopicMenuAction.visibility,
+                    Icons.visibility_outlined,
+                    '공개 범위 변경',
+                  ),
                   item(_TopicMenuAction.edit, Icons.edit_outlined, '기도제목 수정'),
                   item(
                     _TopicMenuAction.delete,
@@ -237,6 +242,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       },
     );
     if (!mounted || action == null) return;
+    ({FeedVisibility visibility, String? groupId})? audience;
     switch (action) {
       case _TopicMenuAction.save:
         onSave?.call();
@@ -244,6 +250,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       case _TopicMenuAction.edit:
         await _compose(editing: topic);
         return;
+      case _TopicMenuAction.visibility:
+        audience = await _chooseAudience(topic);
+        if (!mounted || audience == null) return;
       case _TopicMenuAction.delete:
         final confirmed = await showDialog<bool>(
           context: context,
@@ -279,6 +288,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       } else {
         updated = await repository.updateTopicSettings(
           topic.id,
+          visibility: audience?.visibility,
+          groupId: audience?.groupId,
           hideLikeCount: action == _TopicMenuAction.likes
               ? !topic.hideLikeCount
               : null,
@@ -291,7 +302,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         );
       }
       if (!mounted) return;
-      if (_loading) {
+      if (audience != null || _loading) {
         await _load();
       } else {
         setState(
@@ -306,6 +317,108 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     } finally {
       if (mounted) setState(() => _pendingActions.remove(topic.id));
     }
+  }
+
+  Future<({FeedVisibility visibility, String? groupId})?> _chooseAudience(
+    FeedTopic topic,
+  ) {
+    var visibility = topic.visibility;
+    var groupId = topic.groupId;
+    Future<List<FeedGroup>>? groups;
+    return showDialog<({FeedVisibility visibility, String? groupId})>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) {
+          final isGroup = visibility == FeedVisibility.group;
+          if (isGroup) groups ??= widget.repository!.loadGroups();
+
+          Widget dialog(
+            Widget? groupPicker, {
+            required bool canSave,
+          }) => AlertDialog(
+            scrollable: true,
+            title: const Text('공개 범위 변경'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DropdownButton<FeedVisibility>(
+                  value: visibility,
+                  isExpanded: true,
+                  items: [
+                    for (final scope in FeedVisibility.values)
+                      DropdownMenuItem(value: scope, child: Text(scope.label)),
+                  ],
+                  onChanged: (scope) {
+                    if (scope != null) updateDialog(() => visibility = scope);
+                  },
+                ),
+                ?groupPicker,
+                if (visibility != FeedVisibility.private)
+                  note('기존 댓글과 기도 참여자 목록도 선택한 범위에 표시됩니다.'),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('취소'),
+              ),
+              FilledButton(
+                onPressed: canSave
+                    ? () => Navigator.pop(dialogContext, (
+                        visibility: visibility,
+                        groupId: isGroup ? groupId : null,
+                      ))
+                    : null,
+                child: const Text('저장'),
+              ),
+            ],
+          );
+
+          if (!isGroup) return dialog(null, canSave: true);
+          return FutureBuilder<List<FeedGroup>>(
+            future: groups,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return dialog(
+                  TextButton(
+                    onPressed: () => updateDialog(() => groups = null),
+                    child: const Text('모임 다시 불러오기'),
+                  ),
+                  canSave: false,
+                );
+              }
+              final items = snapshot.data;
+              if (items == null) {
+                return dialog(const LinearProgressIndicator(), canSave: false);
+              }
+              if (items.isEmpty) {
+                return dialog(note('가입한 모임이 없어요.'), canSave: false);
+              }
+              final selected = items.any((group) => group.id == groupId)
+                  ? groupId
+                  : null;
+              return dialog(
+                DropdownButton<String>(
+                  value: selected,
+                  isExpanded: true,
+                  hint: const Text('공유할 모임'),
+                  items: [
+                    for (final group in items)
+                      DropdownMenuItem(
+                        value: group.id,
+                        child: Text(group.name),
+                      ),
+                  ],
+                  onChanged: (id) => updateDialog(() => groupId = id),
+                ),
+                canSave: selected != null,
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
   void _openComments(FeedTopic topic) {
@@ -702,7 +815,15 @@ class _PrayerSummary extends StatelessWidget {
   }
 }
 
-enum _TopicMenuAction { save, likes, shares, comments, edit, delete }
+enum _TopicMenuAction {
+  save,
+  likes,
+  shares,
+  comments,
+  visibility,
+  edit,
+  delete,
+}
 
 class _TopicCard extends StatelessWidget {
   const _TopicCard({

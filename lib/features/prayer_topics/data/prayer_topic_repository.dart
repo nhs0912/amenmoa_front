@@ -290,6 +290,8 @@ class ApiPrayerTopicRepository
   @override
   Future<FeedTopic> updateTopicSettings(
     String topicId, {
+    FeedVisibility? visibility,
+    String? groupId,
     bool? hideLikeCount,
     bool? hideShareCount,
     bool? commentsEnabled,
@@ -298,6 +300,8 @@ class ApiPrayerTopicRepository
       'PUT',
       '$_feed/${Uri.encodeComponent(topicId)}/settings',
       body: {
+        'visibility': ?visibility?.apiValue,
+        'groupId': ?groupId,
         'hideLikeCount': ?hideLikeCount,
         'hideShareCount': ?hideShareCount,
         'commentsEnabled': ?commentsEnabled,

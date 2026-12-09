@@ -46,6 +46,7 @@ class FeedTopic {
         (value) => value.apiValue == json['visibility'],
       ),
       groupName = json['groupName'] as String?,
+      groupId = json['groupId'] as String?,
       createdAt = DateTime.parse(json['createdAt'] as String),
       tags = List<String>.from(json['tags'] as List? ?? const []),
       hideLikeCount = json['hideLikeCount'] as bool? ?? false,
@@ -69,6 +70,7 @@ class FeedTopic {
        body = topic.body,
        visibility = topic.visibility,
        groupName = topic.groupName,
+       groupId = topic.groupId,
        createdAt = topic.createdAt,
        tags = topic.tags,
        hideLikeCount = topic.hideLikeCount,
@@ -81,7 +83,7 @@ class FeedTopic {
   final bool authorFollowed, hideLikeCount, hideShareCount, commentsEnabled;
   final bool mine;
   final FeedVisibility visibility;
-  final String? groupName, repostedBy;
+  final String? groupName, groupId, repostedBy;
   final DateTime createdAt;
   final List<String> tags;
   final FeedInteractions interactions;
@@ -248,6 +250,8 @@ abstract interface class PrayerFeedRepository {
   });
   Future<FeedTopic> updateTopicSettings(
     String topicId, {
+    FeedVisibility? visibility,
+    String? groupId,
     bool? hideLikeCount,
     bool? hideShareCount,
     bool? commentsEnabled,
