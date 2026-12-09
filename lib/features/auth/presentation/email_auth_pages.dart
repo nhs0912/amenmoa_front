@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/app_theme.dart';
+import '../../../shared/widgets/content_frame.dart';
 import '../domain/email_availability.dart';
 import '../domain/session_repository.dart';
 import 'availability_input_decoration.dart';
@@ -809,42 +810,45 @@ class _AuthPage extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('아멘모아')),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: ListView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-            children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: BrandLogo(size: 56),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.seedColor,
+  Widget build(BuildContext context) {
+    final gutter = pageGutter(MediaQuery.sizeOf(context).width, wide: 24);
+    return Scaffold(
+      appBar: AppBar(title: const Text('아멘모아')),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 32),
+              children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: BrandLogo(size: 56),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                subtitle,
-                style: const TextStyle(color: _muted, height: 1.6),
-              ),
-              const SizedBox(height: 28),
-              child,
-            ],
+                const SizedBox(height: 24),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.seedColor,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: _muted, height: 1.6),
+                ),
+                const SizedBox(height: 28),
+                child,
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ConfigurationNotice extends StatelessWidget {

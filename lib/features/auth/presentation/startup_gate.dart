@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/app_shell.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../shared/widgets/content_frame.dart';
 import '../domain/email_availability.dart';
 import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
@@ -449,7 +450,13 @@ class LoginScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+            padding: EdgeInsets.symmetric(
+              horizontal: pageGutter(
+                MediaQuery.sizeOf(context).width,
+                wide: 28,
+              ),
+              vertical: 32,
+            ),
             children: [
               const Align(
                 alignment: Alignment.centerLeft,

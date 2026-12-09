@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/app_theme.dart';
+import '../../../shared/widgets/content_frame.dart';
 import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
 import 'availability_input_decoration.dart';
@@ -242,6 +243,7 @@ class _NicknamePageState extends State<NicknamePage> {
   @override
   Widget build(BuildContext context) {
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final gutter = pageGutter(MediaQuery.sizeOf(context).width, wide: 28);
     final busy = _saving || widget.signingOut;
     return Scaffold(
       key: const ValueKey('nickname-screen'),
@@ -254,9 +256,9 @@ class _NicknamePageState extends State<NicknamePage> {
             child: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.fromLTRB(
-                28,
+                gutter,
                 keyboardVisible ? 24 : 40,
-                28,
+                gutter,
                 keyboardVisible ? 24 : 36,
               ),
               children: [

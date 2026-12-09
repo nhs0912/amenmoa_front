@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/content_frame.dart';
 import '../data/prayer_topic_repository.dart';
 import '../domain/prayer_topic.dart';
 import 'prayer_date_picker.dart';
@@ -120,6 +121,10 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
+    final horizontalInset = min(
+      20.0,
+      pageGutter(MediaQuery.sizeOf(context).width),
+    );
     final segmentStyle = ButtonStyle(
       minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
       padding: const WidgetStatePropertyAll(
@@ -179,7 +184,12 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                     child: SingleChildScrollView(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalInset,
+                        20,
+                        horizontalInset,
+                        28,
+                      ),
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 600),
@@ -674,7 +684,12 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                   color: Color(0xFFFAFBF6),
                   border: Border(top: BorderSide(color: _line)),
                 ),
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                padding: EdgeInsets.fromLTRB(
+                  horizontalInset,
+                  14,
+                  horizontalInset,
+                  16,
+                ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 600),

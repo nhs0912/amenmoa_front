@@ -1,0 +1,44 @@
+name: iOS simulator build
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'ios/**'
+      - 'lib/features/experience/prayer_timer.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'lib/features/experience/prayer_timer.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: >-
+          flutter build ios --debug --simulator --no-codesign
+          --dart-define-from-file=config/auth.dev.json
+          --dart-define=API_BASE_URL=https://amenmoa-dev.duckdns.org
+      - name: Verify Live Activity extension is embedded
+        run: |
+          app=build/ios/iphonesimulator/Runner.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")" = true
+          test -f "$app/PlugIns/PrayerTimerWidget.appex/Info.plist"

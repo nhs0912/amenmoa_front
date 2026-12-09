@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../features/experience/experience.dart';
 import '../features/auth/presentation/brand_logo.dart';
+import '../features/experience/experience.dart';
+import '../shared/widgets/content_frame.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -28,6 +29,20 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _destinations = [
+    NavigationDestination(icon: Icon(Icons.home_outlined), label: '홈'),
+    NavigationDestination(icon: Icon(Icons.groups_outlined), label: '그룹'),
+    NavigationDestination(
+      icon: Icon(Icons.volunteer_activism_outlined),
+      label: '기도',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.calendar_month_outlined),
+      label: '기록',
+    ),
+    NavigationDestination(icon: Icon(Icons.person_outline), label: '프로필'),
+  ];
+
   late final PrayerStore store;
   int selected = 0;
   @override
@@ -43,6 +58,8 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
+  void _select(int value) => setState(() => selected = value);
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: store,
@@ -52,71 +69,87 @@ class _AppShellState extends State<AppShell> {
           MediaQuery.textScalerOf(context).scale(1) * store.textScale,
         ),
       ),
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Row(
-            children: [
-              BrandLogo(size: 28),
-              SizedBox(width: 10),
-              Text('아멘모아', style: TextStyle(fontWeight: FontWeight.w800)),
-            ],
-          ),
-          actions: [
-            IconButton(
-              tooltip: '알림',
-              onPressed: () => openPage(context, const NotificationsPage()),
-              icon: const Icon(Icons.notifications_none),
+      child: Builder(builder: _buildScaffold),
+    ),
+  );
+
+  Widget _buildScaffold(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final useRail =
+        size.width > size.height && size.width >= 600 && size.height < 500;
+    final page = switch (selected) {
+      0 => HomeScreen(store: store, nickname: widget.accountNickname),
+      1 => GroupsScreen(store: store),
+      2 => PrayerScreen(store: store),
+      3 => RecordsScreen(store: store),
+      _ => ProfileScreen(
+        store: store,
+        onExitToLogin: widget.onExitToLogin,
+        accountEmail: widget.accountEmail,
+        nickname: widget.accountNickname,
+        onEditNickname: widget.onEditNickname,
+        onEditSpringPassword: widget.onEditSpringPassword,
+        authenticated: widget.userId != null,
+        signingOut: widget.signingOut,
+      ),
+    };
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            BrandLogo(size: 28),
+            SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                '아멘모아',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         ),
-        body: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: [
-                HomeScreen(store: store, nickname: widget.accountNickname),
-                GroupsScreen(store: store),
-                PrayerScreen(store: store),
-                RecordsScreen(store: store),
-                ProfileScreen(
-                  store: store,
-                  onExitToLogin: widget.onExitToLogin,
-                  accountEmail: widget.accountEmail,
-                  nickname: widget.accountNickname,
-                  onEditNickname: widget.onEditNickname,
-                  onEditSpringPassword: widget.onEditSpringPassword,
-                  authenticated: widget.userId != null,
-                  signingOut: widget.signingOut,
-                ),
-              ][selected],
-            ),
+        actions: [
+          IconButton(
+            tooltip: '알림',
+            onPressed: () => openPage(context, const NotificationsPage()),
+            icon: const Icon(Icons.notifications_none),
           ),
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selected,
-          onDestinationSelected: (value) => setState(() => selected = value),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), label: '홈'),
-            NavigationDestination(
-              icon: Icon(Icons.groups_outlined),
-              label: '그룹',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.volunteer_activism_outlined),
-              label: '기도',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.calendar_month_outlined),
-              label: '기록',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              label: '프로필',
-            ),
+        ],
+      ),
+      body: SafeArea(
+        child: Row(
+          children: [
+            if (useRail)
+              NavigationRail(
+                minWidth: 72,
+                scrollable: true,
+                labelType: NavigationRailLabelType.selected,
+                selectedIndex: selected,
+                onDestinationSelected: _select,
+                destinations: [
+                  for (final destination in _destinations)
+                    NavigationRailDestination(
+                      icon: destination.icon,
+                      label: Text(destination.label),
+                    ),
+                ],
+              )
+            else
+              const SizedBox.shrink(),
+            Expanded(child: ContentFrame(child: page)),
           ],
         ),
       ),
-    ),
-  );
+      bottomNavigationBar: useRail
+          ? null
+          : NavigationBar(
+              height: size.width < 600 ? 68 : null,
+              selectedIndex: selected,
+              onDestinationSelected: _select,
+              destinations: _destinations,
+            ),
+    );
+  }
 }

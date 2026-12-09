@@ -4,6 +4,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../shared/widgets/content_frame.dart';
+
+import 'prayer_timer.dart';
+
 const forest = Color(0xFF163F34);
 const sage = Color(0xFFE8EEDC);
 
@@ -65,6 +69,9 @@ class PrayerStore extends ChangeNotifier {
   String name;
   double textScale = 1;
   bool reminders = true;
+  PrayerTimerMode prayerTimerMode = PrayerTimerMode.countUp;
+  int prayerTimerGoalMinutes = defaultPrayerTimerGoal;
+  bool prayerLiveActivity = false;
   bool loaded = false;
   String? error;
   Future<void> _writes = Future<void>.value();
@@ -80,6 +87,14 @@ class PrayerStore extends ChangeNotifier {
       name = p.getString(_key('name')) ?? name;
       textScale = p.getDouble(_key('textScale')) ?? 1;
       reminders = p.getBool(_key('reminders')) ?? true;
+      prayerTimerMode = p.getBool(_key('prayerTimerCountDown')) == true
+          ? PrayerTimerMode.countDown
+          : PrayerTimerMode.countUp;
+      final goal = p.getInt(_key('prayerTimerGoalMinutes'));
+      prayerTimerGoalMinutes = prayerTimerGoals.contains(goal)
+          ? goal!
+          : defaultPrayerTimerGoal;
+      prayerLiveActivity = p.getBool(_key('prayerLiveActivity')) ?? false;
     } catch (_) {
       error = '저장한 정보를 불러오지 못했어요. 다시 실행해 주세요.';
     }
@@ -95,6 +110,9 @@ class PrayerStore extends ChangeNotifier {
     final savedName = name;
     final savedScale = textScale;
     final savedReminders = reminders;
+    final savedTimerMode = prayerTimerMode;
+    final savedTimerGoal = prayerTimerGoalMinutes;
+    final savedLiveActivity = prayerLiveActivity;
     _writes = _writes.then((_) async {
       try {
         final p = await SharedPreferences.getInstance();
@@ -106,6 +124,12 @@ class PrayerStore extends ChangeNotifier {
           p.setString(_key('name'), savedName),
           p.setDouble(_key('textScale'), savedScale),
           p.setBool(_key('reminders'), savedReminders),
+          p.setBool(
+            _key('prayerTimerCountDown'),
+            savedTimerMode == PrayerTimerMode.countDown,
+          ),
+          p.setInt(_key('prayerTimerGoalMinutes'), savedTimerGoal),
+          p.setBool(_key('prayerLiveActivity'), savedLiveActivity),
         ]);
         error = results.every((v) => v)
             ? null
@@ -147,28 +171,34 @@ class PageBody extends StatelessWidget {
   final String? subtitle;
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
-    children: [
-      Text(
-        title,
-        style: const TextStyle(
-          fontSize: 26,
-          fontWeight: FontWeight.w800,
-          height: 1.3,
-        ),
-      ),
-      if (subtitle != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            subtitle!,
-            style: const TextStyle(color: Color(0xFF6C7E74), height: 1.5),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final gutter = pageGutter(constraints.maxWidth);
+      return ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 28),
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              height: 1.3,
+            ),
           ),
-        ),
-      const SizedBox(height: 24),
-      ...children.expand((w) => [w, const SizedBox(height: 16)]),
-    ],
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                subtitle!,
+                style: const TextStyle(color: Color(0xFF6C7E74), height: 1.5),
+              ),
+            ),
+          const SizedBox(height: 24),
+          ...children.expand((w) => [w, const SizedBox(height: 16)]),
+        ],
+      );
+    },
   );
 }
 
@@ -192,7 +222,12 @@ class Paper extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      child: Padding(padding: const EdgeInsets.all(20), child: child),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Padding(
+          padding: EdgeInsets.all(constraints.maxWidth < 380 ? 16 : 20),
+          child: child,
+        ),
+      ),
     ),
   );
 }
@@ -631,41 +666,80 @@ class TimerPage extends StatefulWidget {
     required this.store,
     required this.title,
     required this.kind,
+    this.now,
   });
   final PrayerStore store;
   final String title, kind;
+  final DateTime Function()? now;
   @override
   State<TimerPage> createState() => _TimerPageState();
 }
 
-class _TimerPageState extends State<TimerPage> {
-  final Stopwatch watch = Stopwatch();
+class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
+  late final PrayerTimerClock clock;
   late final Timer ticker;
   late final String id;
-  bool paused = false;
+  PrayerLiveActivity? liveActivity;
   bool finishing = false;
+
   @override
   void initState() {
     super.initState();
-    id = DateTime.now().microsecondsSinceEpoch.toString();
-    watch.start();
-    ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
+    final store = widget.store;
+    clock = PrayerTimerClock(
+      goal: store.prayerTimerMode == PrayerTimerMode.countDown
+          ? Duration(minutes: store.prayerTimerGoalMinutes)
+          : null,
+      now: widget.now,
+    );
+    id = clock.now.microsecondsSinceEpoch.toString();
+    clock.resume();
+    if (store.prayerLiveActivity && PrayerLiveActivity.supportsPlatform) {
+      liveActivity = PrayerLiveActivity(id)..update(clock);
+    }
+    ticker = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _refresh() {
+    if (!mounted || finishing) return;
+    if (clock.goalReached && ticker.isActive) {
+      clock.pause();
+      ticker.cancel();
+      liveActivity?.update(clock);
+    }
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  void _togglePause() {
+    if (clock.running) {
+      clock.pause();
+    } else {
+      clock.resume();
+    }
+    liveActivity?.update(clock);
+    setState(() {});
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     ticker.cancel();
-    watch.stop();
+    liveActivity?.end();
     super.dispose();
   }
 
   Future<void> finish() async {
     if (finishing) return;
     setState(() => finishing = true);
-    watch.stop();
-    final seconds = watch.elapsed.inSeconds;
+    clock.pause();
+    liveActivity?.end();
+    final seconds = clock.elapsed.inSeconds;
     final memo = await textDialog(context, '기도를 마쳤어요', '오늘의 기도 메모 (선택)');
     if (!mounted) return;
     // Closing the memo still saves the measured prayer time.
@@ -692,115 +766,122 @@ class _TimerPageState extends State<TimerPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, result) {
-      if (!didPop) unawaited(finish());
-    },
-    child: Scaffold(
-      backgroundColor: forest,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: ListView(
-              padding: const EdgeInsets.all(28),
-              children: [
-                Text(
-                  widget.kind,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final compactHeight = size.height < 620;
+    final sectionGap = compactHeight ? 16.0 : 32.0;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(finish());
+      },
+      child: Scaffold(
+        backgroundColor: forest,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: ListView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: size.width < 400 ? 18 : 28,
+                  vertical: compactHeight ? 16 : 28,
                 ),
-                const SizedBox(height: 32),
-                Text(
-                  widget.title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+                children: [
+                  Text(
+                    widget.kind,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
                   ),
-                ),
-                const SizedBox(height: 40),
-                Center(
-                  child: Container(
-                    width: 270,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 50,
-                      horizontal: 16,
+                  SizedBox(height: sectionGap),
+                  Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
                     ),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF839C72)),
-                    ),
-                    child: Column(
-                      children: [
-                        const Text(
-                          '나의 기도 시간',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                        const SizedBox(height: 20),
-                        FittedBox(
-                          child: Text(
-                            clockLabel(watch.elapsed.inSeconds),
-                            style: const TextStyle(
-                              fontSize: 64,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                  ),
+                  SizedBox(height: sectionGap),
+                  Center(
+                    child: Container(
+                      width: compactHeight ? 236 : 270,
+                      padding: EdgeInsets.symmetric(
+                        vertical: compactHeight ? 34 : 50,
+                        horizontal: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFF839C72)),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            clock.goal == null ? '나의 기도 시간' : '남은 기도 시간',
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                          const SizedBox(height: 20),
+                          FittedBox(
+                            child: Text(
+                              clockLabel(clock.displaySeconds),
+                              style: TextStyle(
+                                fontSize: compactHeight ? 54 : 64,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          paused ? '잠시 쉬는 중' : '기도 중',
-                          style: const TextStyle(color: Color(0xFFD9E8AF)),
-                        ),
-                      ],
+                          const SizedBox(height: 14),
+                          Text(
+                            clock.goalReached
+                                ? '목표 시간 완료'
+                                : (clock.running ? '기도 중' : '잠시 쉬는 중'),
+                            style: const TextStyle(color: Color(0xFFD9E8AF)),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 40),
-                const Text(
-                  '오늘의 기도에 마음을 모아요.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
-                ),
-                const SizedBox(height: 36),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                  SizedBox(height: sectionGap),
+                  const Text(
+                    '오늘의 기도에 마음을 모아요.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70),
                   ),
-                  onPressed: finishing
-                      ? null
-                      : () => setState(() {
-                          paused = !paused;
-                          paused ? watch.stop() : watch.start();
-                        }),
-                  child: Text(paused ? '기도 이어가기' : '일시정지'),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFD9E8AF),
-                    foregroundColor: forest,
-                    minimumSize: const Size(double.infinity, 52),
+                  SizedBox(height: sectionGap),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: finishing || clock.goalReached
+                        ? null
+                        : _togglePause,
+                    child: Text(clock.running ? '일시정지' : '기도 이어가기'),
                   ),
-                  onPressed: finishing ? null : finish,
-                  child: Text(finishing ? '기록하는 중' : '기도 마치기'),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  '화면을 벗어날 때 기도 기록을 저장해요.\n앱이 강제로 종료되면 진행 중인 시간은 복구되지 않아요.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white60, fontSize: 12),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFD9E8AF),
+                      foregroundColor: forest,
+                      minimumSize: const Size(double.infinity, 52),
+                    ),
+                    onPressed: finishing ? null : finish,
+                    child: Text(finishing ? '기록하는 중' : '기도 마치기'),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    '화면을 벗어날 때 기도 기록을 저장해요.\n앱이 강제로 종료되면 진행 중인 시간은 복구되지 않아요.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class RoomsPage extends StatelessWidget {
@@ -1480,6 +1561,59 @@ class _SettingsPageState extends State<_SettingsPage> {
                 unawaited(widget.store.save());
               },
             ),
+            const SizedBox(height: 24),
+            heading('기도 타이머'),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SegmentedButton<PrayerTimerMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: PrayerTimerMode.countUp,
+                    label: Text('경과 시간'),
+                  ),
+                  ButtonSegment(
+                    value: PrayerTimerMode.countDown,
+                    label: Text('남은 시간'),
+                  ),
+                ],
+                selected: {widget.store.prayerTimerMode},
+                onSelectionChanged: (value) {
+                  widget.store.prayerTimerMode = value.first;
+                  unawaited(widget.store.save());
+                },
+              ),
+            ),
+            if (widget.store.prayerTimerMode == PrayerTimerMode.countDown) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                decoration: const InputDecoration(labelText: '목표 시간'),
+                initialValue: widget.store.prayerTimerGoalMinutes,
+                items: prayerTimerGoals
+                    .map(
+                      (minutes) => DropdownMenuItem(
+                        value: minutes,
+                        child: Text('$minutes분'),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (minutes) {
+                  if (minutes == null) return;
+                  widget.store.prayerTimerGoalMinutes = minutes;
+                  unawaited(widget.store.save());
+                },
+              ),
+            ],
+            if (PrayerLiveActivity.supportsPlatform)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('잠금 화면에 기도 타이머 표시'),
+                subtitle: const Text('iOS 16.2 이상에서 사용할 수 있어요.'),
+                value: widget.store.prayerLiveActivity,
+                onChanged: (enabled) {
+                  widget.store.prayerLiveActivity = enabled;
+                  unawaited(widget.store.save());
+                },
+              ),
             if (widget.onSignOut != null) ...[
               const SizedBox(height: 24),
               OutlinedButton.icon(
@@ -1530,13 +1664,6 @@ class DetailScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(title)),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: child,
-        ),
-      ),
-    ),
+    body: SafeArea(child: ContentFrame(child: child)),
   );
 }
