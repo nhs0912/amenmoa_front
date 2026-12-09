@@ -7,6 +7,7 @@ class AppSession {
     required this.expiresAt,
     this.email,
     this.nickname,
+    this.name,
     this.signInNotice,
   });
 
@@ -14,6 +15,7 @@ class AppSession {
   final DateTime expiresAt;
   final String? email;
   final String? nickname;
+  final String? name;
 
   /// Displayed after an interactive sign-in and kept out of session storage.
   final String? signInNotice;
@@ -27,14 +29,14 @@ class AppSession {
 /// Nicknames are display data only, never an authorization or identity claim.
 /// Count user-visible grapheme clusters so Korean and joined emoji behave alike.
 String? validateNickname(String? value) {
-  if (value == null || value.trim().isEmpty) return '닉네임을 입력해 주세요.';
+  if (value == null || value.trim().isEmpty) return 'User name을 입력해 주세요.';
   if (RegExp(
     r'[\u0000-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]',
   ).hasMatch(value)) {
-    return '닉네임에 줄바꿈이나 숨겨진 제어 문자를 넣을 수 없어요.';
+    return 'User name에 줄바꿈이나 숨겨진 제어 문자를 넣을 수 없어요.';
   }
   final length = value.trim().characters.length;
-  if (length < 2 || length > 20) return '닉네임은 2자 이상 20자 이하로 입력해 주세요.';
+  if (length < 2 || length > 20) return 'User name은 2자 이상 20자 이하로 입력해 주세요.';
   return null;
 }
 

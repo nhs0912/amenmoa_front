@@ -194,14 +194,14 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     }
   }
 
-  Future<AppSession> _saveNickname(String nickname) async {
+  Future<AppSession> _saveNickname(String nickname, [String? name]) async {
     final current = _session;
     final version = _sessionVersion;
     final repository = widget.sessionRepository;
     if (current == null || _signingOut) {
       throw const AuthFailure('다시 로그인한 뒤 닉네임을 설정해 주세요.');
     }
-    if (repository is! NicknameRepository) {
+    if (name == null && repository is! NicknameRepository) {
       throw const AuthFailure('닉네임 저장에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
     }
     final validation = validateNickname(nickname);
@@ -209,16 +209,27 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     if (_savingNickname) throw const AuthFailure('닉네임을 저장하는 중이에요.');
     _savingNickname = true;
     try {
-      final updated = await (repository as NicknameRepository).saveNickname(
-        nickname.trim(),
-      );
+      final AppSession? updated;
+      if (name == null) {
+        updated = await (repository as NicknameRepository).saveNickname(
+          nickname.trim(),
+        );
+      } else {
+        try {
+          await _feedRepository!.updateIdentity(nickname.trim(), name);
+        } on PrayerTopicFailure catch (error) {
+          throw AuthFailure(error.message.replaceAll('닉네임', 'User name'));
+        }
+        updated = await repository.restoreSession();
+      }
       if (!mounted ||
           _signingOut ||
           version != _sessionVersion ||
           _session?.userId != current.userId) {
         throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
       }
-      if (!updated.isValid ||
+      if (updated == null ||
+          !updated.isValid ||
           updated.userId != current.userId ||
           !updated.hasNickname) {
         throw const AuthFailure('닉네임 저장을 확인하지 못했어요. 다시 시도해 주세요.');
@@ -230,6 +241,13 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         _scheduleSessionCheck();
       }
     }
+  }
+
+  NicknameAvailabilityChecker get _identityChecker {
+    final feed = _feedRepository;
+    return widget.nicknameAvailabilityChecker.isConfigured || feed == null
+        ? widget.nicknameAvailabilityChecker
+        : _FeedUserNameChecker(feed);
   }
 
   void _completeNickname(AppSession session) {
@@ -253,8 +271,10 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         builder: (pageContext) => NicknamePage(
           editing: true,
           initialNickname: current.nickname,
-          availabilityChecker: widget.nicknameAvailabilityChecker,
+          initialName: current.name,
+          availabilityChecker: _identityChecker,
           onSave: _saveNickname,
+          onSaveIdentity: _feedRepository == null ? null : _saveNickname,
           onCompleted: (updated) {
             _completeNickname(updated);
             if (pageContext.mounted) Navigator.of(pageContext).pop();
@@ -339,8 +359,10 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       return NicknamePage(
         key: ValueKey('nickname-${_session!.userId}'),
         initialNickname: _session!.nickname,
-        availabilityChecker: widget.nicknameAvailabilityChecker,
+        initialName: _session!.name,
+        availabilityChecker: _identityChecker,
         onSave: _saveNickname,
+        onSaveIdentity: _feedRepository == null ? null : _saveNickname,
         onCompleted: _completeNickname,
         onSignOut: _exitToLogin,
         signingOut: _signingOut,
@@ -363,8 +385,11 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         feedRepository: _session == null ? null : _feedRepository,
         accountEmail: _session?.email,
         accountNickname: _session?.nickname,
+        accountName: _session?.name,
         onEditNickname:
-            _session != null && widget.sessionRepository is NicknameRepository
+            _session != null &&
+                (_feedRepository != null ||
+                    widget.sessionRepository is NicknameRepository)
             ? _openNicknameEditor
             : null,
         onEditSpringPassword:
@@ -387,6 +412,29 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
           : null,
     );
   }
+}
+
+class _FeedUserNameChecker implements NicknameAvailabilityChecker {
+  const _FeedUserNameChecker(this.repository);
+  final ApiPrayerTopicRepository repository;
+
+  @override
+  bool get isConfigured => true;
+
+  @override
+  Future<NicknameAvailability> check(String nickname) async =>
+      switch (await repository.checkUserName(nickname)) {
+        true => NicknameAvailability.available,
+        false => NicknameAvailability.taken,
+        null => NicknameAvailability.unavailable,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is _FeedUserNameChecker && identical(other.repository, repository);
+
+  @override
+  int get hashCode => identityHashCode(repository);
 }
 
 class StartupSplash extends StatelessWidget {

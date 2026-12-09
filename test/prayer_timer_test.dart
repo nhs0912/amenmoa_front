@@ -6,6 +6,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('free prayer caps time if a suspended tab misses the pause prompt', () {
+    var time = DateTime.utc(2026, 12, 9);
+    final clock = PrayerTimerClock(
+      now: () => time,
+      idleLimit: const Duration(minutes: 30),
+    )..resume();
+    time = time.add(const Duration(hours: 3));
+    expect(clock.elapsed.inMinutes, 30);
+    expect(clock.needsConfirmation, isTrue);
+    expect(clock.running, isFalse);
+    clock.resume();
+    time = time.add(const Duration(minutes: 2));
+    expect(clock.elapsed.inMinutes, 32);
+    expect(clock.running, isTrue);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -708,6 +709,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   PrayerLiveActivity? liveActivity;
   PrayerEntry? completed;
   bool finishing = false;
+  bool awaitingConfirmation = false;
 
   @override
   void initState() {
@@ -718,13 +720,21 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       goal: store.prayerTimerMode == PrayerTimerMode.countDown
           ? Duration(minutes: store.prayerTimerGoalMinutes)
           : null,
+      idleLimit:
+          store.prayerTimerMode == PrayerTimerMode.countUp &&
+              (kIsWeb || PrayerLiveActivity.supportsActions)
+          ? const Duration(minutes: 30)
+          : null,
       now: widget.now,
     );
     id = _newRecordId(clock.now);
     clock.resume();
     if (store.prayerLiveActivity && PrayerLiveActivity.supportsPlatform) {
-      liveActivity = PrayerLiveActivity(id)..update(clock);
+      liveActivity = PrayerLiveActivity(id)
+        ..listen(_handleNotification)
+        ..update(clock);
     }
+    _updateTabTitle();
     ticker = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
     WidgetsBinding.instance.addObserver(this);
   }
@@ -736,7 +746,30 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       ticker.cancel();
       liveActivity?.update(clock);
     }
+    if (clock.needsConfirmation) {
+      clock.pause();
+      awaitingConfirmation = true;
+      liveActivity?.update(clock);
+    }
+    _updateTabTitle();
     setState(() {});
+  }
+
+  void _updateTabTitle() => setPrayerTabTitle(
+    clock.goalReached
+        ? '목표 시간 완료'
+        : '${clockLabel(clock.displaySeconds)} ${clock.running ? '기도 중' : '일시정지'}',
+  );
+
+  void _handleNotification(String action) {
+    if (!mounted || finishing || completed != null) return;
+    switch (action) {
+      case 'pause' when clock.running:
+      case 'resume' when !clock.running && !clock.goalReached:
+        _togglePause();
+      case 'finish':
+        unawaited(finish());
+    }
   }
 
   @override
@@ -749,7 +782,9 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       clock.pause();
     } else {
       clock.resume();
+      awaitingConfirmation = false;
     }
+    _updateTabTitle();
     liveActivity?.update(clock);
     setState(() {});
   }
@@ -759,6 +794,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     ticker.cancel();
     setPrayerPageColor(active: false);
+    setPrayerTabTitle(null);
     liveActivity?.end();
     super.dispose();
   }
@@ -874,6 +910,12 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                     style: TextStyle(color: Colors.white70),
                   ),
                   SizedBox(height: sectionGap),
+                  if (awaitingConfirmation)
+                    const Text(
+                      '아직 기도 중인가요? 30분이 지나 타이머를 잠시 멈췄어요.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white),
+                    ),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
@@ -1532,7 +1574,9 @@ class ProfileScreen extends StatelessWidget {
     required this.store,
     this.onExitToLogin,
     this.accountEmail,
+    this.accountName,
     this.nickname,
+    this.onOpenConnections,
     this.onEditNickname,
     this.onEditSpringPassword,
     this.authenticated = false,
@@ -1541,10 +1585,12 @@ class ProfileScreen extends StatelessWidget {
   final PrayerStore store;
   final Future<void> Function()? onExitToLogin;
   final String? accountEmail;
+  final String? accountName;
   final String? nickname;
+  final VoidCallback? onOpenConnections;
   final VoidCallback? onEditNickname;
   final VoidCallback? onEditSpringPassword;
-  String get _displayName => nickname ?? store.name;
+  String get _displayName => accountName ?? nickname ?? store.name;
   final bool authenticated;
   final bool signingOut;
   @override
@@ -1568,6 +1614,7 @@ class ProfileScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   heading(_displayName),
+                  if (authenticated && nickname != null) note('@$nickname'),
                   note(
                     authenticated ? (accountEmail ?? '이메일 계정') : '기기 저장 프로필',
                   ),
@@ -1575,7 +1622,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: authenticated ? '닉네임 수정' : '프로필 편집',
+              tooltip: authenticated ? '프로필 수정' : '프로필 편집',
               onPressed: authenticated
                   ? onEditNickname
                   : () async {
@@ -1590,6 +1637,13 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
       ),
+      if (onOpenConnections != null)
+        ListTile(
+          leading: const Icon(Icons.people_outline),
+          title: const Text('팔로워·팔로잉'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onOpenConnections,
+        ),
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.settings_outlined),
@@ -1600,6 +1654,7 @@ class ProfileScreen extends StatelessWidget {
           _SettingsPage(
             store: store,
             onSignOut: authenticated ? onExitToLogin : null,
+            onEditProfile: authenticated ? onEditNickname : null,
           ),
         ),
       ),
@@ -1652,10 +1707,15 @@ class ProfileScreen extends StatelessWidget {
 }
 
 class _SettingsPage extends StatefulWidget {
-  const _SettingsPage({required this.store, this.onSignOut});
+  const _SettingsPage({
+    required this.store,
+    this.onSignOut,
+    this.onEditProfile,
+  });
 
   final PrayerStore store;
   final Future<void> Function()? onSignOut;
+  final VoidCallback? onEditProfile;
 
   @override
   State<_SettingsPage> createState() => _SettingsPageState();
@@ -1720,6 +1780,12 @@ class _SettingsPageState extends State<_SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
           children: [
+            if (widget.onEditProfile != null)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('User name 및 Name 변경'),
+                onTap: widget.onEditProfile,
+              ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('모임 알림 수신 선호'),
@@ -1835,7 +1901,11 @@ class _SettingsPageState extends State<_SettingsPage> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('잠금 화면에 기도 타이머 표시'),
-                subtitle: const Text('iOS 16.2 이상에서 사용할 수 있어요.'),
+                subtitle: Text(
+                  PrayerLiveActivity.supportsActions
+                      ? '알림을 허용하면 잠금 화면과 알림창에서 사용할 수 있어요.'
+                      : 'iOS 16.2 이상에서 사용할 수 있어요.',
+                ),
                 value: widget.store.prayerLiveActivity,
                 onChanged: (enabled) {
                   widget.store.prayerLiveActivity = enabled;

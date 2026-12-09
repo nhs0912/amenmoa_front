@@ -17,6 +17,8 @@ class NicknamePage extends StatefulWidget {
   const NicknamePage({
     super.key,
     this.initialNickname,
+    this.initialName,
+    this.onSaveIdentity,
     required this.onSave,
     required this.onCompleted,
     required this.onSignOut,
@@ -25,7 +27,9 @@ class NicknamePage extends StatefulWidget {
     this.availabilityChecker = const UnconfiguredNicknameAvailabilityChecker(),
   });
 
-  final String? initialNickname;
+  final String? initialNickname, initialName;
+  final Future<AppSession> Function(String userName, String name)?
+  onSaveIdentity;
   final Future<AppSession> Function(String nickname) onSave;
   final ValueChanged<AppSession> onCompleted;
   final VoidCallback onSignOut;
@@ -39,7 +43,7 @@ class NicknamePage extends StatefulWidget {
 
 class _NicknamePageState extends State<NicknamePage> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nickname;
+  late final TextEditingController _nickname, _name;
   late NicknameAvailabilityController _availability;
   bool _saving = false;
   String? _error;
@@ -59,8 +63,8 @@ class _NicknamePageState extends State<NicknamePage> {
           widget.availabilityChecker.isConfigured);
 
   InputDecoration _nicknameDecoration() => availabilityInputDecoration(
-    labelText: '닉네임',
-    hintText: '나를 부를 이름',
+    labelText: 'User name',
+    hintText: '고유한 User name',
     helperText: '2~20자로 입력해 주세요.',
     state: _availability.status == NicknameCheckStatus.checking
         ? AvailabilityInputState.checking
@@ -69,17 +73,18 @@ class _NicknamePageState extends State<NicknamePage> {
         : _checkFailed
         ? AvailabilityInputState.invalid
         : AvailabilityInputState.neutral,
-    checkingSemanticLabel: '닉네임 중복 확인 중',
+    checkingSemanticLabel: 'User name 중복 확인 중',
     successSemanticLabel: _availability.status == NicknameCheckStatus.unchanged
-        ? '현재 사용 중인 닉네임'
-        : '사용 가능한 닉네임',
-    failureSemanticLabel: '닉네임 확인 필요',
+        ? '현재 사용 중인 User name'
+        : '사용 가능한 User name',
+    failureSemanticLabel: 'User name 확인 필요',
   );
 
   @override
   void initState() {
     super.initState();
     _nickname = TextEditingController(text: widget.initialNickname ?? '');
+    _name = TextEditingController(text: widget.initialName ?? '');
     _setUpAvailability();
     _nickname.addListener(_handleInputChanged);
   }
@@ -124,6 +129,7 @@ class _NicknamePageState extends State<NicknamePage> {
     _availability.removeListener(_handleAvailabilityChanged);
     _availability.dispose();
     _nickname.dispose();
+    _name.dispose();
     super.dispose();
   }
 
@@ -141,7 +147,10 @@ class _NicknamePageState extends State<NicknamePage> {
       _error = null;
     });
     try {
-      final session = await widget.onSave(nickname);
+      final saveIdentity = widget.onSaveIdentity;
+      final session = saveIdentity == null
+          ? await widget.onSave(nickname)
+          : await saveIdentity(nickname, _name.text.trim());
       if (!mounted) return;
       widget.onCompleted(session);
     } catch (error) {
@@ -149,7 +158,7 @@ class _NicknamePageState extends State<NicknamePage> {
       setState(() {
         _error = error is AuthFailure
             ? error.message
-            : '닉네임을 저장하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.';
+            : 'User name을 저장하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.';
       });
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -182,11 +191,11 @@ class _NicknamePageState extends State<NicknamePage> {
       case NicknameCheckStatus.available:
         color = _successColor;
         icon = Icons.check_circle_outline;
-        message = '사용할 수 있는 닉네임이에요.';
+        message = '사용할 수 있는 User name이에요.';
       case NicknameCheckStatus.taken:
         color = _failureColor;
         icon = Icons.error_outline;
-        message = '이미 사용 중인 닉네임이에요.';
+        message = '이미 사용 중인 User name이에요.';
       case NicknameCheckStatus.unavailable:
         color = configured ? _failureColor : _neutralColor;
         icon = configured ? Icons.error_outline : Icons.info_outline;
@@ -200,7 +209,7 @@ class _NicknamePageState extends State<NicknamePage> {
       case NicknameCheckStatus.unchanged:
         color = _successColor;
         icon = Icons.check_circle_outline;
-        message = '현재 사용 중인 닉네임이에요.';
+        message = '현재 사용 중인 User name이에요.';
     }
     if (message == null) return const SizedBox.shrink();
     return Padding(
@@ -247,7 +256,7 @@ class _NicknamePageState extends State<NicknamePage> {
     final busy = _saving || widget.signingOut;
     return Scaffold(
       key: const ValueKey('nickname-screen'),
-      appBar: widget.editing ? AppBar(title: const Text('닉네임 수정')) : null,
+      appBar: widget.editing ? AppBar(title: const Text('프로필 수정')) : null,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: Center(
@@ -285,46 +294,70 @@ class _NicknamePageState extends State<NicknamePage> {
                 Form(
                   key: _formKey,
                   child: AutofillGroup(
-                    child: TextFormField(
-                      key: const ValueKey('nickname-input'),
-                      controller: _nickname,
-                      autofocus: true,
-                      enabled: !busy,
-                      maxLines: 1,
-                      maxLength: 20,
-                      maxLengthEnforcement: MaxLengthEnforcement.none,
-                      buildCounter:
-                          (
-                            context, {
-                            required currentLength,
-                            required isFocused,
-                            maxLength,
-                          }) {
-                            final length = _nickname.text
-                                .trim()
-                                .characters
-                                .length;
-                            return Text(
-                              '$length/20',
-                              semanticsLabel: '닉네임 $length자, 최대 20자',
-                              style: TextStyle(
-                                color: length > 20
-                                    ? _failureColor
-                                    : const Color(0xFF6C7E74),
-                              ),
-                            );
+                    child: Column(
+                      children: [
+                        if (widget.onSaveIdentity != null) ...[
+                          TextFormField(
+                            key: const ValueKey('profile-name-input'),
+                            controller: _name,
+                            enabled: !busy,
+                            maxLength: 80,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.name],
+                            decoration: const InputDecoration(
+                              labelText: 'Name',
+                            ),
+                            validator: (value) {
+                              final name = value?.trim() ?? '';
+                              return name.isEmpty || name.length > 80
+                                  ? 'Name은 1~80자로 입력해 주세요.'
+                                  : null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        TextFormField(
+                          key: const ValueKey('nickname-input'),
+                          controller: _nickname,
+                          autofocus: true,
+                          enabled: !busy,
+                          maxLines: 1,
+                          maxLength: 20,
+                          maxLengthEnforcement: MaxLengthEnforcement.none,
+                          buildCounter:
+                              (
+                                context, {
+                                required currentLength,
+                                required isFocused,
+                                maxLength,
+                              }) {
+                                final length = _nickname.text
+                                    .trim()
+                                    .characters
+                                    .length;
+                                return Text(
+                                  '$length/20',
+                                  semanticsLabel: 'User name $length자, 최대 20자',
+                                  style: TextStyle(
+                                    color: length > 20
+                                        ? _failureColor
+                                        : const Color(0xFF6C7E74),
+                                  ),
+                                );
+                              },
+                          textInputAction: TextInputAction.done,
+                          textCapitalization: TextCapitalization.none,
+                          autofillHints: const [AutofillHints.nickname],
+                          autocorrect: false,
+                          decoration: _nicknameDecoration(),
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          validator: validateNickname,
+                          onFieldSubmitted: (_) => unawaited(_save()),
+                          onChanged: (_) {
+                            if (_error != null) setState(() => _error = null);
                           },
-                      textInputAction: TextInputAction.done,
-                      textCapitalization: TextCapitalization.none,
-                      autofillHints: const [AutofillHints.nickname],
-                      autocorrect: false,
-                      decoration: _nicknameDecoration(),
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      validator: validateNickname,
-                      onFieldSubmitted: (_) => unawaited(_save()),
-                      onChanged: (_) {
-                        if (_error != null) setState(() => _error = null);
-                      },
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -369,7 +402,7 @@ class _NicknamePageState extends State<NicknamePage> {
                         ),
                         const SizedBox(width: 10),
                       ],
-                      Flexible(child: Text(_saving ? '저장하는 중' : '닉네임 저장')),
+                      Flexible(child: Text(_saving ? '저장하는 중' : '프로필 저장')),
                     ],
                   ),
                 ),

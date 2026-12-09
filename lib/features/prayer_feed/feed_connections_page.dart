@@ -160,7 +160,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
         ],
         heading('내가 팔로우하는 친구'),
         if (_following.isEmpty && !_loading && _error == null)
-          note('친구의 닉네임을 입력해 팔로우할 수 있어요.'),
+          note('친구의 User name을 입력해 팔로우할 수 있어요.'),
         for (final person in _following)
           Paper(
             child: ListTile(
@@ -185,7 +185,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               ? null
               : () => _enter(
                   '친구 팔로우',
-                  '친구의 닉네임',
+                  '친구의 User name',
                   _repository.follow,
                   maxLength: 50,
                 ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'feed_member_page.dart';
 import 'prayer_feed.dart';
 
 class FeedCommentsPage extends StatefulWidget {
@@ -12,11 +13,13 @@ class FeedCommentsPage extends StatefulWidget {
     required this.topic,
     required this.repository,
     required this.onChanged,
+    this.onFollowChanged,
   });
 
   final FeedTopic topic;
   final PrayerFeedRepository repository;
   final ValueChanged<int> onChanged;
+  final ValueChanged<FeedMember>? onFollowChanged;
 
   @override
   State<FeedCommentsPage> createState() => _FeedCommentsPageState();
@@ -186,12 +189,25 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
         for (final comment in _comments)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(
-              comment.mine ? '${comment.author} · 나' : comment.author,
+            title: InkWell(
+              onTap: comment.authorId == null
+                  ? null
+                  : () => openPage(
+                      context,
+                      FeedMemberPage(
+                        repository: widget.repository,
+                        memberId: comment.authorId,
+                        onFollowChanged: widget.onFollowChanged,
+                      ),
+                    ),
+              child: Text(
+                comment.mine ? '${comment.author} · 나' : comment.author,
+              ),
             ),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (comment.authorName case final name?) note(name),
                 note(
                   MaterialLocalizations.of(context)
                       .formatShortDate(comment.createdAt.toLocal()),

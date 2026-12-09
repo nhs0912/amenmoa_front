@@ -302,11 +302,62 @@ class ApiPrayerTopicRepository
       query: {'before': ?before},
     ) as Map<String, dynamic>;
     return (
-      names: (page['items'] as List)
-          .map((row) => (row as Map<String, dynamic>)['nickname'] as String)
+      items: (page['items'] as List)
+          .map((row) => PrayerParticipant.fromJson(row as Map<String, dynamic>))
           .toList(),
       nextBefore: page['nextBefore'] as String?,
     );
+  }
+
+  @override
+  Future<FeedMember> loadMember(String? id) async => FeedMember.fromJson(
+    await _request('GET', '$_feed/members/${Uri.encodeComponent(id ?? 'me')}')
+        as Map<String, dynamic>,
+  );
+
+  @override
+  Future<FeedMember> setFollowing(String id, bool enabled) async =>
+      FeedMember.fromJson(
+        await _request(
+          enabled ? 'PUT' : 'DELETE',
+          '$_feed/members/${Uri.encodeComponent(id)}/follow',
+        ) as Map<String, dynamic>,
+      );
+
+  @override
+  Future<FeedConnectionPage> loadConnections(
+    String id,
+    ConnectionList list, {
+    String? before,
+  }) async {
+    final page = await _request(
+      'GET',
+      '$_feed/members/${Uri.encodeComponent(id)}/connections',
+      query: {'list': list.name.toUpperCase(), 'before': ?before},
+    ) as Map<String, dynamic>;
+    return (
+      items: (page['items'] as List)
+          .map((row) => FeedMember.fromJson(row as Map<String, dynamic>))
+          .toList(),
+      nextBefore: page['nextBefore'] as String?,
+    );
+  }
+
+  Future<void> updateIdentity(String userName, String name) async {
+    await _request(
+      'PUT',
+      'v1/me/profile',
+      body: {'userName': userName, 'name': name},
+    );
+  }
+
+  Future<bool?> checkUserName(String userName) async {
+    final result = await _request(
+      'POST',
+      'v1/users/nickname-availability',
+      body: {'nickname': userName},
+    ) as Map<String, dynamic>;
+    return result['available'] as bool?;
   }
 
   @override

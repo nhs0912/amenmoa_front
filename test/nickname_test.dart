@@ -5,6 +5,7 @@ import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/auth/domain/email_availability.dart';
 import 'package:amenmoa_front/features/auth/domain/nickname_availability.dart';
 import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
+import 'package:amenmoa_front/features/auth/presentation/nickname_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -152,6 +153,44 @@ Future<void> disposeApp(
 }
 
 void main() {
+  testWidgets('profile edit sends Name and unique User name separately', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 950);
+    addTearDown(tester.view.reset);
+    (String, String)? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NicknamePage(
+          editing: true,
+          initialNickname: 'prayer-friend',
+          initialName: '기존 이름',
+          onSave: (_) async =>
+              throw StateError('Profile identity route should be used'),
+          onSaveIdentity: (userName, name) async {
+            submitted = (userName, name);
+            return AppSession(
+              userId: 'member',
+              expiresAt: DateTime.now().add(const Duration(hours: 1)),
+              nickname: userName,
+              name: name,
+            );
+          },
+          onCompleted: (_) {},
+          onSignOut: () {},
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('profile-name-input')),
+      '공통 이름',
+    );
+    await tester.tap(find.byKey(const ValueKey('nickname-submit')));
+    await tester.pumpAndSettle();
+    expect(submitted, ('prayer-friend', '공통 이름'));
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
@@ -256,7 +295,7 @@ void main() {
       expect(find.text('하늘'), findsOneWidget);
       expect(find.text('seoyun@example.com'), findsOneWidget);
       expect(repository.savedNicknames, isEmpty);
-      await tester.tap(find.byTooltip('닉네임 수정'));
+      await tester.tap(find.byTooltip('프로필 수정'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('nickname-input')),

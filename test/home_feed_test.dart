@@ -10,6 +10,95 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('a public prayer links to a profile and its follower list', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(850, 1000);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    var followed = false;
+    Map<String, Object?> member() => {
+      'id': '77',
+      'userName': 'prayer-friend',
+      'name': '기도 친구',
+      'mine': false,
+      'followed': followed,
+      'followers': followed ? 1 : 0,
+      'following': 3,
+    };
+    final repository = ApiPrayerTopicRepository(
+      baseUri: Uri.parse('https://amenmoa.example'),
+      accessToken: () async => 'test-token',
+      isSignedIn: () => true,
+      httpClient: MockClient((request) async {
+        const feed = '/api/v1/prayer-feed';
+        final Object response;
+        switch ((request.method, request.url.path)) {
+          case ('GET', feed):
+            response = {
+              'items': [
+                {
+                  'id': '31',
+                  'author': 'prayer-friend',
+                  'authorId': '77',
+                  'authorName': '기도 친구',
+                  'authorFollowed': followed,
+                  'title': '모두의 기도',
+                  'body': '',
+                  'mine': false,
+                  'visibility': 'PUBLIC',
+                  'createdAt': '2026-12-09T00:00:00Z',
+                },
+              ],
+            };
+          case ('PUT', '$feed/members/77/follow'):
+            followed = true;
+            response = member();
+          case ('GET', '$feed/members/77'):
+            response = member();
+          case ('GET', '$feed/members/77/connections'):
+            expect(request.url.queryParameters['list'], 'FOLLOWERS');
+            response = {
+              'items': [
+                {
+                  ...member(),
+                  'id': '88',
+                  'userName': 'signed-in',
+                  'mine': true,
+                },
+              ],
+            };
+          default:
+            fail('Unexpected request: ${request.method} ${request.url}');
+        }
+        return http.Response(
+          jsonEncode(response),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    addTearDown(repository.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppShell(userId: 'member', feedRepository: repository),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('전체 공개'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '팔로우'));
+    await tester.pumpAndSettle();
+    expect(find.text('팔로우 취소'), findsOneWidget);
+    await tester.tap(find.text('prayer-friend'));
+    await tester.pumpAndSettle();
+    expect(find.text('@prayer-friend'), findsOneWidget);
+    expect(find.text('팔로잉 3'), findsOneWidget);
+    await tester.tap(find.text('팔로워 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('@signed-in'), findsOneWidget);
+  });
+
   testWidgets(
     'home queries the selected source and publishes privately by default',
     (tester) async {

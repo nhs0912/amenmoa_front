@@ -38,7 +38,7 @@ class SupabaseEmailAuthRepository
   bool _allowSessionEvents = false;
   int _logoutGeneration = 0;
   int _nicknameRevision = 0;
-  ({String userId, String? nickname})? _serverNickname;
+  ({String userId, String? nickname, String? name})? _serverNickname;
   static const _requestTimeout = Duration(seconds: 10);
 
   @override
@@ -251,13 +251,17 @@ class SupabaseEmailAuthRepository
     final revision = _nicknameRevision;
     final userId = session.user.id;
     try {
-      final nickname = await api.read(session.accessToken, userId);
+      final profile = await api.readProfile(session.accessToken, userId);
       if (generation != _logoutGeneration ||
           revision != _nicknameRevision ||
           client.auth.currentSession?.user.id != userId) {
         return;
       }
-      _serverNickname = (userId: userId, nickname: nickname);
+      _serverNickname = (
+        userId: userId,
+        nickname: profile.nickname,
+        name: profile.name,
+      );
     } catch (_) {
       // A temporary profile failure keeps the Supabase session and the last
       // nickname this API confirmed for the same user.
@@ -318,7 +322,11 @@ class SupabaseEmailAuthRepository
           throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
         }
         _nicknameRevision++;
-        _serverNickname = (userId: current.user.id, nickname: saved);
+        _serverNickname = (
+          userId: current.user.id,
+          nickname: saved,
+          name: _serverNickname?.name,
+        );
         return _toAppSession(current, current.user);
       } catch (error) {
         throw _failureFor(error);
@@ -456,6 +464,7 @@ class SupabaseEmailAuthRepository
       (session.expiresAt ?? 0) * 1000,
     ),
     email: user.email,
+    name: _serverNickname?.userId == user.id ? _serverNickname?.name : null,
     nickname: nicknameApi != null
         ? _serverNickname?.userId == user.id
               ? _serverNickname?.nickname

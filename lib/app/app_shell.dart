@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/experience/experience.dart';
 import '../features/prayer_feed/feed_connections_page.dart';
+import '../features/prayer_feed/feed_member_page.dart';
 import '../features/prayer_feed/home_feed_page.dart';
 import '../features/prayer_feed/prayer_feed.dart';
 import '../features/prayer_feed/topic_composer_page.dart';
@@ -19,6 +20,7 @@ class AppShell extends StatefulWidget {
     this.feedRepository,
     this.accountEmail,
     this.accountNickname,
+    this.accountName,
     this.onEditNickname,
     this.onEditSpringPassword,
     this.signingOut = false,
@@ -29,6 +31,7 @@ class AppShell extends StatefulWidget {
   final PrayerFeedRepository? feedRepository;
   final String? accountEmail;
   final String? accountNickname;
+  final String? accountName;
   final VoidCallback? onEditNickname;
   final VoidCallback? onEditSpringPassword;
   final bool signingOut;
@@ -186,6 +189,13 @@ class _AppShellState extends State<AppShell> {
         onExitToLogin: widget.onExitToLogin,
         accountEmail: widget.accountEmail,
         nickname: widget.accountNickname,
+        accountName: widget.accountName,
+        onOpenConnections: widget.feedRepository == null
+            ? null
+            : () => openPage(
+                context,
+                FeedMemberPage(repository: widget.feedRepository!),
+              ),
         onEditNickname: widget.onEditNickname,
         onEditSpringPassword: widget.onEditSpringPassword,
         authenticated: widget.userId != null,

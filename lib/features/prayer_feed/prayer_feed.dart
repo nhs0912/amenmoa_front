@@ -5,7 +5,8 @@ enum FeedSource { all, following, groups, mine, saved, reposted }
 enum FeedVisibility {
   private('나만 보기', 'PRIVATE'),
   followers('나를 팔로우한 친구', 'FOLLOWERS'),
-  group('모임 멤버', 'GROUP');
+  group('모임 멤버', 'GROUP'),
+  public('전체 공개', 'PUBLIC');
 
   const FeedVisibility(this.label, this.apiValue);
   final String label, apiValue;
@@ -15,6 +16,9 @@ class FeedTopic {
   FeedTopic.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
       author = json['author'] as String,
+      authorId = json['authorId'] as String?,
+      authorName = json['authorName'] as String?,
+      authorFollowed = json['authorFollowed'] as bool? ?? false,
       mine = json['mine'] as bool,
       title = json['title'] as String,
       body = json['body'] as String,
@@ -27,19 +31,27 @@ class FeedTopic {
       repostedBy = json['repostedBy'] as String?,
       interactions = FeedInteractions.fromJson(json);
 
-  FeedTopic.withInteractions(FeedTopic topic, this.interactions)
-    : id = topic.id,
-      author = topic.author,
-      mine = topic.mine,
-      title = topic.title,
-      body = topic.body,
-      visibility = topic.visibility,
-      groupName = topic.groupName,
-      createdAt = topic.createdAt,
-      tags = topic.tags,
-      repostedBy = topic.repostedBy;
+  FeedTopic.withInteractions(
+    FeedTopic topic,
+    this.interactions, {
+    bool? authorFollowed,
+  }) : id = topic.id,
+       author = topic.author,
+       authorId = topic.authorId,
+       authorName = topic.authorName,
+       authorFollowed = authorFollowed ?? topic.authorFollowed,
+       mine = topic.mine,
+       title = topic.title,
+       body = topic.body,
+       visibility = topic.visibility,
+       groupName = topic.groupName,
+       createdAt = topic.createdAt,
+       tags = topic.tags,
+       repostedBy = topic.repostedBy;
 
   final String id, author, title, body;
+  final String? authorId, authorName;
+  final bool authorFollowed;
   final bool mine;
   final FeedVisibility visibility;
   final String? groupName, repostedBy;
@@ -95,11 +107,14 @@ class FeedComment {
   FeedComment.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
       author = json['author'] as String,
+      authorId = json['authorId'] as String?,
+      authorName = json['authorName'] as String?,
       mine = json['mine'] as bool,
       body = json['body'] as String,
       createdAt = DateTime.parse(json['createdAt'] as String);
 
   final String id, author, body;
+  final String? authorId, authorName;
   final bool mine;
   final DateTime createdAt;
 }
@@ -124,10 +139,56 @@ class FollowedPerson {
 
 typedef FeedPage = ({List<FeedTopic> items, String? nextBefore});
 typedef FeedCommentPage = ({List<FeedComment> items, String? nextBefore});
-typedef PrayerParticipantPage = ({List<String> names, String? nextBefore});
+
+class PrayerParticipant {
+  PrayerParticipant.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String?,
+      userName = json['nickname'] as String,
+      name = json['name'] as String?;
+
+  final String? id, name;
+  final String userName;
+}
+
+class FeedMember {
+  FeedMember.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      userName = json['userName'] as String,
+      name = json['name'] as String?,
+      mine = json['mine'] as bool,
+      followed = json['followed'] as bool,
+      followers = json['followers'] as int,
+      following = json['following'] as int;
+
+  final String id, userName;
+  final String? name;
+  final bool mine, followed;
+  final int followers, following;
+}
+
+enum ConnectionList {
+  followers('팔로워'),
+  following('팔로잉');
+
+  const ConnectionList(this.label);
+  final String label;
+}
+
+typedef PrayerParticipantPage = ({
+  List<PrayerParticipant> items,
+  String? nextBefore,
+});
+typedef FeedConnectionPage = ({List<FeedMember> items, String? nextBefore});
 
 abstract interface class PrayerFeedRepository {
   Future<FeedPage> loadFeed(FeedSource source, {String? before});
+  Future<FeedMember> loadMember(String? id);
+  Future<FeedMember> setFollowing(String id, bool enabled);
+  Future<FeedConnectionPage> loadConnections(
+    String id,
+    ConnectionList list, {
+    String? before,
+  });
   Future<FeedInteractions> loadTopicInteractions(String topicId);
   Future<PrayerParticipantPage> loadPrayerParticipants(
     String topicId, {

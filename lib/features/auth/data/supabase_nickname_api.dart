@@ -28,10 +28,16 @@ class SupabaseNicknameApi {
     };
   }
 
-  Future<String?> read(String token, String userId) async {
+  Future<({String? nickname, String? name})> readProfile(
+    String token,
+    String userId,
+  ) async {
     final response = await _request('GET', '/api/v1/me', token);
     if (response.statusCode != 200) throw _profileUnavailable;
-    return _profileNickname(response, userId);
+    return (
+      nickname: _profileNickname(response, userId),
+      name: _readBody(response)?['name'] as String?,
+    );
   }
 
   Future<String> save(String token, String userId, String nickname) async {

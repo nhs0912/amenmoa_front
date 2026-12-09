@@ -53,6 +53,9 @@
     html[data-prayer-timer], html[data-prayer-timer] body { background-color: #163F34; }
   </style>
   <script>
+    window.amenmoaSetPrayerTabTitle = (label) => {
+      document.title = label ? `${label} · 아멘모아` : '아멘모아 · AmenMoa';
+    };
     window.amenmoaSetPageColor = (active) => {
       document.documentElement.toggleAttribute('data-prayer-timer', active);
       document.querySelector('meta[name="theme-color"]').content = active ? '#163F34' : '#FAFBF6';

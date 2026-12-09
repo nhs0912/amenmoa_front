@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'feed_member_page.dart';
 import 'prayer_feed.dart';
 
 String prayerTimeLabel(int seconds) {
@@ -18,17 +19,19 @@ class PrayerParticipantsPage extends StatefulWidget {
     super.key,
     required this.topic,
     required this.repository,
+    this.onFollowChanged,
   });
 
   final FeedTopic topic;
   final PrayerFeedRepository repository;
+  final ValueChanged<FeedMember>? onFollowChanged;
 
   @override
   State<PrayerParticipantsPage> createState() => _PrayerParticipantsPageState();
 }
 
 class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
-  final _names = <String>[];
+  final _participants = <PrayerParticipant>[];
   String? _before;
   String? _error;
   bool _loading = false;
@@ -52,7 +55,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
       );
       if (!mounted) return;
       setState(() {
-        _names.addAll(page.names);
+        _participants.addAll(page.items);
         _before = page.nextBefore;
         _loading = false;
       });
@@ -73,17 +76,28 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
     child: PageBody(
       title: widget.topic.title,
       children: [
-        for (final name in _names)
+        for (final person in _participants)
           ListTile(
             leading: const Icon(Icons.person_outline),
-            title: Text(name),
+            title: Text(person.userName),
+            subtitle: person.name == null ? null : Text(person.name!),
+            onTap: person.id == null
+                ? null
+                : () => openPage(
+                    context,
+                    FeedMemberPage(
+                      repository: widget.repository,
+                      memberId: person.id,
+                      onFollowChanged: widget.onFollowChanged,
+                    ),
+                  ),
           ),
         if (_loading)
           const LinearProgressIndicator()
         else if (_error case final message?) ...[
           Text(message),
           TextButton(onPressed: _load, child: const Text('다시 불러오기')),
-        ] else if (_names.isEmpty)
+        ] else if (_participants.isEmpty)
           const Text('아직 기도 참여 기록이 없어요.')
         else if (_before != null)
           TextButton(onPressed: _load, child: const Text('더 보기')),

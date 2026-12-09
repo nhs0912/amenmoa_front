@@ -8,22 +8,32 @@ const defaultPrayerTimerGoal = 10;
 
 /// Calculates elapsed time even when the browser or app stops delivering ticks.
 class PrayerTimerClock {
-  PrayerTimerClock({this.goal, DateTime Function()? now})
+  PrayerTimerClock({this.goal, this.idleLimit, DateTime Function()? now})
     : _now = now ?? DateTime.now;
 
   final Duration? goal;
+  final Duration? idleLimit;
   final DateTime Function() _now;
   DateTime? _startedAt;
   Duration _accumulated = Duration.zero;
 
   DateTime get now => _now();
-  bool get running => _startedAt != null && !goalReached;
+  bool get running => _startedAt != null && !goalReached && !needsConfirmation;
   bool get goalReached => goal != null && elapsedAt(now) >= goal!;
+  bool get needsConfirmation {
+    final start = _startedAt;
+    final limit = idleLimit;
+    return start != null && limit != null && now.difference(start) >= limit;
+  }
+
   Duration get elapsed => elapsedAt(now);
 
   Duration elapsedAt(DateTime time) {
     final start = _startedAt;
-    final active = start == null ? Duration.zero : time.difference(start);
+    final interval = start == null ? Duration.zero : time.difference(start);
+    final active = idleLimit != null && interval > idleLimit!
+        ? idleLimit!
+        : interval;
     final total = _accumulated + (active.isNegative ? Duration.zero : active);
     final limit = goal;
     return limit != null && total > limit ? limit : total;
@@ -38,6 +48,7 @@ class PrayerTimerClock {
   }
 
   void resume() {
+    if (needsConfirmation) pause();
     if (!goalReached) _startedAt ??= now;
   }
 
@@ -57,7 +68,19 @@ class PrayerLiveActivity {
   static const _channel = MethodChannel('com.amenmoa/prayer_activity');
 
   static bool get supportsPlatform =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+
+  static bool get supportsActions =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  void listen(void Function(String action) callback) {
+    if (!supportsActions) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.arguments == id) callback(call.method);
+    });
+  }
 
   void update(PrayerTimerClock clock) {
     if (_ended || !supportsPlatform) return;
@@ -72,12 +95,15 @@ class PrayerLiveActivity {
       'running': clock.running,
       'countDown': goal != null,
       'sampledAtMillis': sampledAt.millisecondsSinceEpoch,
+      if (supportsActions && clock.running && clock.idleLimit != null)
+        'idleSeconds': clock.idleLimit!.inSeconds,
     });
   }
 
   void end() {
     if (_ended || !supportsPlatform) return;
     _ended = true;
+    if (supportsActions) _channel.setMethodCallHandler(null);
     _send('end', {'sessionId': id});
   }
 

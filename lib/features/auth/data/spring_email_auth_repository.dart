@@ -161,6 +161,7 @@ class SpringEmailAuthRepository implements SignInOnlyAuthRepository {
           : 'spring:${apiOrigin.origin}:$id',
       email: email,
       nickname: nickname,
+      name: profile['name'] as String?,
       expiresAt: tokens.expiresAt,
     );
   }

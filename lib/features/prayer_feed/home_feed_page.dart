@@ -6,6 +6,7 @@ import '../../shared/widgets/content_frame.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_comments_page.dart';
+import 'feed_member_page.dart';
 import 'prayer_participants_page.dart';
 import 'prayer_feed.dart';
 import 'topic_composer_page.dart';
@@ -33,6 +34,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   FeedSource _source = FeedSource.all;
   List<FeedTopic> _topics = [];
   final _pendingActions = <String>{};
+  final _followingUpdates = <String>{};
   String? _nextBefore;
   String? _error;
   bool _loading = false;
@@ -167,6 +169,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       FeedCommentsPage(
         topic: topic,
         repository: repository,
+        onFollowChanged: _followChanged,
         onChanged: (delta) {
           if (!mounted) return;
           setState(() {
@@ -184,6 +187,60 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         },
       ),
     );
+  }
+
+  void _followChanged(FeedMember member) {
+    if (!mounted) return;
+    setState(() {
+      _topics = [
+        for (final topic in _topics)
+          if (topic.authorId != member.id)
+            topic
+          else if (member.followed ||
+              topic.mine ||
+              (_source != FeedSource.following &&
+                  topic.visibility != FeedVisibility.followers))
+            FeedTopic.withInteractions(
+              topic,
+              topic.interactions,
+              authorFollowed: member.followed,
+            ),
+      ];
+    });
+    if (_loading) unawaited(_load());
+  }
+
+  void _openMember(String id) => openPage(
+    context,
+    FeedMemberPage(
+      repository: widget.repository!,
+      memberId: id,
+      onFollowChanged: _followChanged,
+    ),
+  );
+
+  Future<void> _toggleFollow(FeedTopic topic, String id) async {
+    if (!_followingUpdates.add(id)) return;
+    setState(() {});
+    try {
+      final member = await widget.repository!.setFollowing(
+        id,
+        !topic.authorFollowed,
+      );
+      _followChanged(member);
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is PrayerTopicFailure ? error.message : '팔로우를 변경하지 못했어요.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _followingUpdates.remove(id));
+    }
   }
 
   void _prayForTopic(FeedTopic topic) {
@@ -319,6 +376,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 itemCount: topics.length,
                 itemBuilder: (context, index) {
                   final topic = topics[index];
+                  final authorId = topic.authorId;
                   final interactions = topic.interactions;
                   final disabled =
                       _loading || _pendingActions.contains(topic.id);
@@ -327,12 +385,22 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     child: _TopicCard(
                       topic: topic,
                       store: widget.store,
+                      onAuthor: authorId == null
+                          ? null
+                          : () => _openMember(authorId),
+                      onFollow:
+                          authorId == null ||
+                              topic.mine ||
+                              _followingUpdates.contains(authorId)
+                          ? null
+                          : () => _toggleFollow(topic, authorId),
                       onPray: disabled ? null : () => _prayForTopic(topic),
                       onParticipants: () => openPage(
                         context,
                         PrayerParticipantsPage(
                           topic: topic,
                           repository: widget.repository!,
+                          onFollowChanged: _followChanged,
                         ),
                       ),
                       onReact: disabled
@@ -458,6 +526,8 @@ class _TopicCard extends StatelessWidget {
   const _TopicCard({
     required this.topic,
     required this.store,
+    required this.onAuthor,
+    required this.onFollow,
     required this.onPray,
     required this.onParticipants,
     required this.onReact,
@@ -467,14 +537,14 @@ class _TopicCard extends StatelessWidget {
   });
   final FeedTopic topic;
   final PrayerStore store;
+  final VoidCallback? onAuthor, onFollow;
   final VoidCallback? onPray, onReact, onComments, onRepost, onSave;
   final VoidCallback onParticipants;
 
   @override
   Widget build(BuildContext context) {
     final date = store.prayerDate(topic.createdAt);
-    final label =
-        topic.groupName ?? (topic.mine ? topic.visibility.label : '팔로잉');
+    final label = topic.groupName ?? topic.visibility.label;
     final interactions = topic.interactions;
     final liked = interactions.myReaction == FeedInteractions.heart;
     return Paper(
@@ -503,14 +573,23 @@ class _TopicCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      topic.mine ? '${topic.author} · 나' : topic.author,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    InkWell(
+                      onTap: onAuthor,
+                      child: Text(
+                        topic.mine ? '${topic.author} · 나' : topic.author,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
+                    if (topic.authorName case final name?) note(name),
                     note('$label · ${date.year}.${date.month}.${date.day}'),
                   ],
                 ),
               ),
+              if (!topic.mine && topic.authorId != null)
+                TextButton(
+                  onPressed: onFollow,
+                  child: Text(topic.authorFollowed ? '팔로우 취소' : '팔로우'),
+                ),
             ],
           ),
           const SizedBox(height: 14),
