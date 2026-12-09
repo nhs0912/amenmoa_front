@@ -87,6 +87,7 @@ class _ProfilePhotoButtonState extends State<ProfilePhotoButton> {
       final member = snapshot.data;
       final onTap = _uploading ? null : _upload;
       return Semantics(
+        container: true,
         button: true,
         enabled: !_uploading,
         excludeSemantics: true,
