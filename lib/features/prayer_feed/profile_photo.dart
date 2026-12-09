@@ -85,39 +85,47 @@ class _ProfilePhotoButtonState extends State<ProfilePhotoButton> {
     future: _member,
     builder: (context, snapshot) {
       final member = snapshot.data;
-      return Tooltip(
-        message: '프로필 사진 변경',
-        child: Stack(
-          alignment: Alignment.bottomRight,
-          children: [
-            FeedAvatar(
-              repository: widget.repository,
-              memberId: member?.id,
-              version: member?.avatarVersion,
-              size: 56,
-              onTap: _uploading ? null : _upload,
-            ),
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: CircleAvatar(
-                  radius: 10,
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  child: _uploading
-                      ? const SizedBox.square(
-                          dimension: 11,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.photo_camera_outlined, size: 12),
+      final onTap = _uploading ? null : _upload;
+      return Semantics(
+        button: true,
+        enabled: !_uploading,
+        excludeSemantics: true,
+        label: _uploading ? '프로필 사진 저장 중' : '프로필 사진 변경',
+        onTap: onTap,
+        child: Tooltip(
+          message: '프로필 사진 변경',
+          child: Stack(
+            alignment: Alignment.bottomRight,
+            children: [
+              FeedAvatar(
+                repository: widget.repository,
+                memberId: member?.id,
+                version: member?.avatarVersion,
+                size: 56,
+                onTap: onTap,
+              ),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: CircleAvatar(
+                    radius: 10,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                    child: _uploading
+                        ? const SizedBox.square(
+                            dimension: 11,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.photo_camera_outlined, size: 12),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },
