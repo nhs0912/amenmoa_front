@@ -7,8 +7,15 @@ import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'prayer_feed.dart';
 
 class TopicComposerPage extends StatefulWidget {
-  const TopicComposerPage({super.key, required this.repository});
+  const TopicComposerPage({
+    super.key,
+    required this.repository,
+    this.editing,
+    this.group,
+  });
   final PrayerFeedRepository repository;
+  final FeedTopic? editing;
+  final FeedGroup? group;
 
   @override
   State<TopicComposerPage> createState() => _TopicComposerPageState();
@@ -24,6 +31,20 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   String? _groupId, _error, _groupError;
   List<FeedGroup>? _groups;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.editing case final topic?) {
+      _title.text = topic.title;
+      _body.text = topic.body;
+      _tags.text = topic.tags.join(', ');
+      _visibility = topic.visibility;
+    } else if (widget.group case final group?) {
+      _visibility = FeedVisibility.group;
+      _groupId = group.id;
+    }
+  }
 
   @override
   void dispose() {
@@ -45,7 +66,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   String? _validateTags(String? _) {
     final tags = _tagValues;
     if (tags.length > 10) return '태그는 최대 10개까지 넣을 수 있어요.';
-    final allowed = RegExp(r'^[\p{L}\p{N}_-]{1,30}$', unicode: true);
+    final allowed = RegExp(r'^[\p{L}\p{M}\p{N}_-]{1,30}$', unicode: true);
     if (tags.any((tag) => !allowed.hasMatch(tag))) {
       return '태그는 글자·숫자·밑줄·하이픈을 사용해 1~30자로 입력해 주세요.';
     }
@@ -74,14 +95,23 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
       _error = null;
     });
     try {
-      await widget.repository.publishTopic(
-        requestId: _requestId,
-        title: _title.text.trim(),
-        body: _body.text.trim(),
-        visibility: _visibility,
-        groupId: _visibility == FeedVisibility.group ? _groupId : null,
-        tags: _tagValues,
-      );
+      if (widget.editing case final topic?) {
+        await widget.repository.editTopic(
+          topic.id,
+          title: _title.text.trim(),
+          body: _body.text.trim(),
+          tags: _tagValues,
+        );
+      } else {
+        await widget.repository.publishTopic(
+          requestId: _requestId,
+          title: _title.text.trim(),
+          body: _body.text.trim(),
+          visibility: _visibility,
+          groupId: _visibility == FeedVisibility.group ? _groupId : null,
+          tags: _tagValues,
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
       if (!mounted) return;
@@ -97,7 +127,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
 
   @override
   Widget build(BuildContext context) => DetailScaffold(
-    title: '기도제목 쓰기',
+    title: widget.editing == null ? '기도제목 쓰기' : '기도제목 수정',
     child: Form(
       key: _form,
       child: ListView(
@@ -129,25 +159,34 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             validator: _validateTags,
           ),
           const SizedBox(height: 8),
-          DropdownButtonFormField<FeedVisibility>(
-            initialValue: _visibility,
-            decoration: const InputDecoration(labelText: '공개 범위'),
-            isExpanded: true,
-            items: [
-              for (final value in FeedVisibility.values)
-                DropdownMenuItem(value: value, child: Text(value.label)),
-            ],
-            onChanged: _saving
-                ? null
-                : (value) {
-                    if (value == null) return;
-                    setState(() => _visibility = value);
-                    if (value == FeedVisibility.group && _groups == null) {
-                      unawaited(_loadGroups());
-                    }
-                  },
-          ),
-          if (_visibility == FeedVisibility.group) ...[
+          if (widget.editing != null || widget.group != null)
+            note(
+              widget.editing?.groupName ??
+                  widget.group?.name ??
+                  _visibility.label,
+            )
+          else
+            DropdownButtonFormField<FeedVisibility>(
+              initialValue: _visibility,
+              decoration: const InputDecoration(labelText: '공개 범위'),
+              isExpanded: true,
+              items: [
+                for (final value in FeedVisibility.values)
+                  DropdownMenuItem(value: value, child: Text(value.label)),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) {
+                      if (value == null) return;
+                      setState(() => _visibility = value);
+                      if (value == FeedVisibility.group && _groups == null) {
+                        unawaited(_loadGroups());
+                      }
+                    },
+            ),
+          if (widget.editing == null &&
+              widget.group == null &&
+              _visibility == FeedVisibility.group) ...[
             const SizedBox(height: 12),
             if (_groups case final groups?)
               if (groups.isEmpty)
@@ -192,10 +231,18 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           FilledButton(
             onPressed:
                 _saving ||
-                    (_visibility == FeedVisibility.group && _groupId == null)
+                    (widget.editing == null &&
+                        _visibility == FeedVisibility.group &&
+                        _groupId == null)
                 ? null
                 : _publish,
-            child: Text(_saving ? '저장 중' : '기도제목 올리기'),
+            child: Text(
+              _saving
+                  ? '저장 중'
+                  : widget.editing == null
+                  ? '기도제목 올리기'
+                  : '수정 저장',
+            ),
           ),
         ],
       ),

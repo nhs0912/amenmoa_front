@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/widgets/content_frame.dart';
 import '../prayer_feed/prayer_feed.dart';
+import '../prayer_feed/profile_photo.dart';
 
 import 'prayer_page_color.dart';
 import 'prayer_record.dart';
@@ -1586,6 +1587,7 @@ class ProfileScreen extends StatelessWidget {
     this.accountName,
     this.nickname,
     this.onOpenConnections,
+    this.feedRepository,
     this.onEditNickname,
     this.onEditSpringPassword,
     this.authenticated = false,
@@ -1597,6 +1599,7 @@ class ProfileScreen extends StatelessWidget {
   final String? accountName;
   final String? nickname;
   final VoidCallback? onOpenConnections;
+  final PrayerFeedRepository? feedRepository;
   final VoidCallback? onEditNickname;
   final VoidCallback? onEditSpringPassword;
   String get _displayName => accountName ?? nickname ?? store.name;
@@ -1610,13 +1613,16 @@ class ProfileScreen extends StatelessWidget {
       Paper(
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: sage,
-              child: Text(
-                _displayName.isEmpty ? '나' : _displayName.characters.first,
+            if (feedRepository case final repository?)
+              ProfilePhotoButton(repository: repository)
+            else
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: sage,
+                child: Text(
+                  _displayName.isEmpty ? '나' : _displayName.characters.first,
+                ),
               ),
-            ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -1668,12 +1674,12 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
       ListTile(
-        title: const Text('내 그룹'),
+        title: const Text('기도방과 일정'),
         trailing: Text('${store.groups.length}개'),
         onTap: () => openPage(
           context,
           DetailScaffold(
-            title: '내 그룹',
+            title: '기도방과 일정',
             child: GroupsScreen(store: store),
           ),
         ),

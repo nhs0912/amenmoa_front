@@ -1,13 +1,10 @@
-import 'dart:typed_data';
-import 'dart:ui' as ui;
-
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_presentation.dart';
 import 'prayer_feed.dart';
+import 'profile_photo.dart';
 
 class FeedMemberPage extends StatefulWidget {
   const FeedMemberPage({
@@ -77,49 +74,8 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
     if (_savingPhoto) return;
     setState(() => _savingPhoto = true);
     try {
-      Uint8List? png;
-      if (!remove) {
-        final image = await openFile(
-          acceptedTypeGroups: const [
-            XTypeGroup(
-              label: '이미지',
-              extensions: ['png', 'jpg', 'jpeg', 'webp'],
-              mimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
-              uniformTypeIdentifiers: ['public.image'],
-            ),
-          ],
-        );
-        if (image == null) return;
-        if (await image.length() > 8 * 1024 * 1024) {
-          throw const PrayerTopicFailure('8MB 이하의 사진을 선택해 주세요.');
-        }
-        final buffer = await ui.ImmutableBuffer.fromUint8List(
-          await image.readAsBytes(),
-        );
-        final codec = await ui.instantiateImageCodecWithSize(
-          buffer,
-          getTargetSize: (width, height) => width >= height
-              ? ui.TargetImageSize(width: width > 192 ? 192 : width)
-              : ui.TargetImageSize(height: height > 192 ? 192 : height),
-        );
-        try {
-          final frame = await codec.getNextFrame();
-          try {
-            final data = await frame.image.toByteData(
-              format: ui.ImageByteFormat.png,
-            );
-            if (data == null) throw const PrayerTopicFailure('사진을 읽지 못했어요.');
-            png = data.buffer.asUint8List(
-              data.offsetInBytes,
-              data.lengthInBytes,
-            );
-          } finally {
-            frame.image.dispose();
-          }
-        } finally {
-          codec.dispose();
-        }
-      }
+      final png = remove ? null : await pickProfilePhoto();
+      if (!remove && png == null) return;
       if (!mounted) return;
       final updated = await widget.repository.setMyAvatar(png);
       if (mounted) setState(() => _profile = Future.value(updated));

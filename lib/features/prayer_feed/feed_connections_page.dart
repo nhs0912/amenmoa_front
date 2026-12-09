@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'home_feed_page.dart';
 import 'prayer_feed.dart';
 
 class FeedConnectionsPage extends StatefulWidget {
@@ -144,11 +145,23 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
     );
   }
 
+  void _openGroup(FeedGroup group) => openPage(
+    context,
+    DetailScaffold(
+      title: group.name,
+      child: HomeFeedPage(
+        repository: _repository,
+        store: widget.store,
+        group: group,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final busy = _working || _loading;
     return PageBody(
-      title: '친구와 모임',
+      title: '모임',
       children: [
         if (_loading) const LinearProgressIndicator(),
         if (_error case final message?) ...[
@@ -158,48 +171,17 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
             child: const Text('다시 불러오기'),
           ),
         ],
-        heading('내가 팔로우하는 친구'),
-        if (_following.isEmpty && !_loading && _error == null)
-          note('친구의 User name을 입력해 팔로우할 수 있어요.'),
-        for (final person in _following)
-          Paper(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.person_outline),
-              title: Text(person.nickname),
-              trailing: IconButton(
-                tooltip: '팔로우 해제',
-                onPressed: busy
-                    ? null
-                    : () => _remove(
-                        '${person.nickname}님 팔로우를 해제할까요?',
-                        '해제',
-                        () => _repository.unfollow(person.id),
-                      ),
-                icon: const Icon(Icons.person_remove_outlined),
-              ),
-            ),
-          ),
-        OutlinedButton.icon(
-          onPressed: busy
-              ? null
-              : () => _enter(
-                  '친구 팔로우',
-                  '친구의 User name',
-                  _repository.follow,
-                  maxLength: 50,
-                ),
-          icon: const Icon(Icons.person_add_alt_outlined),
-          label: const Text('친구 팔로우'),
-        ),
-        const Divider(),
         heading('가입한 모임'),
+        if (_groups.isEmpty && !_loading && _error == null)
+          note('모임을 만들거나 초대 코드로 가입해 보세요.'),
         for (final group in _groups)
           Paper(
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.groups_outlined),
               title: Text(group.name),
+              subtitle: const Text('모임 피드 보기'),
+              onTap: busy ? null : () => _openGroup(group),
               trailing: group.inviteCode == null
                   ? IconButton(
                       tooltip: '모임 나가기',
@@ -251,6 +233,41 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               label: const Text('초대 코드로 가입'),
             ),
           ],
+        ),
+        const Divider(),
+        heading('내가 팔로우하는 친구'),
+        if (_following.isEmpty && !_loading && _error == null)
+          note('친구의 User name을 입력해 팔로우할 수 있어요.'),
+        for (final person in _following)
+          Paper(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_outline),
+              title: Text(person.nickname),
+              trailing: IconButton(
+                tooltip: '팔로우 해제',
+                onPressed: busy
+                    ? null
+                    : () => _remove(
+                        '${person.nickname}님 팔로우를 해제할까요?',
+                        '해제',
+                        () => _repository.unfollow(person.id),
+                      ),
+                icon: const Icon(Icons.person_remove_outlined),
+              ),
+            ),
+          ),
+        OutlinedButton.icon(
+          onPressed: busy
+              ? null
+              : () => _enter(
+                  '친구 팔로우',
+                  '친구의 User name',
+                  _repository.follow,
+                  maxLength: 50,
+                ),
+          icon: const Icon(Icons.person_add_alt_outlined),
+          label: const Text('친구 팔로우'),
         ),
         TextButton.icon(
           onPressed: () => openPage(

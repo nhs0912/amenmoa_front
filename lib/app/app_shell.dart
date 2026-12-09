@@ -190,6 +190,7 @@ class _AppShellState extends State<AppShell> {
         accountEmail: widget.accountEmail,
         nickname: widget.accountNickname,
         accountName: widget.accountName,
+        feedRepository: widget.feedRepository,
         onOpenConnections: widget.feedRepository == null
             ? null
             : () => openPage(

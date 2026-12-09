@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-enum FeedSource { all, following, groups, mine, saved, reposted }
+enum FeedSource { all, following, groups, mine, saved, reposted, liked }
 
 enum FeedNameDisplay {
   userName('User name'),
@@ -48,6 +48,9 @@ class FeedTopic {
       groupName = json['groupName'] as String?,
       createdAt = DateTime.parse(json['createdAt'] as String),
       tags = List<String>.from(json['tags'] as List? ?? const []),
+      hideLikeCount = json['hideLikeCount'] as bool? ?? false,
+      hideShareCount = json['hideShareCount'] as bool? ?? false,
+      commentsEnabled = json['commentsEnabled'] as bool? ?? true,
       repostedBy = json['repostedBy'] as String?,
       interactions = FeedInteractions.fromJson(json);
 
@@ -68,11 +71,14 @@ class FeedTopic {
        groupName = topic.groupName,
        createdAt = topic.createdAt,
        tags = topic.tags,
+       hideLikeCount = topic.hideLikeCount,
+       hideShareCount = topic.hideShareCount,
+       commentsEnabled = topic.commentsEnabled,
        repostedBy = topic.repostedBy;
 
   final String id, author, title, body;
   final String? authorId, authorName, authorAvatarVersion;
-  final bool authorFollowed;
+  final bool authorFollowed, hideLikeCount, hideShareCount, commentsEnabled;
   final bool mine;
   final FeedVisibility visibility;
   final String? groupName, repostedBy;
@@ -210,6 +216,7 @@ typedef FeedConnectionPage = ({List<FeedMember> items, String? nextBefore});
 
 abstract interface class PrayerFeedRepository {
   Future<FeedPage> loadFeed(FeedSource source, {String? before});
+  Future<FeedPage> loadGroupFeed(String id, {String? before});
   Future<FeedMember> loadMember(String? id);
   Future<FeedPage> loadMemberTopics(String id, {String? before});
   Future<Uint8List> loadMemberAvatar(String id, String version);
@@ -233,6 +240,19 @@ abstract interface class PrayerFeedRepository {
     String? groupId,
     List<String> tags = const [],
   });
+  Future<void> editTopic(
+    String topicId, {
+    required String title,
+    required String body,
+    required List<String> tags,
+  });
+  Future<FeedTopic> updateTopicSettings(
+    String topicId, {
+    bool? hideLikeCount,
+    bool? hideShareCount,
+    bool? commentsEnabled,
+  });
+  Future<void> deleteTopic(String topicId);
   Future<FeedInteractions> setReaction(String topicId, String? type);
   Future<FeedInteractions> setRepost(String topicId, bool enabled);
   Future<FeedInteractions> setBookmark(String topicId, bool enabled);

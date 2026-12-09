@@ -18,13 +18,15 @@ class HomeFeedPage extends StatefulWidget {
     required this.store,
     required this.repository,
     this.nickname,
-    required this.onOpenConnections,
+    this.onOpenConnections,
+    this.group,
   });
 
   final PrayerStore store;
   final PrayerFeedRepository? repository;
   final String? nickname;
-  final VoidCallback onOpenConnections;
+  final VoidCallback? onOpenConnections;
+  final FeedGroup? group;
 
   @override
   State<HomeFeedPage> createState() => _HomeFeedPageState();
@@ -74,10 +76,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       _error = null;
     });
     try {
-      final result = await repository.loadFeed(
-        _source,
-        before: more ? _nextBefore : null,
-      );
+      final before = more ? _nextBefore : null;
+      final group = widget.group;
+      final result = group == null
+          ? await repository.loadFeed(_source, before: before)
+          : await repository.loadGroupFeed(group.id, before: before);
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _topics = more ? [..._topics, ...result.items] : result.items;
@@ -107,14 +110,18 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     unawaited(_load());
   }
 
-  Future<void> _compose() async {
+  Future<void> _compose({FeedTopic? editing}) async {
     final posted = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => TopicComposerPage(repository: widget.repository!),
+        builder: (_) => TopicComposerPage(
+          repository: widget.repository!,
+          editing: editing,
+          group: widget.group,
+        ),
       ),
     );
     if (!mounted || posted != true) return;
-    if (_source == FeedSource.all) {
+    if (editing != null || _source == FeedSource.all) {
       await _load();
     } else {
       _select(FeedSource.all);
@@ -140,23 +147,162 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               if (item.id != topic.id)
                 item
               else if ((_source != FeedSource.saved || updated.saved) &&
-                  (_source != FeedSource.reposted || updated.reposted))
+                  (_source != FeedSource.reposted || updated.reposted) &&
+                  (_source != FeedSource.liked ||
+                      updated.myReaction == FeedInteractions.heart))
                 FeedTopic.withInteractions(item, updated),
           ];
         });
       }
     } on Object catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error is PrayerTopicFailure
-                  ? error.message
-                  : '변경을 저장하지 못했어요. 다시 시도해 주세요.',
+      if (mounted) _showChangeError(error);
+    } finally {
+      if (mounted) setState(() => _pendingActions.remove(topic.id));
+    }
+  }
+
+  void _showChangeError(Object error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error is PrayerTopicFailure
+              ? error.message
+              : '변경을 저장하지 못했어요. 다시 시도해 주세요.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openTopicMenu(FeedTopic topic, VoidCallback? onSave) async {
+    final saved = topic.interactions.saved;
+    final action = await showModalBottomSheet<_TopicMenuAction>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 480),
+      builder: (sheetContext) {
+        Widget item(_TopicMenuAction value, IconData icon, String label) {
+          final color = value == _TopicMenuAction.delete
+              ? Theme.of(sheetContext).colorScheme.error
+              : null;
+          return ListTile(
+            leading: Icon(icon, color: color),
+            title: Text(label, style: TextStyle(color: color)),
+            onTap: () => Navigator.pop(sheetContext, value),
+          );
+        }
+
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                item(
+                  _TopicMenuAction.save,
+                  saved ? Icons.bookmark : Icons.bookmark_border,
+                  saved ? '저장 취소' : '기도제목 저장',
+                ),
+                if (topic.mine) ...[
+                  const Divider(height: 12),
+                  item(
+                    _TopicMenuAction.likes,
+                    Icons.favorite_border,
+                    topic.hideLikeCount ? '좋아요 수 표시' : '좋아요 수 숨기기',
+                  ),
+                  if (topic.visibility != FeedVisibility.private)
+                    item(
+                      _TopicMenuAction.shares,
+                      Icons.repeat,
+                      topic.hideShareCount ? '리포스트 수 표시' : '리포스트 수 숨기기',
+                    ),
+                  item(
+                    _TopicMenuAction.comments,
+                    Icons.chat_bubble_outline,
+                    topic.commentsEnabled ? '댓글 끄기' : '댓글 켜기',
+                  ),
+                  item(_TopicMenuAction.edit, Icons.edit_outlined, '기도제목 수정'),
+                  item(
+                    _TopicMenuAction.delete,
+                    Icons.delete_outline,
+                    '기도제목 삭제',
+                  ),
+                ],
+              ],
             ),
           ),
         );
+      },
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _TopicMenuAction.save:
+        onSave?.call();
+        return;
+      case _TopicMenuAction.edit:
+        await _compose(editing: topic);
+        return;
+      case _TopicMenuAction.delete:
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('기도제목을 삭제할까요?'),
+            content: Text(topic.title),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('취소'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('삭제'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+      case _TopicMenuAction.likes:
+      case _TopicMenuAction.shares:
+      case _TopicMenuAction.comments:
+        break;
+    }
+
+    if (!_pendingActions.add(topic.id)) return;
+    setState(() {});
+    final repository = widget.repository!;
+    try {
+      FeedTopic? updated;
+      if (action == _TopicMenuAction.delete) {
+        await repository.deleteTopic(topic.id);
+      } else {
+        updated = await repository.updateTopicSettings(
+          topic.id,
+          hideLikeCount: action == _TopicMenuAction.likes
+              ? !topic.hideLikeCount
+              : null,
+          hideShareCount: action == _TopicMenuAction.shares
+              ? !topic.hideShareCount
+              : null,
+          commentsEnabled: action == _TopicMenuAction.comments
+              ? !topic.commentsEnabled
+              : null,
+        );
       }
+      if (!mounted) return;
+      if (_loading) {
+        await _load();
+      } else {
+        setState(
+          () => _topics = [
+            for (final item in _topics)
+              if (item.id != topic.id) item else ?updated,
+          ],
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) _showChangeError(error);
     } finally {
       if (mounted) setState(() => _pendingActions.remove(topic.id));
     }
@@ -282,6 +428,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       final gutter = pageGutter(constraints.maxWidth);
       final topics = _topics;
       final hasFeed = widget.repository != null;
+      final isGroup = widget.group != null;
       return RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
@@ -291,16 +438,18 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 12),
               sliver: SliverList.list(
                 children: [
-                  _PrayerSummary(
-                    store: widget.store,
-                    nickname: widget.nickname,
-                  ),
-                  if (widget.store.error case final message?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(message),
+                  if (!isGroup) ...[
+                    _PrayerSummary(
+                      store: widget.store,
+                      nickname: widget.nickname,
                     ),
-                  const SizedBox(height: 24),
+                    if (widget.store.error case final message?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(message),
+                      ),
+                    const SizedBox(height: 24),
+                  ],
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -308,7 +457,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        '기도 피드',
+                        isGroup ? '모임 피드' : '기도 피드',
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(
                               fontWeight: FontWeight.w800,
@@ -321,9 +470,15 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                           icon: const Icon(Icons.edit_outlined),
                           label: const Text('기도제목 쓰기'),
                         ),
+                      if (isGroup)
+                        IconButton(
+                          tooltip: '피드 새로고침',
+                          onPressed: _loading ? null : _load,
+                          icon: const Icon(Icons.refresh),
+                        ),
                     ],
                   ),
-                  if (hasFeed) ...[
+                  if (hasFeed && !isGroup) ...[
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -335,6 +490,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                           (FeedSource.mine, '나의 글'),
                           (FeedSource.saved, '저장한 글'),
                           (FeedSource.reposted, '리포스트'),
+                          (FeedSource.liked, '하트한 글'),
                         ])
                           ChoiceChip(
                             label: Text(label),
@@ -361,17 +517,26 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         children: [
                           heading('아직 기도제목이 없어요'),
                           const SizedBox(height: 6),
-                          note(switch (_source) {
-                            FeedSource.mine => '첫 기도제목을 기록해 보세요.',
-                            FeedSource.saved => '피드에서 저장한 기도제목을 여기에서 볼 수 있어요.',
-                            FeedSource.reposted => '리포스트한 기도제목을 여기에서 볼 수 있어요.',
-                            _ => '친구를 팔로우하거나 모임에 가입하면 공유한 기도제목이 여기에 모여요.',
-                          }),
-                          if ([
-                            FeedSource.all,
-                            FeedSource.following,
-                            FeedSource.groups,
-                          ].contains(_source))
+                          note(
+                            isGroup
+                                ? '모임에 첫 기도제목을 나눠 보세요.'
+                                : switch (_source) {
+                                    FeedSource.mine => '첫 기도제목을 기록해 보세요.',
+                                    FeedSource.saved =>
+                                      '피드에서 저장한 기도제목을 여기에서 볼 수 있어요.',
+                                    FeedSource.liked => '하트를 누른 기도제목이 여기에 모여요.',
+                                    FeedSource.reposted =>
+                                      '리포스트한 기도제목을 여기에서 볼 수 있어요.',
+                                    _ =>
+                                      '친구를 팔로우하거나 모임에 가입하면 공유한 기도제목이 여기에 모여요.',
+                                  },
+                          ),
+                          if (!isGroup &&
+                              [
+                                FeedSource.all,
+                                FeedSource.following,
+                                FeedSource.groups,
+                              ].contains(_source))
                             TextButton(
                               onPressed: widget.onOpenConnections,
                               child: const Text('친구와 모임'),
@@ -392,6 +557,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                   final interactions = topic.interactions;
                   final disabled =
                       _loading || _pendingActions.contains(topic.id);
+                  void save() => _updateTopic(
+                    topic,
+                    (repository) =>
+                        repository.setBookmark(topic.id, !interactions.saved),
+                  );
                   return Padding(
                     key: ValueKey(topic.id),
                     padding: const EdgeInsets.only(bottom: 12),
@@ -440,15 +610,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                                 !interactions.reposted,
                               ),
                             ),
-                      onSave: disabled
+                      onSave: disabled ? null : save,
+                      onMenu: disabled
                           ? null
-                          : () => _updateTopic(
-                              topic,
-                              (repository) => repository.setBookmark(
-                                topic.id,
-                                !interactions.saved,
-                              ),
-                            ),
+                          : () => _openTopicMenu(topic, save),
                     ),
                   );
                 },
@@ -537,6 +702,8 @@ class _PrayerSummary extends StatelessWidget {
   }
 }
 
+enum _TopicMenuAction { save, likes, shares, comments, edit, delete }
+
 class _TopicCard extends StatelessWidget {
   const _TopicCard({
     required this.topic,
@@ -550,12 +717,13 @@ class _TopicCard extends StatelessWidget {
     required this.onComments,
     required this.onRepost,
     required this.onSave,
+    required this.onMenu,
   });
   final FeedTopic topic;
   final PrayerStore store;
   final PrayerFeedRepository repository;
   final VoidCallback? onAuthor, onFollow;
-  final VoidCallback? onPray, onReact, onComments, onRepost, onSave;
+  final VoidCallback? onPray, onReact, onComments, onRepost, onSave, onMenu;
   final VoidCallback onParticipants;
 
   @override
@@ -603,6 +771,11 @@ class _TopicCard extends StatelessWidget {
                   onPressed: onFollow,
                   child: Text(topic.authorFollowed ? '팔로우 취소' : '팔로우'),
                 ),
+              IconButton(
+                tooltip: '기도제목 메뉴',
+                icon: const Icon(Icons.more_horiz),
+                onPressed: onMenu,
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -632,11 +805,13 @@ class _TopicCard extends StatelessWidget {
                 label: liked ? '좋아요 취소' : '좋아요',
                 icon: liked ? Icons.favorite : Icons.favorite_border,
                 color: liked ? Theme.of(context).colorScheme.error : null,
-                count: interactions.reactionCounts[FeedInteractions.heart] ?? 0,
+                count: topic.hideLikeCount
+                    ? null
+                    : interactions.reactionCounts[FeedInteractions.heart] ?? 0,
                 onPressed: onReact,
               ),
               _TopicAction(
-                label: '댓글',
+                label: topic.commentsEnabled ? '댓글' : '댓글 꺼짐',
                 icon: Icons.chat_bubble_outline,
                 count: interactions.commentCount,
                 onPressed: onComments,
@@ -646,7 +821,7 @@ class _TopicCard extends StatelessWidget {
                   label: interactions.reposted ? '리포스트 취소' : '리포스트',
                   icon: Icons.repeat,
                   color: interactions.reposted ? forest : null,
-                  count: interactions.repostCount,
+                  count: topic.hideShareCount ? null : interactions.repostCount,
                   onPressed: onRepost,
                 ),
               IconButton(
@@ -684,17 +859,23 @@ class _TopicAction extends StatelessWidget {
 
   final String label;
   final IconData icon;
-  final int count;
+  final int? count;
   final VoidCallback? onPressed;
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: label,
-    child: TextButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, color: color),
-      label: Text('$count'),
-    ),
-  );
+  Widget build(BuildContext context) => count == null
+      ? IconButton(
+          tooltip: label,
+          icon: Icon(icon, color: color),
+          onPressed: onPressed,
+        )
+      : Tooltip(
+          message: label,
+          child: TextButton.icon(
+            onPressed: onPressed,
+            icon: Icon(icon, color: color),
+            label: Text('$count'),
+          ),
+        );
 }

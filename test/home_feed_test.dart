@@ -43,6 +43,172 @@ void main() {
     expect(find.text(relative), findsOneWidget);
   });
 
+  testWidgets(
+    'post menu edits and deletes, and the heart filter removes unhearted posts',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(850, 1050);
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      var deleted = false;
+      var hearted = true;
+      var commentsEnabled = true;
+      var title = '내 기도제목';
+      Map<String, Object?> topic() => {
+        'id': '31',
+        'author': '기도친구',
+        'mine': true,
+        'title': title,
+        'body': '함께 기도해요',
+        'visibility': 'PUBLIC',
+        'createdAt': '2026-12-09T00:00:00Z',
+        'myReaction': hearted ? 'HEART' : null,
+        'commentsEnabled': commentsEnabled,
+      };
+      final repository = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://amenmoa.example'),
+        accessToken: () async => 'test-token',
+        isSignedIn: () => true,
+        httpClient: MockClient((request) async {
+          const feed = '/api/v1/prayer-feed';
+          final response = switch ((request.method, request.url.path)) {
+            ('GET', feed) => {
+              'items': [
+                if (!deleted &&
+                    (request.url.queryParameters['source'] != 'LIKED' ||
+                        hearted))
+                  topic(),
+              ],
+            },
+            ('PUT', '$feed/31/settings') => () {
+              final settings = jsonDecode(request.body) as Map;
+              expect(settings, {'commentsEnabled': false});
+              commentsEnabled = false;
+              return topic();
+            }(),
+            ('GET', '$feed/31/comments') => {'items': []},
+            ('DELETE', '$feed/31/reaction') => () {
+              hearted = false;
+              return topic();
+            }(),
+            ('PUT', '$feed/31') => () {
+              final post = jsonDecode(request.body) as Map;
+              expect(post['body'], '함께 기도해요');
+              title = post['title'] as String;
+              return topic();
+            }(),
+            ('DELETE', '$feed/31') => () {
+              deleted = true;
+              return null;
+            }(),
+            _ => fail('Unexpected request: ${request.method} ${request.url}'),
+          };
+          return response == null
+              ? http.Response('', 204)
+              : http.Response(
+                  jsonEncode(response),
+                  200,
+                  headers: {'content-type': 'application/json; charset=utf-8'},
+                );
+        }),
+      );
+      addTearDown(repository.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AppShell(userId: 'member', feedRepository: repository),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> tap(Finder target) async {
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('하트한 글'));
+      expect(find.text(title), findsOneWidget);
+      await tap(find.byTooltip('좋아요 취소'));
+      expect(find.text(title), findsNothing);
+      await tap(find.widgetWithText(ChoiceChip, '전체'));
+      await tap(find.byTooltip('기도제목 메뉴'));
+      await tap(find.text('댓글 끄기'));
+      await tap(find.byTooltip('댓글 꺼짐'));
+      expect(find.text('댓글이 꺼져 있어요.'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+
+      await tap(find.byTooltip('기도제목 메뉴'));
+      await tap(find.text('기도제목 수정'));
+      await tester.enterText(find.byType(TextFormField).first, '수정한 기도제목');
+      await tap(find.text('수정 저장'));
+      expect(find.text('수정한 기도제목'), findsOneWidget);
+      await tap(find.byTooltip('기도제목 메뉴'));
+      await tap(find.text('기도제목 삭제'));
+      expect(deleted, isFalse);
+      await tap(find.text('삭제'));
+      expect(deleted, isTrue);
+      expect(find.text('수정한 기도제목'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a gathering opens its own feed and defaults new posts to its members',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(850, 1050);
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final posts = <Map>[];
+      final repository = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://amenmoa.example'),
+        accessToken: () async => 'test-token',
+        isSignedIn: () => true,
+        httpClient: MockClient((request) async {
+          const feed = '/api/v1/prayer-feed';
+          final response = switch ((request.method, request.url.path)) {
+            ('GET', feed) => {'items': []},
+            ('GET', '$feed/following') => [],
+            ('GET', '$feed/groups') => [
+              {'id': '2', 'name': '주일 모임'},
+            ],
+            ('GET', '$feed/groups/2/topics') => {'items': []},
+            ('POST', feed) => () {
+              posts.add(jsonDecode(request.body) as Map);
+              return {};
+            }(),
+            _ => fail('Unexpected request: ${request.method} ${request.url}'),
+          };
+          return http.Response(
+            jsonEncode(response),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      addTearDown(repository.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AppShell(userId: 'member', feedRepository: repository),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(NavigationDestination, '모임'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('주일 모임'));
+      await tester.pumpAndSettle();
+      expect(find.text('모임 피드'), findsOneWidget);
+      await tester.tap(find.text('기도제목 쓰기'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '모임의 기도제목');
+      await tester.tap(find.text('기도제목 올리기'));
+      await tester.pumpAndSettle();
+      expect(posts.single['visibility'], 'GROUP');
+      expect(posts.single['groupId'], '2');
+      expect(find.text('모임 피드'), findsOneWidget);
+    },
+  );
+
   testWidgets('a public prayer links to a profile and its follower list', (
     tester,
   ) async {

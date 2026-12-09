@@ -307,28 +307,31 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _body,
-                        decoration: const InputDecoration(
-                          labelText: '댓글 쓰기',
-                          counterText: '',
+                if (!widget.topic.commentsEnabled)
+                  const Text('댓글이 꺼져 있어요.')
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _body,
+                          decoration: const InputDecoration(
+                            labelText: '댓글 쓰기',
+                            counterText: '',
+                          ),
+                          enabled: !_saving,
+                          maxLength: 1000,
+                          minLines: 1,
+                          maxLines: 3,
                         ),
-                        enabled: !_saving,
-                        maxLength: 1000,
-                        minLines: 1,
-                        maxLines: 3,
                       ),
-                    ),
-                    TextButton(
-                      onPressed: _busy ? null : _submit,
-                      child: Text(_saving ? '저장 중' : '댓글 올리기'),
-                    ),
-                  ],
-                ),
+                      TextButton(
+                        onPressed: _busy ? null : _submit,
+                        child: Text(_saving ? '저장 중' : '댓글 올리기'),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

@@ -223,11 +223,24 @@ class ApiPrayerTopicRepository
   static const _feed = 'v1/prayer-feed';
 
   @override
-  Future<FeedPage> loadFeed(FeedSource source, {String? before}) async {
+  Future<FeedPage> loadFeed(FeedSource source, {String? before}) =>
+      _loadTopicPage(_feed, before: before, source: source);
+
+  @override
+  Future<FeedPage> loadGroupFeed(String id, {String? before}) => _loadTopicPage(
+    '$_feed/groups/${Uri.encodeComponent(id)}/topics',
+    before: before,
+  );
+
+  Future<FeedPage> _loadTopicPage(
+    String path, {
+    String? before,
+    FeedSource? source,
+  }) async {
     final page = await _request(
       'GET',
-      _feed,
-      query: {'source': source.name.toUpperCase(), 'before': ?before},
+      path,
+      query: {'source': ?source?.name.toUpperCase(), 'before': ?before},
     ) as Map<String, dynamic>;
     return (
       items: (page['items'] as List)
@@ -258,6 +271,43 @@ class ApiPrayerTopicRepository
         'tags': tags,
       },
     );
+  }
+
+  @override
+  Future<void> editTopic(
+    String topicId, {
+    required String title,
+    required String body,
+    required List<String> tags,
+  }) async {
+    await _request(
+      'PUT',
+      '$_feed/${Uri.encodeComponent(topicId)}',
+      body: {'title': title, 'body': body, 'tags': tags},
+    );
+  }
+
+  @override
+  Future<FeedTopic> updateTopicSettings(
+    String topicId, {
+    bool? hideLikeCount,
+    bool? hideShareCount,
+    bool? commentsEnabled,
+  }) async => FeedTopic.fromJson(
+    await _request(
+      'PUT',
+      '$_feed/${Uri.encodeComponent(topicId)}/settings',
+      body: {
+        'hideLikeCount': ?hideLikeCount,
+        'hideShareCount': ?hideShareCount,
+        'commentsEnabled': ?commentsEnabled,
+      },
+    ) as Map<String, dynamic>,
+  );
+
+  @override
+  Future<void> deleteTopic(String topicId) async {
+    await _request('DELETE', '$_feed/${Uri.encodeComponent(topicId)}');
   }
 
   Future<FeedInteractions> _updateInteraction(
@@ -322,19 +372,11 @@ class ApiPrayerTopicRepository
   );
 
   @override
-  Future<FeedPage> loadMemberTopics(String id, {String? before}) async {
-    final page = await _request(
-      'GET',
-      '$_feed/members/${Uri.encodeComponent(id)}/topics',
-      query: {'before': ?before},
-    ) as Map<String, dynamic>;
-    return (
-      items: (page['items'] as List)
-          .map((row) => FeedTopic.fromJson(row as Map<String, dynamic>))
-          .toList(),
-      nextBefore: page['nextBefore'] as String?,
-    );
-  }
+  Future<FeedPage> loadMemberTopics(String id, {String? before}) =>
+      _loadTopicPage(
+        '$_feed/members/${Uri.encodeComponent(id)}/topics',
+        before: before,
+      );
 
   @override
   Future<Uint8List> loadMemberAvatar(String id, String version) {
