@@ -3,6 +3,7 @@ import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
 import 'package:amenmoa_front/features/auth/presentation/email_auth_pages.dart';
 import 'package:amenmoa_front/features/auth/presentation/nickname_page.dart';
 import 'package:amenmoa_front/features/experience/experience.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,6 +64,97 @@ void main() {
     expect(tester.getTopLeft(rail).dx, 44);
     expect(find.text(date), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('record calendar opens manual entry on the chosen red Sunday', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 950);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: AppShell()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기록'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('이전 달'));
+    await tester.pumpAndSettle();
+
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month - 1);
+    final sunday = DateTime(
+      month.year,
+      month.month,
+      1 + (7 - month.weekday) % 7,
+    );
+    final number = find.descendant(
+      of: find.byType(GridView),
+      matching: find.text('${sunday.day}'),
+    );
+    expect(tester.widget<Text>(number).style?.color, const Color(0xFFB3261E));
+    await tester.tap(number);
+    await tester.pumpAndSettle();
+    final manual = find.text('직접 기도 기록');
+    await tester.ensureVisible(manual);
+    await tester.tap(manual);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('${sunday.year}.${sunday.month}.${sunday.day}'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextFormField).at(0), '감사 기도');
+    await tester.enterText(find.byType(TextFormField).at(1), '3');
+    await tester.tap(find.text('기록 저장'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(number).style?.color, const Color(0xFFFFAEAF));
+  });
+
+  testWidgets('scroll direction reclaims header and bottom navigation space', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 440);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: AppShell()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기록'));
+    await tester.pumpAndSettle();
+
+    Future<void> scroll(double delta) async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: const Offset(180, 215),
+          scrollDelta: Offset(0, delta),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await scroll(170);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await scroll(-70);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    await scroll(-160);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    Future<void> swipe(double delta) async {
+      final gesture = await tester.startGesture(const Offset(180, 215));
+      for (var step = 0; step < 4; step++) {
+        await gesture.moveBy(Offset(0, delta / 4));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    await swipe(-160);
+    expect(find.byType(AppBar), findsNothing);
+    await swipe(80);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets('wide iOS fits the home feed next to the rail with safe insets', (

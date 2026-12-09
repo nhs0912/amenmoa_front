@@ -1170,6 +1170,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
   DateTime? selected;
   @override
   Widget build(BuildContext context) {
+    final today = DateUtils.dateOnly(widget.store.prayerDate(DateTime.now()));
+    final selectedDay = selected;
+    final canRecordSelectedDay =
+        selectedDay == null ||
+        (!selectedDay.isBefore(_firstManualPrayerDay) &&
+            !selectedDay.isAfter(today));
     final count = DateUtils.getDaysInMonth(month.year, month.month);
     final offset = DateTime(month.year, month.month).weekday % 7;
     final entries = widget.store.entries.where((e) {
@@ -1280,7 +1286,11 @@ class _RecordsScreenState extends State<RecordsScreen> {
                     child: Text(
                       '${day.day}',
                       style: TextStyle(
-                        color: hasEntry ? Colors.white : forest,
+                        color: day.weekday == DateTime.sunday
+                            ? (hasEntry
+                                  ? const Color(0xFFFFAEAF)
+                                  : const Color(0xFFB3261E))
+                            : (hasEntry ? Colors.white : forest),
                         fontWeight: hasEntry ? FontWeight.bold : null,
                       ),
                     ),
@@ -1291,11 +1301,19 @@ class _RecordsScreenState extends State<RecordsScreen> {
           },
         ),
         OutlinedButton.icon(
-          onPressed: () =>
-              openPage(context, ManualEntryPage(store: widget.store)),
+          onPressed: canRecordSelectedDay
+              ? () => openPage(
+                  context,
+                  ManualEntryPage(
+                    store: widget.store,
+                    initialDate: selectedDay,
+                  ),
+                )
+              : null,
           icon: const Icon(Icons.edit_outlined),
           label: const Text('직접 기도 기록'),
         ),
+        if (!canRecordSelectedDay) note('2020년부터 오늘까지의 날짜에 기록할 수 있어요.'),
         heading(
           selected == null
               ? '이번 달의 기도'
@@ -1368,9 +1386,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
   }
 }
 
+final _firstManualPrayerDay = DateTime(2020);
+
 class ManualEntryPage extends StatefulWidget {
-  const ManualEntryPage({super.key, required this.store});
+  const ManualEntryPage({super.key, required this.store, this.initialDate});
   final PrayerStore store;
+  final DateTime? initialDate;
   @override
   State<ManualEntryPage> createState() => _ManualEntryPageState();
 }
@@ -1380,7 +1401,9 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
   final title = TextEditingController(),
       minutes = TextEditingController(),
       memo = TextEditingController();
-  DateTime date = DateTime.now();
+  late DateTime date = widget.initialDate ?? _today;
+  DateTime get _today =>
+      DateUtils.dateOnly(widget.store.prayerDate(DateTime.now()));
   late final String id = _newRecordId(DateTime.now());
   bool saving = false;
   String? saveError;
@@ -1428,10 +1451,10 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
               final d = await showDatePicker(
                 context: context,
                 initialDate: date,
-                firstDate: DateTime(2020),
-                lastDate: DateTime.now(),
+                firstDate: _firstManualPrayerDay,
+                lastDate: _today,
               );
-              if (d != null) setState(() => date = d);
+              if (d != null && mounted) setState(() => date = d);
             },
           ),
           TextFormField(
@@ -1459,7 +1482,13 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
                         id,
                         title.text.trim(),
                         int.parse(minutes.text) * 60,
-                        date,
+                        store.prayerDayBasis == PrayerDayBasis.korea
+                            ? DateTime.utc(
+                                date.year,
+                                date.month,
+                                date.day,
+                              ).subtract(const Duration(hours: 9))
+                            : date,
                         memo.text.trim(),
                         '개인 기도',
                       ),

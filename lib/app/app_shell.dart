@@ -53,6 +53,10 @@ class _AppShellState extends State<AppShell> {
 
   late final PrayerStore store;
   int selected = 0;
+  bool _headerVisible = true;
+  bool _menuVisible = true;
+  double _scrollTravel = 0;
+  ({bool header, bool menu})? _pendingBars;
   @override
   void initState() {
     super.initState();
@@ -70,8 +74,58 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _select(int value) {
-    setState(() => selected = value);
+    _pendingBars = null;
+    _scrollTravel = 0;
+    setState(() {
+      selected = value;
+      _headerVisible = true;
+      _menuVisible = true;
+    });
     if (value == 3) unawaited(store.refreshRecords());
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    final metrics = notification.metrics;
+    if (metrics.extentBefore <= 1) {
+      _scrollTravel = 0;
+      _showBars(header: true, menu: true);
+      return false;
+    }
+    if (notification case ScrollUpdateNotification(:final scrollDelta?)) {
+      if (scrollDelta == 0) return false;
+      _scrollTravel = _scrollTravel.sign == scrollDelta.sign
+          ? _scrollTravel + scrollDelta
+          : scrollDelta;
+      if (_scrollTravel.abs() >= 16 || metrics.extentAfter <= 1) {
+        final readingDown = _scrollTravel > 0;
+        _scrollTravel = 0;
+        _showBars(header: !readingDown, menu: readingDown);
+      }
+    }
+    return false;
+  }
+
+  void _showBars({required bool header, required bool menu}) {
+    final alreadyScheduled = _pendingBars != null;
+    if (!alreadyScheduled && header == _headerVisible && menu == _menuVisible) {
+      return;
+    }
+    _pendingBars = (header: header, menu: menu);
+    if (alreadyScheduled) return;
+    // Scroll notifications can arrive during layout. Apply viewport changes
+    // after that frame so the scrollable can finish updating its position.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final bars = _pendingBars;
+      _pendingBars = null;
+      if (!mounted || bars == null) return;
+      setState(() {
+        _headerVisible = bars.header;
+        _menuVisible = bars.menu;
+      });
+    });
   }
 
   @override
@@ -140,29 +194,31 @@ class _AppShellState extends State<AppShell> {
     };
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            BrandLogo(size: 28),
-            SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                '아멘모아',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w800),
+      appBar: !_headerVisible
+          ? null
+          : AppBar(
+              title: const Row(
+                children: [
+                  BrandLogo(size: 28),
+                  SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      '아멘모아',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
               ),
+              actions: [
+                IconButton(
+                  tooltip: '알림',
+                  onPressed: () => openPage(context, const NotificationsPage()),
+                  icon: const Icon(Icons.notifications_none),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: '알림',
-            onPressed: () => openPage(context, const NotificationsPage()),
-            icon: const Icon(Icons.notifications_none),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: Row(
           children: [
@@ -183,11 +239,27 @@ class _AppShellState extends State<AppShell> {
               )
             else
               const SizedBox.shrink(),
-            Expanded(child: expandedPhone ? page : ContentFrame(child: page)),
+            Expanded(
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (notification) {
+                  if (notification.depth == 0 &&
+                      notification.metrics.axis == Axis.vertical &&
+                      notification.metrics.maxScrollExtent <=
+                          notification.metrics.minScrollExtent) {
+                    _showBars(header: true, menu: true);
+                  }
+                  return false;
+                },
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: expandedPhone ? page : ContentFrame(child: page),
+                ),
+              ),
+            ),
           ],
         ),
       ),
-      bottomNavigationBar: useRail
+      bottomNavigationBar: useRail || !_menuVisible
           ? null
           : NavigationBar(
               height: size.width < 600 ? 68 : null,
