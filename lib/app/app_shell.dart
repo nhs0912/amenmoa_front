@@ -193,80 +193,140 @@ class _AppShellState extends State<AppShell> {
       ),
     };
 
-    return Scaffold(
-      appBar: !_headerVisible
-          ? null
-          : AppBar(
-              title: const Row(
-                children: [
-                  BrandLogo(size: 28),
-                  SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      '아멘모아',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  tooltip: '알림',
-                  onPressed: () => openPage(context, const NotificationsPage()),
-                  icon: const Icon(Icons.notifications_none),
-                ),
-              ],
-            ),
-      body: SafeArea(
-        child: Row(
+    final header = SizedBox(
+      height: kToolbarHeight,
+      child: AppBar(
+        primary: false,
+        title: const Row(
           children: [
-            if (useRail)
-              NavigationRail(
-                minWidth: 72,
-                scrollable: true,
-                labelType: NavigationRailLabelType.selected,
-                selectedIndex: selected,
-                onDestinationSelected: _select,
-                destinations: [
-                  for (final destination in _destinations)
-                    NavigationRailDestination(
-                      icon: destination.icon,
-                      label: Text(destination.label),
-                    ),
-                ],
-              )
-            else
-              const SizedBox.shrink(),
-            Expanded(
-              child: NotificationListener<ScrollMetricsNotification>(
-                onNotification: (notification) {
-                  if (notification.depth == 0 &&
-                      notification.metrics.axis == Axis.vertical &&
-                      notification.metrics.maxScrollExtent <=
-                          notification.metrics.minScrollExtent) {
-                    _showBars(header: true, menu: true);
-                  }
-                  return false;
-                },
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: expandedPhone ? page : ContentFrame(child: page),
-                ),
+            BrandLogo(size: 28),
+            SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                '아멘모아',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: '알림',
+            onPressed: () => openPage(context, const NotificationsPage()),
+            icon: const Icon(Icons.notifications_none),
+          ),
+        ],
       ),
-      bottomNavigationBar: useRail || !_menuVisible
-          ? null
-          : NavigationBar(
-              height: size.width < 600 ? 68 : null,
+    );
+    final content = SafeArea(
+      top: false,
+      bottom: false,
+      child: Row(
+        children: [
+          if (useRail)
+            NavigationRail(
+              minWidth: 72,
+              scrollable: true,
+              labelType: NavigationRailLabelType.selected,
               selectedIndex: selected,
               onDestinationSelected: _select,
-              destinations: _destinations,
+              destinations: [
+                for (final destination in _destinations)
+                  NavigationRailDestination(
+                    icon: destination.icon,
+                    label: Text(destination.label),
+                  ),
+              ],
+            )
+          else
+            const SizedBox.shrink(),
+          Expanded(
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (notification) {
+                if (notification.depth == 0 &&
+                    notification.metrics.axis == Axis.vertical &&
+                    notification.metrics.maxScrollExtent <=
+                        notification.metrics.minScrollExtent) {
+                  _showBars(header: true, menu: true);
+                }
+                return false;
+              },
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: expandedPhone ? page : ContentFrame(child: page),
+              ),
             ),
+          ),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      body: SafeArea(
+        left: false,
+        right: false,
+        child: Column(
+          children: [
+            _SlidingBar(
+              visible: _headerVisible,
+              alignment: Alignment.bottomCenter,
+              child: header,
+            ),
+            Expanded(child: content),
+            if (!useRail)
+              _SlidingBar(
+                visible: _menuVisible,
+                alignment: Alignment.topCenter,
+                child: NavigationBar(
+                  height: size.width < 600 ? 68 : null,
+                  selectedIndex: selected,
+                  onDestinationSelected: _select,
+                  destinations: _destinations,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
+}
+
+class _SlidingBar extends StatelessWidget {
+  const _SlidingBar({
+    required this.visible,
+    required this.alignment,
+    required this.child,
+  });
+
+  final bool visible;
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: visible ? 1.0 : 0.0),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 240),
+    curve: Curves.easeInOutCubic,
+    child: child,
+    builder: (context, fraction, child) {
+      if (fraction == 0) return const SizedBox.shrink();
+      return ClipRect(
+        child: Align(
+          alignment: alignment,
+          heightFactor: fraction,
+          child: IgnorePointer(
+            ignoring: !visible,
+            child: ExcludeFocus(
+              excluding: !visible,
+              child: ExcludeSemantics(excluding: !visible, child: child),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

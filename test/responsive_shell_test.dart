@@ -119,20 +119,40 @@ void main() {
     await tester.tap(find.text('기록'));
     await tester.pumpAndSettle();
 
-    Future<void> scroll(double delta) async {
+    Future<void> scroll(double delta, {bool settle = true}) async {
       await tester.sendEventToBinding(
         PointerScrollEvent(
           position: const Offset(180, 215),
           scrollDelta: Offset(0, delta),
         ),
       );
-      await tester.pumpAndSettle();
+      if (settle) await tester.pumpAndSettle();
     }
 
-    await scroll(170);
+    final content = find.byType(ListView).first;
+    final initialTop = tester.getTopLeft(content).dy;
+    await scroll(170, settle: false);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final midwayTop = tester.getTopLeft(content).dy;
+    expect(midwayTop, lessThan(initialTop));
+    expect(find.byType(AppBar), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(content).dy, lessThan(midwayTop));
     expect(find.byType(AppBar), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
-    await scroll(-70);
+
+    final initialBottom = tester.getBottomLeft(content).dy;
+    await scroll(-70, settle: false);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final midwayBottom = tester.getBottomLeft(content).dy;
+    expect(midwayBottom, greaterThan(initialBottom));
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(content).dy, greaterThan(midwayBottom));
     expect(find.byType(AppBar), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     await scroll(-160);
