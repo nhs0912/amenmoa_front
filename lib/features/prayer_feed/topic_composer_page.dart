@@ -1,0 +1,173 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../experience/experience.dart';
+import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'prayer_feed.dart';
+
+class TopicComposerPage extends StatefulWidget {
+  const TopicComposerPage({super.key, required this.repository});
+  final PrayerFeedRepository repository;
+
+  @override
+  State<TopicComposerPage> createState() => _TopicComposerPageState();
+}
+
+class _TopicComposerPageState extends State<TopicComposerPage> {
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  final _requestId = newFeedRequestId();
+  FeedVisibility _visibility = FeedVisibility.private;
+  String? _groupId, _error, _groupError;
+  List<FeedGroup>? _groups;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadGroups() async {
+    setState(() => _groupError = null);
+    try {
+      final groups = await widget.repository.loadGroups();
+      if (mounted) setState(() => _groups = groups);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _groupError = error is PrayerTopicFailure
+            ? error.message
+            : '모임을 불러오지 못했어요.',
+      );
+    }
+  }
+
+  Future<void> _publish() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.publishTopic(
+        requestId: _requestId,
+        title: _title.text.trim(),
+        body: _body.text.trim(),
+        visibility: _visibility,
+        groupId: _visibility == FeedVisibility.group ? _groupId : null,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _error = error is PrayerTopicFailure
+            ? error.message
+            : '기도제목을 저장하지 못했어요. 다시 시도해 주세요.',
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailScaffold(
+    title: '기도제목 쓰기',
+    child: Form(
+      key: _form,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          TextFormField(
+            controller: _title,
+            decoration: const InputDecoration(labelText: '기도제목'),
+            maxLength: 120,
+            enabled: !_saving,
+            validator: (value) =>
+                value == null || value.trim().isEmpty ? '기도제목을 입력해 주세요.' : null,
+          ),
+          TextFormField(
+            controller: _body,
+            decoration: const InputDecoration(labelText: '내용 (선택)'),
+            maxLength: 3000,
+            minLines: 4,
+            maxLines: 8,
+            enabled: !_saving,
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<FeedVisibility>(
+            initialValue: _visibility,
+            decoration: const InputDecoration(labelText: '공개 범위'),
+            isExpanded: true,
+            items: [
+              for (final value in FeedVisibility.values)
+                DropdownMenuItem(value: value, child: Text(value.label)),
+            ],
+            onChanged: _saving
+                ? null
+                : (value) {
+                    if (value == null) return;
+                    setState(() => _visibility = value);
+                    if (value == FeedVisibility.group && _groups == null) {
+                      unawaited(_loadGroups());
+                    }
+                  },
+          ),
+          if (_visibility == FeedVisibility.group) ...[
+            const SizedBox(height: 12),
+            if (_groups case final groups?)
+              if (groups.isEmpty)
+                note('모임 탭에서 모임에 가입하면 여기에 표시돼요.')
+              else
+                DropdownButtonFormField<String>(
+                  initialValue: _groupId,
+                  decoration: const InputDecoration(labelText: '공유할 모임'),
+                  isExpanded: true,
+                  items: [
+                    for (final group in groups)
+                      DropdownMenuItem(
+                        value: group.id,
+                        child: Text(
+                          group.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _groupId = value),
+                  validator: (value) => value == null ? '모임을 선택해 주세요.' : null,
+                )
+            else if (_groupError case final message?) ...[
+              Text(message),
+              TextButton(
+                onPressed: _loadGroups,
+                child: const Text('모임 다시 불러오기'),
+              ),
+            ] else
+              const LinearProgressIndicator(),
+          ],
+          if (_error case final message?) ...[
+            const SizedBox(height: 12),
+            Text(
+              message,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed:
+                _saving ||
+                    (_visibility == FeedVisibility.group && _groupId == null)
+                ? null
+                : _publish,
+            child: Text(_saving ? '저장 중' : '기도제목 올리기'),
+          ),
+        ],
+      ),
+    ),
+  );
+}

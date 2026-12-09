@@ -70,7 +70,7 @@ void main() {
 
     await finishStartup(tester);
     expect(find.byType(AppShell), findsOneWidget);
-    expect(find.text('혼자 시작해도, 함께'), findsOneWidget);
+    expect(find.text('기도 피드'), findsOneWidget);
     expect(find.byKey(loginKey), findsNothing);
     expect(repository.restoreCount, 1);
     await tester.pumpWidget(const SizedBox());

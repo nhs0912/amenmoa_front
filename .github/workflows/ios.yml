@@ -5,14 +5,18 @@ on:
     branches: [main, dev]
     paths:
       - 'ios/**'
-      - 'lib/features/experience/prayer_timer.dart'
+      - 'lib/app/**'
+      - 'lib/features/experience/**'
+      - 'lib/features/prayer_feed/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/ios.yml'
   pull_request:
     paths:
       - 'ios/**'
-      - 'lib/features/experience/prayer_timer.dart'
+      - 'lib/app/**'
+      - 'lib/features/experience/**'
+      - 'lib/features/prayer_feed/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/ios.yml'

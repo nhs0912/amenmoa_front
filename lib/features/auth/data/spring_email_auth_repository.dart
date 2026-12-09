@@ -94,6 +94,14 @@ class SpringEmailAuthRepository implements SignInOnlyAuthRepository {
     return session;
   });
 
+  Future<String?> readAccessToken() => _serialize(() async {
+    final stored = await _loadTokens();
+    if (stored == null) return null;
+    return stored.isExpired
+        ? (await _refresh(stored))?.accessToken
+        : stored.accessToken;
+  });
+
   @override
   Future<void> signOut() => _serialize(() async {
     final stored = await _loadTokens();

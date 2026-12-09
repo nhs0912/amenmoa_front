@@ -16,9 +16,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(const MaterialApp(home: AppShell()));
     await tester.pumpAndSettle();
-    expect(find.text('혼자 시작해도, 함께'), findsOneWidget);
+    expect(find.text('기도 피드'), findsOneWidget);
     for (final pair in {
-      '그룹': '내 그룹',
+      '모임': '내 그룹',
       '기도': '마음을 모으는 기도',
       '기록': '기도의 발자취',
       '프로필': '내 프로필',

@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/experience/experience.dart';
+import '../features/prayer_feed/feed_connections_page.dart';
+import '../features/prayer_feed/home_feed_page.dart';
+import '../features/prayer_feed/prayer_feed.dart';
+import '../features/prayer_feed/topic_composer_page.dart';
 import '../shared/widgets/content_frame.dart';
 
 class AppShell extends StatefulWidget {
@@ -11,6 +15,7 @@ class AppShell extends StatefulWidget {
     super.key,
     this.onExitToLogin,
     this.userId,
+    this.feedRepository,
     this.accountEmail,
     this.accountNickname,
     this.onEditNickname,
@@ -19,6 +24,7 @@ class AppShell extends StatefulWidget {
   });
   final Future<void> Function()? onExitToLogin;
   final String? userId;
+  final PrayerFeedRepository? feedRepository;
   final String? accountEmail;
   final String? accountNickname;
   final VoidCallback? onEditNickname;
@@ -31,7 +37,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   static const _destinations = [
     NavigationDestination(icon: Icon(Icons.home_outlined), label: '홈'),
-    NavigationDestination(icon: Icon(Icons.groups_outlined), label: '그룹'),
+    NavigationDestination(icon: Icon(Icons.groups_outlined), label: '모임'),
     NavigationDestination(
       icon: Icon(Icons.volunteer_activism_outlined),
       label: '기도',
@@ -75,12 +81,43 @@ class _AppShellState extends State<AppShell> {
 
   Widget _buildScaffold(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    final expandedPhone =
+        Theme.of(context).platform == TargetPlatform.iOS &&
+        size.width >= 750 &&
+        size.width < 1050 &&
+        size.width >= size.height * 1.35 &&
+        size.height < 700;
     final useRail =
+        expandedPhone ||
         size.width > size.height && size.width >= 600 && size.height < 500;
     final page = switch (selected) {
-      0 => HomeScreen(store: store, nickname: widget.accountNickname),
-      1 => GroupsScreen(store: store),
-      2 => PrayerScreen(store: store),
+      0 => HomeFeedPage(
+        store: store,
+        repository: widget.feedRepository,
+        nickname: widget.accountNickname,
+        onOpenConnections: () => _select(1),
+      ),
+      1 =>
+        widget.feedRepository == null
+            ? GroupsScreen(store: store)
+            : FeedConnectionsPage(
+                repository: widget.feedRepository!,
+                store: store,
+              ),
+      2 => PrayerScreen(
+        store: store,
+        onShareTopic: widget.feedRepository == null
+            ? null
+            : () async {
+                final posted = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        TopicComposerPage(repository: widget.feedRepository!),
+                  ),
+                );
+                if (mounted && posted == true) _select(0);
+              },
+      ),
       3 => RecordsScreen(store: store),
       _ => ProfileScreen(
         store: store,
@@ -138,7 +175,7 @@ class _AppShellState extends State<AppShell> {
               )
             else
               const SizedBox.shrink(),
-            Expanded(child: ContentFrame(child: page)),
+            Expanded(child: expandedPhone ? page : ContentFrame(child: page)),
           ],
         ),
       ),

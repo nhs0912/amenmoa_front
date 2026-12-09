@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/widgets/content_frame.dart';
 
+import 'prayer_page_color.dart';
 import 'prayer_timer.dart';
 
 const forest = Color(0xFF163F34);
@@ -31,7 +32,7 @@ class PrayerEntry {
     'id': id,
     'title': title,
     'seconds': seconds,
-    'date': date.toIso8601String(),
+    'date': date.toUtc().toIso8601String(),
     'note': note,
     'kind': kind,
   };
@@ -43,6 +44,21 @@ class PrayerEntry {
     v['note'] as String,
     v['kind'] as String,
   );
+}
+
+const dailyPrayerGoals = [0, 5, 10, 15, 20, 30, 45, 60, 90];
+
+enum PrayerDayBasis {
+  device('기기 현지 시간'),
+  korea('한국 시간 (서울)');
+
+  const PrayerDayBasis(this.label);
+  final String label;
+
+  DateTime dateTime(DateTime value) => switch (this) {
+    device => value.toLocal(),
+    korea => value.toUtc().add(const Duration(hours: 9)),
+  };
 }
 
 class PrayerStore extends ChangeNotifier {
@@ -72,6 +88,9 @@ class PrayerStore extends ChangeNotifier {
   PrayerTimerMode prayerTimerMode = PrayerTimerMode.countUp;
   int prayerTimerGoalMinutes = defaultPrayerTimerGoal;
   bool prayerLiveActivity = false;
+  PrayerDayBasis prayerDayBasis = PrayerDayBasis.device;
+  String currentRegion = '';
+  int dailyPrayerGoalMinutes = 0;
   bool loaded = false;
   String? error;
   Future<void> _writes = Future<void>.value();
@@ -95,6 +114,15 @@ class PrayerStore extends ChangeNotifier {
           ? goal!
           : defaultPrayerTimerGoal;
       prayerLiveActivity = p.getBool(_key('prayerLiveActivity')) ?? false;
+      prayerDayBasis =
+          p.getString(_key('prayerDayBasis')) == PrayerDayBasis.korea.name
+          ? PrayerDayBasis.korea
+          : PrayerDayBasis.device;
+      currentRegion = p.getString(_key('currentRegion')) ?? '';
+      final dailyGoal = p.getInt(_key('dailyPrayerGoalMinutes'));
+      dailyPrayerGoalMinutes = dailyPrayerGoals.contains(dailyGoal)
+          ? dailyGoal!
+          : 0;
     } catch (_) {
       error = '저장한 정보를 불러오지 못했어요. 다시 실행해 주세요.';
     }
@@ -113,6 +141,9 @@ class PrayerStore extends ChangeNotifier {
     final savedTimerMode = prayerTimerMode;
     final savedTimerGoal = prayerTimerGoalMinutes;
     final savedLiveActivity = prayerLiveActivity;
+    final savedDayBasis = prayerDayBasis;
+    final savedRegion = currentRegion;
+    final savedDailyGoal = dailyPrayerGoalMinutes;
     _writes = _writes.then((_) async {
       try {
         final p = await SharedPreferences.getInstance();
@@ -130,6 +161,9 @@ class PrayerStore extends ChangeNotifier {
           ),
           p.setInt(_key('prayerTimerGoalMinutes'), savedTimerGoal),
           p.setBool(_key('prayerLiveActivity'), savedLiveActivity),
+          p.setString(_key('prayerDayBasis'), savedDayBasis.name),
+          p.setString(_key('currentRegion'), savedRegion),
+          p.setInt(_key('dailyPrayerGoalMinutes'), savedDailyGoal),
         ]);
         error = results.every((v) => v)
             ? null
@@ -143,9 +177,16 @@ class PrayerStore extends ChangeNotifier {
     return _writes;
   }
 
-  int get todaySeconds => entries
-      .where((e) => sameDay(e.date, DateTime.now()))
-      .fold(0, (a, e) => a + e.seconds);
+  DateTime prayerDate(DateTime value) => prayerDayBasis.dateTime(value);
+  int get todaySeconds => secondsOn(DateTime.now());
+
+  int secondsOn(DateTime instant) {
+    final day = prayerDate(instant);
+    return entries
+        .where((entry) => sameDay(prayerDate(entry.date), day))
+        .fold(0, (total, entry) => total + entry.seconds);
+  }
+
   int get totalSeconds => entries.fold(0, (a, e) => a + e.seconds);
   Future<void> add(PrayerEntry entry) async {
     if (entries.any((e) => e.id == entry.id)) return;
@@ -253,93 +294,6 @@ Widget metric(String value, String label) => Column(
     note(label),
   ],
 );
-
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.store, this.nickname});
-  final PrayerStore store;
-  final String? nickname;
-  @override
-  Widget build(BuildContext context) => PageBody(
-    title: '혼자 시작해도, 함께',
-    subtitle: '${nickname ?? store.name}님 · 오늘도 같은 마음으로 기도해요',
-    children: [
-      if (!store.loaded) const LinearProgressIndicator(),
-      if (store.error != null)
-        Text(store.error!, style: const TextStyle(color: Colors.red)),
-      Paper(
-        color: sage,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            note('오늘 내가 모은 기도'),
-            const SizedBox(height: 12),
-            metric(durationLabel(store.todaySeconds), '각자의 자리에서, 같은 마음으로.'),
-            const SizedBox(height: 12),
-            const Row(
-              children: [
-                Icon(Icons.spa_outlined),
-                SizedBox(width: 8),
-                Expanded(child: Text('작은 기도가 쌓여 하루를 채워요.')),
-              ],
-            ),
-          ],
-        ),
-      ),
-      Paper(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Chip(label: Text('오늘의 기도')),
-            heading('이웃의 회복을 위해'),
-            const SizedBox(height: 8),
-            note('우리의 이웃이 평안을 되찾도록 기도해요.'),
-            const SizedBox(height: 12),
-            primary(
-              '혼자 기도 시작',
-              () => openPage(context, SetupPage(store: store)),
-            ),
-          ],
-        ),
-      ),
-      OutlinedButton.icon(
-        onPressed: () => openPage(context, RoomsPage(store: store)),
-        icon: const Icon(Icons.groups_outlined),
-        label: const Text('지금 함께 기도'),
-      ),
-      Paper(
-        onTap: () => openPage(context, PromisePage(store: store)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            heading('우리의 매일 한 시간'),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(
-              value: (store.todaySeconds / 3600).clamp(0, 1),
-              minHeight: 7,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            const SizedBox(height: 12),
-            note('나 ${store.todaySeconds ~/ 60} / 60분'),
-            const Align(
-              alignment: Alignment.centerRight,
-              child: Text('약속 보기  ›'),
-            ),
-          ],
-        ),
-      ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: heading('오늘의 모임'),
-        subtitle: Text(
-          store.schedules.isEmpty ? '아직 예약한 모임이 없어요.' : store.schedules.first,
-        ),
-        trailing: const Icon(Icons.add_circle_outline),
-        onTap: () => openPage(context, SchedulePage(store: store)),
-      ),
-      note('기기 저장 모드 · 그룹과 기도방의 예시를 둘러볼 수 있어요. 실시간 참여자와 서버 통계는 연결 전이에요.'),
-    ],
-  );
-}
 
 class GroupsScreen extends StatelessWidget {
   const GroupsScreen({super.key, required this.store});
@@ -518,8 +472,9 @@ class TopicPage extends StatelessWidget {
 }
 
 class PrayerScreen extends StatelessWidget {
-  const PrayerScreen({super.key, required this.store});
+  const PrayerScreen({super.key, required this.store, this.onShareTopic});
   final PrayerStore store;
+  final VoidCallback? onShareTopic;
   @override
   Widget build(BuildContext context) => PageBody(
     title: '마음을 모으는 기도',
@@ -582,7 +537,7 @@ class PrayerScreen extends StatelessWidget {
         PromisePage(store: store),
       ),
       OutlinedButton(
-        onPressed: () => addTopic(context, store),
+        onPressed: onShareTopic ?? () => addTopic(context, store),
         child: const Text('기도제목 나누기'),
       ),
     ],
@@ -685,6 +640,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    setPrayerPageColor(active: true);
     final store = widget.store;
     clock = PrayerTimerClock(
       goal: store.prayerTimerMode == PrayerTimerMode.countDown
@@ -730,6 +686,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     ticker.cancel();
+    setPrayerPageColor(active: false);
     liveActivity?.end();
     super.dispose();
   }
@@ -936,18 +893,19 @@ class GoalPage extends StatelessWidget {
     child: ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final now = DateTime.now();
-        final start = DateTime(
+        final now = store.prayerDate(DateTime.now());
+        final start = DateTime.utc(
           now.year,
           now.month,
-          now.day,
-        ).subtract(Duration(days: now.weekday - 1));
+          now.day - now.weekday + 1,
+        );
+        final end = start.add(const Duration(days: 7));
         final seconds = store.entries
-            .where(
-              (e) =>
-                  !e.date.isBefore(start) &&
-                  e.date.isBefore(start.add(const Duration(days: 7))),
-            )
+            .where((entry) {
+              final date = store.prayerDate(entry.date);
+              final day = DateTime.utc(date.year, date.month, date.day);
+              return !day.isBefore(start) && day.isBefore(end);
+            })
             .fold<int>(0, (sum, e) => sum + e.seconds);
         return PageBody(
           title: title,
@@ -1117,19 +1075,23 @@ class RecordsScreen extends StatefulWidget {
 }
 
 class _RecordsScreenState extends State<RecordsScreen> {
-  DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime? _month;
+  DateTime get month {
+    final today = widget.store.prayerDate(DateTime.now());
+    return _month ?? DateTime(today.year, today.month);
+  }
+
   DateTime? selected;
   @override
   Widget build(BuildContext context) {
     final count = DateUtils.getDaysInMonth(month.year, month.month);
     final offset = DateTime(month.year, month.month).weekday % 7;
-    final entries = widget.store.entries
-        .where(
-          (e) => selected == null
-              ? e.date.year == month.year && e.date.month == month.month
-              : sameDay(e.date, selected!),
-        )
-        .toList();
+    final entries = widget.store.entries.where((e) {
+      final date = widget.store.prayerDate(e.date);
+      return selected == null
+          ? date.year == month.year && date.month == month.month
+          : sameDay(date, selected!);
+    }).toList();
     return PageBody(
       title: '기도의 발자취',
       subtitle: '마음을 모은 시간은 여기에 남아요.',
@@ -1146,7 +1108,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             IconButton(
               tooltip: '이전 달',
               onPressed: () => setState(() {
-                month = DateTime(month.year, month.month - 1);
+                _month = DateTime(month.year, month.month - 1);
                 selected = null;
               }),
               icon: const Icon(Icons.chevron_left),
@@ -1157,7 +1119,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             IconButton(
               tooltip: '다음 달',
               onPressed: () => setState(() {
-                month = DateTime(month.year, month.month + 1);
+                _month = DateTime(month.year, month.month + 1);
                 selected = null;
               }),
               icon: const Icon(Icons.chevron_right),
@@ -1182,7 +1144,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             if (i < offset) return const SizedBox.shrink();
             final day = DateTime(month.year, month.month, i - offset + 1);
             final hasEntry = widget.store.entries.any(
-              (e) => sameDay(e.date, day),
+              (e) => sameDay(widget.store.prayerDate(e.date), day),
             );
             return InkWell(
               onTap: () => setState(
@@ -1235,7 +1197,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
               children: [
                 heading(e.title),
                 note(
-                  '${e.date.month}/${e.date.day} · ${e.kind} · ${durationLabel(e.seconds)}',
+                  '${widget.store.prayerDate(e.date).month}/${widget.store.prayerDate(e.date).day} · ${e.kind} · ${durationLabel(e.seconds)}',
                 ),
                 if (e.note.isNotEmpty)
                   Padding(
@@ -1513,6 +1475,37 @@ class _SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<_SettingsPage> {
   bool _signingOut = false;
 
+  Future<void> _editRegion() async {
+    var region = widget.store.currentRegion;
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('현재 지역'),
+        content: TextFormField(
+          initialValue: region,
+          maxLength: 40,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: '예: 서울, 부산, 도쿄'),
+          onChanged: (value) => region = value,
+          onFieldSubmitted: (value) => Navigator.pop(context, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, region.trim()),
+            child: const Text('저장'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || saved == null) return;
+    widget.store.currentRegion = saved;
+    await widget.store.save();
+  }
+
   Future<void> _signOut() async {
     final signOut = widget.onSignOut;
     if (_signingOut || signOut == null) return;
@@ -1558,6 +1551,52 @@ class _SettingsPageState extends State<_SettingsPage> {
               selected: {widget.store.textScale},
               onSelectionChanged: (v) {
                 widget.store.textScale = v.first;
+                unawaited(widget.store.save());
+              },
+            ),
+            const SizedBox(height: 24),
+            heading('지역과 하루 집계'),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<PrayerDayBasis>(
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: '지역 기준'),
+              initialValue: widget.store.prayerDayBasis,
+              items: [
+                for (final basis in PrayerDayBasis.values)
+                  DropdownMenuItem(value: basis, child: Text(basis.label)),
+              ],
+              onChanged: (basis) {
+                if (basis == null) return;
+                widget.store.prayerDayBasis = basis;
+                unawaited(widget.store.save());
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('현재 지역'),
+              subtitle: Text(
+                widget.store.currentRegion.isEmpty
+                    ? '직접 입력 · 이 기기에만 저장'
+                    : widget.store.currentRegion,
+              ),
+              trailing: const Icon(Icons.edit_location_alt_outlined),
+              onTap: _editRegion,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: '하루 기도 목표'),
+              initialValue: widget.store.dailyPrayerGoalMinutes,
+              items: [
+                for (final minutes in dailyPrayerGoals)
+                  DropdownMenuItem(
+                    value: minutes,
+                    child: Text(minutes == 0 ? '설정 안 함' : '$minutes분'),
+                  ),
+              ],
+              onChanged: (minutes) {
+                if (minutes == null) return;
+                widget.store.dailyPrayerGoalMinutes = minutes;
                 unawaited(widget.store.save());
               },
             ),

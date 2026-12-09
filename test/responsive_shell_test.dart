@@ -65,6 +65,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('wide iOS fits the home feed next to the rail with safe insets', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(951, 600);
+    tester.view.padding = const FakeViewPadding(right: 48);
+    tester.view.viewPadding = const FakeViewPadding(right: 48);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.iOS),
+        home: const AppShell(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final card = tester.getRect(find.byType(Paper).first);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(card.width, greaterThan(636));
+    expect(card.right, 951 - 48 - 22);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('desktop body remains capped at a readable width', (
     tester,
   ) async {

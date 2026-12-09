@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../domain/email_availability.dart';
 import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
@@ -116,6 +117,29 @@ Uri? _configuredApiOrigin() {
         : Uri.parse(webOrigin.origin);
   }
   return origin != null && isSpringApiOrigin(origin) ? origin : null;
+}
+
+ApiPrayerTopicRepository? createPrayerFeedRepository(
+  SessionRepository repository, {
+  required bool Function() isSignedIn,
+}) {
+  final origin = _configuredApiOrigin();
+  if (origin == null) return null;
+  final Future<String?> Function() readToken;
+  switch (repository) {
+    case SupabaseEmailAuthRepository():
+      readToken = () async =>
+          repository.client.auth.currentSession?.accessToken;
+    case SpringEmailAuthRepository():
+      readToken = repository.readAccessToken;
+    default:
+      return null;
+  }
+  return ApiPrayerTopicRepository(
+    baseUri: origin,
+    accessToken: readToken,
+    isSignedIn: isSignedIn,
+  );
 }
 
 EmailAvailabilityChecker createEmailAvailabilityChecker() {

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/widgets/content_frame.dart';
+import '../../prayer_topics/data/prayer_topic_repository.dart';
+import '../data/auth_bootstrap.dart';
 import '../domain/email_availability.dart';
 import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
@@ -41,6 +43,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   bool _savingNickname = false;
   int _sessionVersion = 0;
   AppSession? _session;
+  ApiPrayerTopicRepository? _feedRepository;
   String? _error;
   Timer? _expiryTimer;
   StreamSubscription<AppSession?>? _sessionSubscription;
@@ -54,6 +57,10 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _feedRepository = createPrayerFeedRepository(
+      widget.sessionRepository,
+      isSignedIn: () => _session != null && !_signingOut,
+    );
     _sessionSubscription = _emailAuth.sessionChanges.listen(
       (session) {
         // Signing in and verifying email open the home only after their request
@@ -77,6 +84,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _expiryTimer?.cancel();
+    _feedRepository?.dispose();
     unawaited(_sessionSubscription?.cancel());
     super.dispose();
   }
@@ -343,6 +351,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       return AppShell(
         key: ValueKey(_session?.userId ?? 'guest'),
         userId: _session?.userId,
+        feedRepository: _session == null ? null : _feedRepository,
         accountEmail: _session?.email,
         accountNickname: _session?.nickname,
         onEditNickname:

@@ -46,8 +46,18 @@
   </script>
 
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#287A58">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FAFBF6">
+  <style>
+    html, body { background-color: #FAFBF6; }
+    html[data-prayer-timer], html[data-prayer-timer] body { background-color: #163F34; }
+  </style>
+  <script>
+    window.amenmoaSetPageColor = (active) => {
+      document.documentElement.toggleAttribute('data-prayer-timer', active);
+      document.querySelector('meta[name="theme-color"]').content = active ? '#163F34' : '#FAFBF6';
+    };
+  </script>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="아멘모아 - 함께 모으는 기도">
 

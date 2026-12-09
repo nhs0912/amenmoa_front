@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../prayer_feed/prayer_feed.dart';
 import '../domain/prayer_topic.dart';
 
 class PrayerTopicFailure implements Exception {
@@ -64,7 +65,8 @@ class ApiPrayerTopicRepository
         PrayerTopicRepository,
         PrayerSharedTopicRepository,
         PrayerFriendshipRepository,
-        PrayerMemberRepository {
+        PrayerMemberRepository,
+        PrayerFeedRepository {
   ApiPrayerTopicRepository({
     required this.baseUri,
     required this.accessToken,
@@ -211,6 +213,79 @@ class ApiPrayerTopicRepository
       await _request('PATCH', 'me', body: {'name': name.trim()}),
     ),
   );
+
+  static const _feed = 'v1/prayer-feed';
+
+  @override
+  Future<FeedPage> loadFeed(FeedSource source, {String? before}) async {
+    final page = await _request(
+      'GET',
+      _feed,
+      query: {'source': source.name.toUpperCase(), 'before': ?before},
+    ) as Map<String, dynamic>;
+    return (
+      items: (page['items'] as List)
+          .map((row) => FeedTopic.fromJson(row as Map<String, dynamic>))
+          .toList(),
+      nextBefore: page['nextBefore'] as String?,
+    );
+  }
+
+  @override
+  Future<void> publishTopic({
+    required String requestId,
+    required String title,
+    required String body,
+    required FeedVisibility visibility,
+    String? groupId,
+  }) async {
+    await _request(
+      'POST',
+      _feed,
+      body: {
+        'requestId': requestId,
+        'title': title,
+        'body': body,
+        'visibility': visibility.apiValue,
+        'groupId': ?groupId,
+      },
+    );
+  }
+
+  @override
+  Future<List<FollowedPerson>> loadFollowing() async =>
+      (await _request('GET', '$_feed/following') as List)
+          .map((row) => FollowedPerson.fromJson(row as Map<String, dynamic>))
+          .toList();
+
+  @override
+  Future<void> follow(String nickname) async =>
+      _request('POST', '$_feed/following', body: {'nickname': nickname});
+
+  @override
+  Future<void> unfollow(String id) async =>
+      _request('DELETE', '$_feed/following/$id');
+
+  @override
+  Future<List<FeedGroup>> loadGroups() async =>
+      (await _request('GET', '$_feed/groups') as List)
+          .map((row) => FeedGroup.fromJson(row as Map<String, dynamic>))
+          .toList();
+
+  @override
+  Future<void> createGroup(String requestId, String name) async => _request(
+    'POST',
+    '$_feed/groups',
+    body: {'requestId': requestId, 'name': name},
+  );
+
+  @override
+  Future<void> joinGroup(String code) async =>
+      _request('POST', '$_feed/groups/join', body: {'inviteCode': code});
+
+  @override
+  Future<void> leaveGroup(String id) async =>
+      _request('DELETE', '$_feed/groups/$id/membership');
 
   void dispose() => _client.close();
 }
