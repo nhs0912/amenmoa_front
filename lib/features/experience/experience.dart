@@ -689,10 +689,14 @@ class TimerPage extends StatefulWidget {
     required this.title,
     required this.kind,
     this.now,
+    this.topicId,
+    this.onSaved,
   });
   final PrayerStore store;
   final String title, kind;
   final DateTime Function()? now;
+  final String? topicId;
+  final VoidCallback? onSaved;
   @override
   State<TimerPage> createState() => _TimerPageState();
 }
@@ -771,6 +775,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       DateTime.now(),
       '',
       widget.kind,
+      topicId: widget.topicId,
     );
     final saved = await widget.store.add(entry);
     if (!mounted) return;
@@ -779,6 +784,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       return;
     }
     Navigator.pop(context);
+    widget.onSaved?.call();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('${durationLabel(entry.seconds)}의 기도를 기록했어요.')),
     );
@@ -912,6 +918,12 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                       child: const Text('나중에 기록 탭에서 다시 시도'),
                     ),
                   const SizedBox(height: 16),
+                  if (widget.topicId != null)
+                    const Text(
+                      '기도를 마치면 참여자 목록과 총 기도 시간에 반영돼요.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70),
+                    ),
                   const Text(
                     '화면을 벗어날 때 기도 기록을 저장해요.\n앱이 강제로 종료되면 진행 중인 시간은 복구되지 않아요.',
                     textAlign: TextAlign.center,

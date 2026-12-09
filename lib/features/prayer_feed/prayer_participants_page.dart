@@ -1,0 +1,93 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../experience/experience.dart';
+import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'prayer_feed.dart';
+
+String prayerTimeLabel(int seconds) {
+  final minutes = seconds ~/ 60;
+  final remainder = seconds % 60;
+  if (minutes == 0) return '$remainder초';
+  return remainder == 0 ? '$minutes분' : '$minutes분 $remainder초';
+}
+
+class PrayerParticipantsPage extends StatefulWidget {
+  const PrayerParticipantsPage({
+    super.key,
+    required this.topic,
+    required this.repository,
+  });
+
+  final FeedTopic topic;
+  final PrayerFeedRepository repository;
+
+  @override
+  State<PrayerParticipantsPage> createState() => _PrayerParticipantsPageState();
+}
+
+class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
+  final _names = <String>[];
+  String? _before;
+  String? _error;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final page = await widget.repository.loadPrayerParticipants(
+        widget.topic.id,
+        before: _before,
+      );
+      if (!mounted) return;
+      setState(() {
+        _names.addAll(page.names);
+        _before = page.nextBefore;
+        _loading = false;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error is PrayerTopicFailure
+            ? error.message
+            : '기도 참여자를 불러오지 못했어요.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailScaffold(
+    title: '기도 참여자',
+    child: PageBody(
+      title: widget.topic.title,
+      children: [
+        for (final name in _names)
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: Text(name),
+          ),
+        if (_loading)
+          const LinearProgressIndicator()
+        else if (_error case final message?) ...[
+          Text(message),
+          TextButton(onPressed: _load, child: const Text('다시 불러오기')),
+        ] else if (_names.isEmpty)
+          const Text('아직 기도 참여 기록이 없어요.')
+        else if (_before != null)
+          TextButton(onPressed: _load, child: const Text('더 보기')),
+      ],
+    ),
+  );
+}

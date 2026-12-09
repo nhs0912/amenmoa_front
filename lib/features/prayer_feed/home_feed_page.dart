@@ -6,6 +6,7 @@ import '../../shared/widgets/content_frame.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_comments_page.dart';
+import 'prayer_participants_page.dart';
 import 'prayer_feed.dart';
 import 'topic_composer_page.dart';
 
@@ -185,6 +186,27 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     );
   }
 
+  void _prayForTopic(FeedTopic topic) {
+    openPage(
+      context,
+      TimerPage(
+        store: widget.store,
+        title: topic.title,
+        kind: topic.groupName == null ? '개인 기도' : '모임 기도',
+        topicId: topic.id,
+        onSaved: () {
+          if (!mounted) return;
+          unawaited(
+            _updateTopic(
+              topic,
+              (repository) => repository.loadTopicInteractions(topic.id),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -305,6 +327,14 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     child: _TopicCard(
                       topic: topic,
                       store: widget.store,
+                      onPray: disabled ? null : () => _prayForTopic(topic),
+                      onParticipants: () => openPage(
+                        context,
+                        PrayerParticipantsPage(
+                          topic: topic,
+                          repository: widget.repository!,
+                        ),
+                      ),
                       onReact: disabled
                           ? null
                           : () => _updateTopic(
@@ -428,6 +458,8 @@ class _TopicCard extends StatelessWidget {
   const _TopicCard({
     required this.topic,
     required this.store,
+    required this.onPray,
+    required this.onParticipants,
     required this.onReact,
     required this.onComments,
     required this.onRepost,
@@ -435,7 +467,8 @@ class _TopicCard extends StatelessWidget {
   });
   final FeedTopic topic;
   final PrayerStore store;
-  final VoidCallback? onReact, onComments, onRepost, onSave;
+  final VoidCallback? onPray, onReact, onComments, onRepost, onSave;
+  final VoidCallback onParticipants;
 
   @override
   Widget build(BuildContext context) {
@@ -496,14 +529,7 @@ class _TopicCard extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           TextButton.icon(
-            onPressed: () => openPage(
-              context,
-              TimerPage(
-                store: store,
-                title: topic.title,
-                kind: topic.groupName == null ? '개인 기도' : '모임 기도',
-              ),
-            ),
+            onPressed: onPray,
             icon: const Icon(Icons.volunteer_activism_outlined),
             label: const Text('이 제목으로 기도하기'),
           ),
@@ -540,6 +566,14 @@ class _TopicCard extends StatelessWidget {
               ),
             ],
           ),
+          if (interactions.prayerParticipantCount > 0)
+            TextButton(
+              onPressed: onParticipants,
+              child: Text(
+                '${interactions.prayerParticipantCount}명이 총 '
+                '${prayerTimeLabel(interactions.prayerSeconds)} 기도했어요',
+              ),
+            ),
         ],
       ),
     );

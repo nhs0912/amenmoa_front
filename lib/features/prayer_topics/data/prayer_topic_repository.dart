@@ -285,6 +285,31 @@ class ApiPrayerTopicRepository
       _updateInteraction(topicId, 'bookmark', enabled);
 
   @override
+  Future<FeedInteractions> loadTopicInteractions(String topicId) async =>
+      FeedInteractions.fromJson(
+        await _request('GET', '$_feed/${Uri.encodeComponent(topicId)}')
+            as Map<String, dynamic>,
+      );
+
+  @override
+  Future<PrayerParticipantPage> loadPrayerParticipants(
+    String topicId, {
+    String? before,
+  }) async {
+    final page = await _request(
+      'GET',
+      '$_feed/${Uri.encodeComponent(topicId)}/prayer-participants',
+      query: {'before': ?before},
+    ) as Map<String, dynamic>;
+    return (
+      names: (page['items'] as List)
+          .map((row) => (row as Map<String, dynamic>)['nickname'] as String)
+          .toList(),
+      nextBefore: page['nextBefore'] as String?,
+    );
+  }
+
+  @override
   Future<FeedCommentPage> loadComments(String topicId, {String? before}) async {
     final page = await _request(
       'GET',

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:amenmoa_front/app/app_shell.dart';
+import 'package:amenmoa_front/features/experience/prayer_record.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -176,4 +177,96 @@ void main() {
     expect(find.text('함께 기도합니다'), findsOneWidget);
     expect(topic['commentCount'], 1);
   });
+
+  testWidgets('topic timer links the record and opens the participant list', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(850, 1000);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final records = _PrayerRecords();
+    final topic = {
+      'id': '31',
+      'author': '기도친구',
+      'title': '함께 기도할 제목',
+      'body': '',
+      'mine': false,
+      'visibility': 'FOLLOWERS',
+      'createdAt': '2026-12-09T00:00:00Z',
+      'prayerParticipantCount': 2,
+      'prayerSeconds': 195,
+    };
+    var refreshed = false;
+    final repository = ApiPrayerTopicRepository(
+      baseUri: Uri.parse('https://amenmoa.example'),
+      accessToken: () async => 'test-token',
+      isSignedIn: () => true,
+      httpClient: MockClient((request) async {
+        const feed = '/api/v1/prayer-feed';
+        final Object response = switch (request.url.path) {
+          feed => {
+            'items': [topic],
+          },
+          '$feed/31' => topic,
+          '$feed/31/prayer-participants' => {
+            'items': [
+              {'nickname': '기도친구'},
+              {'nickname': '함께하는친구'},
+            ],
+          },
+          _ => fail('Unexpected request: ${request.url}'),
+        };
+        if (request.url.path == '$feed/31') refreshed = true;
+        return http.Response(
+          jsonEncode(response),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    addTearDown(repository.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppShell(
+          userId: 'member',
+          feedRepository: repository,
+          recordRepository: records,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final summary = find.text('2명이 총 3분 15초 기도했어요');
+    await tester.ensureVisible(summary);
+    await tester.tap(summary);
+    await tester.pumpAndSettle();
+    expect(find.text('함께하는친구'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('이 제목으로 기도하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기도 마치기'));
+    await tester.pumpAndSettle();
+    expect(records.entries.single.toJson()['topicId'], '31');
+    expect(refreshed, isTrue);
+  });
+}
+
+class _PrayerRecords implements PrayerRecordRepository {
+  final entries = <PrayerEntry>[];
+
+  @override
+  Future<void> create(PrayerEntry entry) async => entries.add(entry);
+
+  @override
+  Future<void> delete(String id) async =>
+      entries.removeWhere((entry) => entry.id == id);
+
+  @override
+  Future<void> importEntries(List<PrayerEntry> entries) async =>
+      this.entries.addAll(entries);
+
+  @override
+  Future<List<PrayerEntry>> load() async => List.of(entries);
 }

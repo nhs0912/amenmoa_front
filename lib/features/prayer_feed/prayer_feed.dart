@@ -56,6 +56,8 @@ class FeedInteractions {
     this.repostCount = 0,
     this.reposted = false,
     this.saved = false,
+    this.prayerParticipantCount = 0,
+    this.prayerSeconds = 0,
   });
 
   FeedInteractions.fromJson(Map<String, dynamic> json)
@@ -66,12 +68,15 @@ class FeedInteractions {
       commentCount = json['commentCount'] as int? ?? 0,
       repostCount = json['repostCount'] as int? ?? 0,
       reposted = json['reposted'] as bool? ?? false,
-      saved = json['saved'] as bool? ?? false;
+      saved = json['saved'] as bool? ?? false,
+      prayerParticipantCount = json['prayerParticipantCount'] as int? ?? 0,
+      prayerSeconds = json['prayerSeconds'] as int? ?? 0;
 
   static const heart = 'HEART';
   final Map<String, int> reactionCounts;
   final String? myReaction;
   final int commentCount, repostCount;
+  final int prayerParticipantCount, prayerSeconds;
   final bool reposted, saved;
 
   FeedInteractions withCommentChange(int delta) => FeedInteractions(
@@ -81,6 +86,8 @@ class FeedInteractions {
     repostCount: repostCount,
     reposted: reposted,
     saved: saved,
+    prayerParticipantCount: prayerParticipantCount,
+    prayerSeconds: prayerSeconds,
   );
 }
 
@@ -117,9 +124,15 @@ class FollowedPerson {
 
 typedef FeedPage = ({List<FeedTopic> items, String? nextBefore});
 typedef FeedCommentPage = ({List<FeedComment> items, String? nextBefore});
+typedef PrayerParticipantPage = ({List<String> names, String? nextBefore});
 
 abstract interface class PrayerFeedRepository {
   Future<FeedPage> loadFeed(FeedSource source, {String? before});
+  Future<FeedInteractions> loadTopicInteractions(String topicId);
+  Future<PrayerParticipantPage> loadPrayerParticipants(
+    String topicId, {
+    String? before,
+  });
   Future<void> publishTopic({
     required String requestId,
     required String title,
