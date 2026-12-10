@@ -59,6 +59,7 @@ class _AppShellState extends State<AppShell> {
   late final PrayerStore store;
   int selected = 0;
   int _gatheringGeneration = 0;
+  int _recordsVisit = 0;
   final _tabHistory = <int>[];
   bool _headerVisible = true;
   bool _menuVisible = true;
@@ -86,6 +87,7 @@ class _AppShellState extends State<AppShell> {
     _scrollTravel = 0;
     setState(() {
       selected = value;
+      if (value == 3) _recordsVisit++;
       _headerVisible = true;
       _menuVisible = true;
     });
@@ -197,7 +199,7 @@ class _AppShellState extends State<AppShell> {
                 if (mounted && posted == true) _select(0);
               },
       ),
-      3 => RecordsScreen(store: store),
+      3 => RecordsScreen(key: ValueKey(_recordsVisit), store: store),
       _ => ProfileScreen(
         store: store,
         onExitToLogin: widget.onExitToLogin,

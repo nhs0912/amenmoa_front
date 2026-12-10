@@ -1217,6 +1217,29 @@ class _SchedulePageState extends State<SchedulePage> {
   );
 }
 
+enum _PrayerSummaryPeriod {
+  all('누적'),
+  year('연간'),
+  month('월간'),
+  week('주간');
+
+  const _PrayerSummaryPeriod(this.label);
+  final String label;
+
+  ({DateTime start, DateTime end})? range(DateTime day) => switch (this) {
+    all => null,
+    year => (start: DateTime(day.year), end: DateTime(day.year + 1)),
+    month => (
+      start: DateTime(day.year, day.month),
+      end: DateTime(day.year, day.month + 1),
+    ),
+    week => (
+      start: DateTime(day.year, day.month, day.day - day.weekday % 7),
+      end: DateTime(day.year, day.month, day.day + (7 - day.weekday % 7)),
+    ),
+  };
+}
+
 class RecordsScreen extends StatefulWidget {
   const RecordsScreen({super.key, required this.store});
   final PrayerStore store;
@@ -1225,38 +1248,153 @@ class RecordsScreen extends StatefulWidget {
 }
 
 class _RecordsScreenState extends State<RecordsScreen> {
+  _PrayerSummaryPeriod _period = _PrayerSummaryPeriod.all;
   DateTime? _month;
-  DateTime get month {
-    final today = widget.store.prayerDate(DateTime.now());
-    return _month ?? DateTime(today.year, today.month);
+  DateTime? _selectedDay;
+
+  void _showToday() => setState(() {
+    _month = null;
+    _selectedDay = null;
+  });
+
+  void _showDay(DateTime day) => setState(() {
+    _month = DateTime(day.year, day.month);
+    _selectedDay = day;
+  });
+
+  static String _totalDuration(int seconds) {
+    final hours = seconds ~/ 3600;
+    return hours == 0
+        ? durationLabel(seconds)
+        : '$hours시간 ${durationLabel(seconds % 3600)}';
   }
 
-  DateTime? selected;
+  String _periodLabel(({DateTime start, DateTime end})? range) {
+    if (range == null) return '지금까지 쌓인 나의 기도';
+    final start = range.start;
+    if (_period == _PrayerSummaryPeriod.year) return '${start.year}년';
+    if (_period == _PrayerSummaryPeriod.month) {
+      return '${start.year}년 ${start.month}월';
+    }
+    final end = DateTime(range.end.year, range.end.month, range.end.day - 1);
+    final endYear = end.year == start.year ? '' : '${end.year}. ';
+    return '${start.year}. ${start.month}. ${start.day}. – $endYear${end.month}. ${end.day}.';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final today = DateUtils.dateOnly(widget.store.prayerDate(DateTime.now()));
-    final selectedDay = selected;
+    final store = widget.store;
+    final today = DateUtils.dateOnly(store.prayerDate(DateTime.now()));
+    final todayMonth = DateTime(today.year, today.month);
+    final month = _month ?? todayMonth;
+    final selectedDay = _month == null ? today : _selectedDay;
     final canRecordSelectedDay =
         selectedDay == null ||
         (!selectedDay.isBefore(_firstManualPrayerDay) &&
             !selectedDay.isAfter(today));
     final count = DateUtils.getDaysInMonth(month.year, month.month);
-    final offset = DateTime(month.year, month.month).weekday % 7;
-    final entries = widget.store.entries.where((e) {
-      final date = widget.store.prayerDate(e.date);
-      return selected == null
-          ? date.year == month.year && date.month == month.month
-          : sameDay(date, selected!);
-    }).toList();
+    final offset = month.weekday % 7;
+    final range = _period.range(
+      selectedDay ?? (month == todayMonth ? today : month),
+    );
+    final periodDays = <DateTime>{};
+    final recordedDays = <int>{};
+    final entries = <PrayerEntry>[];
+    var seconds = 0;
+    var recordCount = 0;
+    for (final entry in store.entries) {
+      final day = DateUtils.dateOnly(store.prayerDate(entry.date));
+      if (range == null ||
+          (!day.isBefore(range.start) && day.isBefore(range.end))) {
+        seconds += entry.seconds;
+        recordCount++;
+        periodDays.add(day);
+      }
+      if (day.year == month.year && day.month == month.month) {
+        recordedDays.add(day.day);
+        if (selectedDay == null || sameDay(selectedDay, day)) {
+          entries.add(entry);
+        }
+      }
+    }
+
     return PageBody(
       title: '기도의 발자취',
-      subtitle: '마음을 모은 시간은 여기에 남아요.',
       children: [
         Paper(
           color: sage,
-          child: metric(
-            durationLabel(widget.store.totalSeconds),
-            '지금까지 쌓인 나의 기도',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<_PrayerSummaryPeriod>(
+                expandedInsets: EdgeInsets.zero,
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  selectedBackgroundColor: forest,
+                  selectedForegroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFFA6B9A5)),
+                ),
+                segments: [
+                  for (final period in _PrayerSummaryPeriod.values)
+                    ButtonSegment(value: period, label: Text(period.label)),
+                ],
+                selected: {_period},
+                onSelectionChanged: (periods) =>
+                    setState(() => _period = periods.single),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (range != null)
+                    IconButton(
+                      tooltip: '이전 기간',
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: () {
+                        final day = DateTime(
+                          range.start.year,
+                          range.start.month,
+                          range.start.day - 1,
+                        );
+                        _showDay(_period.range(day)!.start);
+                      },
+                    ),
+                  Expanded(
+                    child: Text(
+                      _periodLabel(range),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(color: forest),
+                    ),
+                  ),
+                  if (range != null)
+                    IconButton(
+                      tooltip: '다음 기간',
+                      icon: const Icon(Icons.chevron_right),
+                      onPressed: range.end.isAfter(today)
+                          ? null
+                          : () => _showDay(
+                              _period.range(today)!.start == range.end
+                                  ? today
+                                  : range.end,
+                            ),
+                    ),
+                ],
+              ),
+              Text(
+                _totalDuration(seconds),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium
+                    ?.copyWith(color: forest, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$recordCount회 기록 · ${periodDays.length}일 기도',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: forest),
+              ),
+            ],
           ),
         ),
         if (widget.store.recordsLoading) const LinearProgressIndicator(),
@@ -1281,21 +1419,25 @@ class _RecordsScreenState extends State<RecordsScreen> {
               tooltip: '이전 달',
               onPressed: () => setState(() {
                 _month = DateTime(month.year, month.month - 1);
-                selected = null;
+                _selectedDay = null;
               }),
               icon: const Icon(Icons.chevron_left),
             ),
             Expanded(
-              child: Center(child: heading('${month.year}년 ${month.month}월')),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: heading('${month.year}년 ${month.month}월'),
+              ),
             ),
             IconButton(
               tooltip: '다음 달',
               onPressed: () => setState(() {
                 _month = DateTime(month.year, month.month + 1);
-                selected = null;
+                _selectedDay = null;
               }),
               icon: const Icon(Icons.chevron_right),
             ),
+            TextButton(onPressed: _showToday, child: const Text('오늘')),
           ],
         ),
         Row(
@@ -1315,16 +1457,18 @@ class _RecordsScreenState extends State<RecordsScreen> {
           itemBuilder: (context, i) {
             if (i < offset) return const SizedBox.shrink();
             final day = DateTime(month.year, month.month, i - offset + 1);
-            final hasEntry = widget.store.entries.any(
-              (e) => sameDay(widget.store.prayerDate(e.date), day),
-            );
-            final isSelected = selected != null && sameDay(selected!, day);
-            void selectDay() =>
-                setState(() => selected = isSelected ? null : day);
+            final hasEntry = recordedDays.contains(day.day);
+            final isToday = sameDay(today, day);
+            final isSelected = selectedDay != null && sameDay(selectedDay, day);
+            final darkFill = hasEntry && !isToday;
+            void selectDay() => setState(() {
+              _month = month;
+              _selectedDay = isSelected ? null : day;
+            });
 
             return Semantics(
               label:
-                  '${day.month}월 ${day.day}일, ${hasEntry ? '기도 기록 있음' : '기도 기록 없음'}',
+                  '${isToday ? '오늘, ' : ''}${day.month}월 ${day.day}일, ${hasEntry ? '기도 기록 있음' : '기도 기록 없음'}',
               selected: isSelected,
               button: true,
               excludeSemantics: true,
@@ -1334,28 +1478,44 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 borderRadius: BorderRadius.circular(24),
                 child: Center(
                   child: Container(
-                    width: 36,
-                    height: 36,
-                    alignment: Alignment.center,
+                    width: 40,
+                    height: 40,
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: hasEntry ? forest : null,
                       border: isSelected
-                          ? Border.all(
-                              color: hasEntry ? sage : forest,
-                              width: 2,
-                            )
+                          ? Border.all(color: forest, width: 2)
                           : null,
                     ),
-                    child: Text(
-                      '${day.day}',
-                      style: TextStyle(
-                        color: day.weekday == DateTime.sunday
-                            ? (hasEntry
-                                  ? const Color(0xFFFFAEAF)
-                                  : const Color(0xFFB3261E))
-                            : (hasEntry ? Colors.white : forest),
-                        fontWeight: hasEntry ? FontWeight.bold : null,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isToday
+                            ? const Color(0xFFFFDF91)
+                            : (hasEntry ? forest : null),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Text(
+                            '${day.day}',
+                            style: TextStyle(
+                              color: day.weekday == DateTime.sunday
+                                  ? (darkFill
+                                        ? const Color(0xFFFFAEAF)
+                                        : const Color(0xFFB3261E))
+                                  : (darkFill ? Colors.white : forest),
+                              fontWeight: hasEntry || isToday
+                                  ? FontWeight.bold
+                                  : null,
+                            ),
+                          ),
+                          if (isToday && hasEntry)
+                            const Positioned(
+                              bottom: 3,
+                              child: Icon(Icons.circle, size: 4, color: forest),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -1379,14 +1539,14 @@ class _RecordsScreenState extends State<RecordsScreen> {
         ),
         if (!canRecordSelectedDay) note('2020년부터 오늘까지의 날짜에 기록할 수 있어요.'),
         heading(
-          selected == null
-              ? '이번 달의 기도'
-              : '${selected!.month}월 ${selected!.day}일의 기도',
+          selectedDay == null
+              ? '${month.month}월의 기도'
+              : '${selectedDay.month}월 ${selectedDay.day}일의 기도',
         ),
         if (entries.isEmpty &&
             !widget.store.recordsLoading &&
             widget.store.recordError == null)
-          const Paper(child: Text('아직 기록이 없어요.\n오늘의 첫 기도를 남겨 보세요.')),
+          const Paper(child: Text('선택한 날짜에 기도 기록이 없어요.')),
         ...entries.map(
           (e) => Paper(
             child: Column(

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
 import 'package:amenmoa_front/features/auth/presentation/email_auth_pages.dart';
@@ -65,6 +67,79 @@ void main() {
     expect(find.text(date), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'record totals follow calendar periods and today resets the date',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(430, 940);
+      addTearDown(tester.view.reset);
+
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day, 12);
+      final previousWeek = DateTime(
+        today.year,
+        today.month,
+        today.day - today.weekday % 7 - 1,
+        12,
+      );
+      final previousYear = DateTime(today.year - 1, 1, 1, 12);
+      final entries = [
+        PrayerEntry('one', '오늘 감사 기도', 600, today, '', '직접 기록'),
+        PrayerEntry('two', '오늘 저녁 기도', 120, today, '', '직접 기록'),
+        PrayerEntry('three', '지난주 기도', 1800, previousWeek, '', '직접 기록'),
+        PrayerEntry('four', '지난해 기도', 3600, previousYear, '', '직접 기록'),
+      ];
+      SharedPreferences.setMockInitialValues({
+        'entries': jsonEncode(entries.map((entry) => entry.toJson()).toList()),
+      });
+      await tester.pumpWidget(const MaterialApp(home: AppShell()));
+      await tester.pumpAndSettle();
+
+      Future<void> tap(Finder finder) async {
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      final todayCell = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label ==
+                '오늘, ${today.month}월 ${today.day}일, 기도 기록 있음',
+      );
+      bool? todaySelected() =>
+          tester.widget<Semantics>(todayCell).properties.selected;
+      final recordsTab = find.widgetWithText(NavigationDestination, '기록');
+      await tap(recordsTab);
+      expect(todaySelected(), isTrue);
+      expect(find.text('오늘 감사 기도'), findsOneWidget);
+      expect(find.text('지난주 기도'), findsNothing);
+      expect(find.text('1시간 42분 0초'), findsOneWidget);
+      expect(find.text('4회 기록 · 3일 기도'), findsOneWidget);
+
+      await tap(find.text('연간'));
+      final yearMinutes = today.year == previousWeek.year ? 42 : 12;
+      expect(find.text('$yearMinutes분 0초'), findsOneWidget);
+      await tap(find.text('월간'));
+      final monthMinutes = today.month == previousWeek.month ? 42 : 12;
+      expect(find.text('$monthMinutes분 0초'), findsOneWidget);
+      await tap(find.text('주간'));
+      expect(find.text('12분 0초'), findsOneWidget);
+      await tap(find.byTooltip('이전 기간'));
+      expect(find.text('30분 0초'), findsOneWidget);
+      await tap(find.widgetWithText(TextButton, '오늘'));
+      expect(find.text('12분 0초'), findsOneWidget);
+      expect(todaySelected(), isTrue);
+
+      await tap(find.byTooltip('이전 달'));
+      expect(todayCell, findsNothing);
+      await tap(recordsTab);
+      expect(todaySelected(), isTrue);
+      await tap(find.widgetWithText(NavigationDestination, '홈'));
+      await tap(recordsTab);
+      expect(todaySelected(), isTrue);
+    },
+  );
 
   testWidgets('record calendar opens manual entry on the chosen red Sunday', (
     tester,
