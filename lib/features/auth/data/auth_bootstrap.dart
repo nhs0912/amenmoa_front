@@ -83,7 +83,19 @@ Future<SessionRepository> createSessionRepository() async {
               : uri.scheme == 'com.amenmoa.app' &&
                     uri.host == 'auth' &&
                     uri.path == '/callback';
-          if (!matchesDestination || !uri.queryParameters.containsKey('code')) {
+          if (!matchesDestination) return false;
+          final fragment = Uri.tryParse('?${uri.fragment}');
+          const parameters = {
+            'code',
+            'error',
+            'error_code',
+            'error_description',
+          };
+          if (!parameters.any(
+            (key) =>
+                uri.queryParameters.containsKey(key) ||
+                fragment?.queryParameters.containsKey(key) == true,
+          )) {
             return false;
           }
           oauthCallbackPending = true;

@@ -1,4 +1,18 @@
 const englishCopy = <String, String>{
+  "각자의 자리에서, 같은 마음으로.": "Wherever we are, we pray together.",
+  "다른 로그인 방법": "More sign-in options",
+  "로그인 계정 연결": "Linked sign-in methods",
+  "기존 이메일 계정으로 연결 시작": "Connect from an existing email account",
+  "이메일로 로그인한 다음 프로필에서 소셜 계정을 연결하세요.":
+      "Sign in with email, then link your social sign-in from your profile.",
+  "기존 이메일 계정으로 로그인": "Sign in to your existing email account",
+  "현재 계정에서 로그아웃해요. 이미 별도로 가입된 두 계정의 기록은 자동으로 합쳐지지 않아요.": "You’ll be signed out. Records from two separate accounts won’t be merged.",
+  "로그인 화면을 열지 못했어요. 다시 시도해 주세요.": "Couldn’t open sign-in. Please try again.",
+  "소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.":
+      "Couldn’t complete social sign-in. Please try again.",
+  "{provider} 연결됨": "{provider} connected",
+  "{provider} 계정 연결": "Connect {provider}",
+  "{provider}로 계속하기": "Continue with {provider}",
   "언어": "Language",
   "아멘모아": "AmenMoa",
   "홈": "Home",

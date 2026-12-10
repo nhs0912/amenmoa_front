@@ -58,7 +58,8 @@ class SupabaseEmailAuthRepository
   bool isLinked(String provider) {
     final user = client.auth.currentUser;
     final providers = user?.appMetadata['providers'];
-    return user?.identities?.any((identity) => identity.provider == provider) == true ||
+    return user?.identities?.any((identity) => identity.provider == provider) ==
+            true ||
         (providers is List && providers.contains(provider)) ||
         user?.appMetadata['provider'] == provider;
   }
@@ -100,8 +101,16 @@ class SupabaseEmailAuthRepository
       .where((session) => session != null || client.auth.currentSession == null)
       .transform(
         StreamTransformer<AppSession?, AppSession?>.fromHandlers(
-          handleError: (error, stack, sink) =>
-              sink.addError(_failureFor(error), stack),
+          handleError: (error, stack, sink) {
+            if (consumeOAuthCallback?.call() == true) {
+              sink.addError(
+                const AuthFailure('소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.'),
+                stack,
+              );
+            } else {
+              sink.addError(_failureFor(error), stack);
+            }
+          },
         ),
       );
 

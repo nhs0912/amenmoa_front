@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/theme/app_theme.dart';
-import '../../../shared/widgets/content_frame.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
 import '../data/supabase_email_auth_repository.dart';
@@ -81,8 +80,19 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
           _scheduleSessionCheck();
         }
       },
-      onError: (Object _) {
-        // A temporary network failure must not erase persistent credentials.
+      onError: (Object error) {
+        if (!mounted ||
+            _signingOut ||
+            error is! AuthFailure ||
+            error.message != '소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.') {
+          return;
+        }
+        if (_session == null) {
+          setState(() => _error = error.message);
+        } else {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: UiText(error.message)));
+        }
       },
     );
     unawaited(_restore());
@@ -106,7 +116,12 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
 
   Future<void> _restore() async {
     _expiryTimer?.cancel();
-    if (!_loading) setState(() => _loading = true);
+    if (!_loading) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     final version = _sessionVersion;
     final minimumDisplay = Future<void>.delayed(widget.minimumSplashDuration);
     AppSession? session;
@@ -124,7 +139,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _session = session != null && session.isValid ? session : null;
       _guest = false;
       _loading = false;
-      _error = error;
+      _error = error ?? _error;
     });
     _scheduleSessionCheck();
   }
@@ -402,8 +417,17 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
                     widget.sessionRepository is NicknameRepository)
             ? _openNicknameEditor
             : null,
-        socialButtons: repository is SupabaseEmailAuthRepository
-            ? SocialButtons(repository: repository, link: true)
+        socialButtons:
+            _session != null && repository is SupabaseEmailAuthRepository
+            ? AccountConnections(
+                repository: repository,
+                onUseEmailAccount: () async {
+                  await _exitToLogin();
+                  if (mounted && _session == null) {
+                    _openEmailPage(signUp: false);
+                  }
+                },
+              )
             : null,
         onEditSpringPassword:
             _session != null &&
@@ -532,103 +556,106 @@ class LoginScreen extends StatelessWidget {
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: pageGutter(
-                MediaQuery.sizeOf(context).width,
-                wide: 28,
-              ),
-              vertical: 32,
-            ),
-            children: [
-              const Row(
-                children: [
-                  BrandLogo(size: 64),
-                  Spacer(),
-                  AppLanguagePicker(compact: true),
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AppLanguagePicker(compact: true),
+                ),
+                const SizedBox(height: 14),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF103F35), Color(0xFF28604D)],
+                    ),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+                    child: Column(
+                      children: [
+                        BrandLogo(size: 68),
+                        SizedBox(height: 18),
+                        UiText(
+                          '아멘모아 시작하기',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        UiText(
+                          '각자의 자리에서, 같은 마음으로.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFFDCF2E5),
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                if (error != null) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: UiText(
+                      error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                  TextButton(onPressed: onRetry, child: const UiText('다시 확인')),
                 ],
-              ),
-              const SizedBox(height: 28),
-              const UiText(
-                '아멘모아 시작하기',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.seedColor,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const UiText(
-                '각자의 자리에서, 같은 마음으로.\n함께하는 기도의 첫걸음을 시작해요.',
-                style: TextStyle(color: Color(0xFF6C7E74), height: 1.7),
-              ),
-              const SizedBox(height: 28),
-              if (error != null) ...[
-                Semantics(
-                  liveRegion: true,
-                  child: UiText(
-                    error!,
-                    style: const TextStyle(color: Color(0xFF9B342F)),
+                if (socialRepository case final repository?)
+                  SocialButtons(
+                    repository: repository,
+                    link: false,
+                    kakaoOnly: true,
                   ),
+                _LoginOption(
+                  label: '이메일로 로그인',
+                  icon: Icons.mail_outlined,
+                  onPressed: onEmailLogin,
                 ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: onRetry,
-                    child: const UiText('다시 확인'),
+                if (socialRepository case final repository?)
+                  ExpansionTile(
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                    title: const UiText('다른 로그인 방법'),
+                    children: [
+                      SocialButtons(
+                        repository: repository,
+                        link: false,
+                        hideKakao: true,
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              UiText(
-                onEmailSignUp == null
-                    ? '등록된 계정으로 로그인해 주세요.'
-                    : '이메일로 가입하거나 로그인해 주세요.',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              const UiText(
-                '한 번 로그인하면 다음에도 편하게 이어갈 수 있어요.',
-                style: TextStyle(color: Color(0xFF6C7E74), height: 1.6),
-              ),
-              const SizedBox(height: 20),
-              if (socialRepository case final repository?)
-                SocialButtons(repository: repository, link: false),
-              _LoginOption(
-                label: '이메일로 로그인',
-                icon: Icons.mail_outline,
-                onPressed: onEmailLogin,
-              ),
-              if (onEmailSignUp != null) ...[
-                const SizedBox(height: 8),
+                if (onEmailSignUp != null)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
+                    onPressed: onEmailSignUp,
+                    child: const UiText('이메일로 가입'),
+                  ),
+                const SizedBox(height: 6),
                 TextButton(
-                  onPressed: onEmailSignUp,
-                  child: const UiText('이메일로 가입'),
+                  onPressed: onBrowse,
+                  child: const UiText('기기 저장 모드로 둘러보기'),
                 ),
               ],
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Divider(),
-              ),
-              FilledButton(
-                onPressed: onBrowse,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 52),
-                ),
-                child: const UiText('기기 저장 모드로 둘러보기'),
-              ),
-              const SizedBox(height: 14),
-              const UiText(
-                '기기 저장 모드는 로그인되지 않아요.\n앱을 다시 열면 이 화면에서 시작해요.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF6C7E74),
-                  fontSize: 12,
-                  height: 1.6,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

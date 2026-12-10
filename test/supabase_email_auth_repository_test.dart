@@ -270,26 +270,23 @@ void main() {
     expect(await fixture.storage.accessToken(), isNull);
   });
 
-  test(
-    'password changes require an email identity even after linking social login',
-    () async {
-      final fixture = AuthFixture(registerSpringPassword: (_, _) async {});
-      addTearDown(fixture.dispose);
-      var providers = ['google'];
-      fixture.route = (_) async {
-        final session = sessionJson();
-        final user = session['user'] as Map<String, dynamic>;
-        user['app_metadata'] = {'provider': 'google', 'providers': providers};
-        return response(session);
-      };
-      await fixture.signIn();
-      expect(fixture.repository.supportsSpringPassword, isFalse);
+  test('password changes require an email identity even after linking social login', () async {
+    final fixture = AuthFixture(registerSpringPassword: (_, _) async {});
+    addTearDown(fixture.dispose);
+    var providers = ['google'];
+    fixture.route = (_) async {
+      final session = sessionJson();
+      final user = session['user'] as Map<String, dynamic>;
+      user['app_metadata'] = {'provider': 'google', 'providers': providers};
+      return response(session);
+    };
+    await fixture.signIn();
+    expect(fixture.repository.supportsSpringPassword, isFalse);
 
-      providers = ['google', 'email'];
-      await fixture.signIn();
-      expect(fixture.repository.supportsSpringPassword, isTrue);
-    },
-  );
+    providers = ['google', 'email'];
+    await fixture.signIn();
+    expect(fixture.repository.supportsSpringPassword, isTrue);
+  });
 
   test('a restore already verifying the user cannot undo logout', () async {
     final fixture = AuthFixture();
