@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import 'prayer_feed.dart';
 
 class MentionSuggestions extends StatefulWidget {
@@ -43,7 +44,7 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
           if (snapshot.hasError) {
             return TextButton(
               onPressed: () => setState(() => _following = null),
-              child: const Text('팔로잉 다시 불러오기'),
+              child: const UiText('팔로잉 다시 불러오기'),
             );
           }
           final following = snapshot.data;
@@ -52,7 +53,7 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
               .where((person) => person.nickname.toLowerCase().contains(term))
               .take(4)
               .toList();
-          if (results.isEmpty) return const Text('일치하는 팔로잉이 없어요.');
+          if (results.isEmpty) return const UiText('일치하는 팔로잉이 없어요.');
           return Wrap(
             spacing: 6,
             children: [

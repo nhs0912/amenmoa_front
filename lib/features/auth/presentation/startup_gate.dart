@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/widgets/content_frame.dart';
@@ -455,7 +456,7 @@ class StartupSplash extends StatelessWidget {
                 children: [
                   const BrandLogo(size: 112),
                   SizedBox(height: 24),
-                  Text(
+                  UiText(
                     '아멘모아',
                     style: TextStyle(
                       color: AppTheme.seedColor,
@@ -524,12 +525,15 @@ class LoginScreen extends StatelessWidget {
               vertical: 32,
             ),
             children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: BrandLogo(size: 64),
+              const Row(
+                children: [
+                  BrandLogo(size: 64),
+                  Spacer(),
+                  AppLanguagePicker(compact: true),
+                ],
               ),
               const SizedBox(height: 28),
-              const Text(
+              const UiText(
                 '아멘모아 시작하기',
                 style: TextStyle(
                   fontSize: 28,
@@ -538,7 +542,7 @@ class LoginScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              const UiText(
                 '각자의 자리에서, 같은 마음으로.\n함께하는 기도의 첫걸음을 시작해요.',
                 style: TextStyle(color: Color(0xFF6C7E74), height: 1.7),
               ),
@@ -555,7 +559,7 @@ class LoginScreen extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: onRetry,
-                    child: const Text('다시 확인'),
+                    child: const UiText('다시 확인'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -567,7 +571,7 @@ class LoginScreen extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              const Text(
+              const UiText(
                 '한 번 로그인하면 다음에도 편하게 이어갈 수 있어요.',
                 style: TextStyle(color: Color(0xFF6C7E74), height: 1.6),
               ),
@@ -595,7 +599,7 @@ class LoginScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: onEmailSignUp,
-                  child: const Text('이메일로 가입'),
+                  child: const UiText('이메일로 가입'),
                 ),
               ],
               const Padding(
@@ -607,7 +611,7 @@ class LoginScreen extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(double.infinity, 52),
                 ),
-                child: const Text('기기 저장 모드로 둘러보기'),
+                child: const UiText('기기 저장 모드로 둘러보기'),
               ),
               const SizedBox(height: 14),
               const Text(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_presentation.dart';
@@ -12,12 +13,14 @@ class FeedMemberPage extends StatefulWidget {
     super.key,
     required this.repository,
     this.memberId,
+    this.store,
     this.onFollowChanged,
     this.nameDisplay = FeedNameDisplay.userName,
   });
 
   final PrayerFeedRepository repository;
   final String? memberId;
+  final PrayerStore? store;
   final ValueChanged<FeedMember>? onFollowChanged;
   final FeedNameDisplay nameDisplay;
 
@@ -61,6 +64,7 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
       MaterialPageRoute(
         builder: (_) => _ConnectionsPage(
           owner: member,
+          store: widget.store,
           initialList: list,
           repository: widget.repository,
           onFollowChanged: widget.onFollowChanged,
@@ -100,7 +104,7 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
           return PageBody(
             title: '프로필을 불러오지 못했어요.',
             children: [
-              TextButton(onPressed: _reload, child: const Text('다시 시도')),
+              TextButton(onPressed: _reload, child: const UiText('다시 시도')),
             ],
           );
         }
@@ -109,6 +113,7 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
           return const Center(child: CircularProgressIndicator());
         }
         return PageBody(
+          translateTitle: false,
           title: widget.nameDisplay.format(
             member.userName,
             member.name,
@@ -130,14 +135,20 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                     child: TextButton(
                       onPressed: () =>
                           _openConnections(member, ConnectionList.followers),
-                      child: Text('팔로워 ${member.followers}'),
+                      child: UiText(
+                        '팔로워 {count}',
+                        values: {'count': member.followers},
+                      ),
                     ),
                   ),
                   Expanded(
                     child: TextButton(
                       onPressed: () =>
                           _openConnections(member, ConnectionList.following),
-                      child: Text('팔로잉 ${member.following}'),
+                      child: UiText(
+                        '팔로잉 {count}',
+                        values: {'count': member.following},
+                      ),
                     ),
                   ),
                 ],
@@ -149,14 +160,14 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                   TextButton.icon(
                     onPressed: _savingPhoto ? null : _changePhoto,
                     icon: const Icon(Icons.photo_outlined),
-                    label: const Text('프로필 사진 변경'),
+                    label: const UiText('프로필 사진 변경'),
                   ),
                   if (member.avatarVersion != null)
                     TextButton(
                       onPressed: _savingPhoto
                           ? null
                           : () => _changePhoto(remove: true),
-                      child: const Text('사진 삭제'),
+                      child: const UiText('사진 삭제'),
                     ),
                 ],
               ),
@@ -168,13 +179,14 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                       ? Icons.person_remove_outlined
                       : Icons.person_add_alt_1,
                 ),
-                label: Text(member.followed ? '팔로우 취소' : '팔로우'),
+                label: UiText(member.followed ? '팔로우 취소' : '팔로우'),
               ),
-            heading('올린 기도제목'),
+            uiHeading('올린 기도제목'),
             _MemberTopics(
               key: ValueKey((member.id, member.followed)),
               repository: widget.repository,
               memberId: member.id,
+              store: widget.store,
             ),
           ],
         );
@@ -186,6 +198,7 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
 class _ConnectionsPage extends StatefulWidget {
   const _ConnectionsPage({
     required this.owner,
+    this.store,
     required this.initialList,
     required this.repository,
     this.onFollowChanged,
@@ -193,6 +206,7 @@ class _ConnectionsPage extends StatefulWidget {
   });
 
   final FeedMember owner;
+  final PrayerStore? store;
   final ConnectionList initialList;
   final PrayerFeedRepository repository;
   final ValueChanged<FeedMember>? onFollowChanged;
@@ -333,18 +347,18 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
                     onPressed: _updating.contains(member.id)
                         ? null
                         : () => _toggle(member),
-                    child: Text(member.followed ? '팔로우 취소' : '팔로우'),
+                    child: UiText(member.followed ? '팔로우 취소' : '팔로우'),
                   ),
           ),
         if (_loading)
           const LinearProgressIndicator()
         else if (_error case final message?) ...[
           Text(message),
-          TextButton(onPressed: _load, child: const Text('다시 시도')),
+          TextButton(onPressed: _load, child: const UiText('다시 시도')),
         ] else if (_items.isEmpty)
           Text('${_list.label} 목록이 비어 있어요.')
         else if (_cursor != null)
-          TextButton(onPressed: _load, child: const Text('더 보기')),
+          TextButton(onPressed: _load, child: const UiText('더 보기')),
       ],
     ),
   );
@@ -357,9 +371,11 @@ class OwnFeedProfile extends StatefulWidget {
   const OwnFeedProfile({
     super.key,
     required this.repository,
+    required this.store,
     required this.nameDisplay,
   });
   final PrayerFeedRepository repository;
+  final PrayerStore store;
   final FeedNameDisplay nameDisplay;
 
   @override
@@ -375,6 +391,7 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
       MaterialPageRoute(
         builder: (_) => _ConnectionsPage(
           owner: member,
+          store: widget.store,
           initialList: list,
           repository: widget.repository,
           nameDisplay: widget.nameDisplay,
@@ -393,7 +410,7 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
         return TextButton(
           onPressed: () =>
               setState(() => _member = widget.repository.loadMember(null)),
-          child: const Text('프로필 다시 불러오기'),
+          child: const UiText('프로필 다시 불러오기'),
         );
       }
       if (member == null) return const LinearProgressIndicator();
@@ -405,17 +422,23 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
             children: [
               TextButton(
                 onPressed: () => _connections(member, ConnectionList.followers),
-                child: Text('팔로워 ${member.followers}'),
+                child: UiText(
+                  '팔로워 {count}',
+                  values: {'count': member.followers},
+                ),
               ),
               TextButton(
                 onPressed: () => _connections(member, ConnectionList.following),
-                child: Text('팔로잉 ${member.following}'),
+                child: UiText(
+                  '팔로잉 {count}',
+                  values: {'count': member.following},
+                ),
               ),
             ],
           ),
           Row(
             children: [
-              Expanded(child: heading('내 기도제목')),
+              Expanded(child: uiHeading('내 기도제목')),
               TextButton(
                 onPressed: () async {
                   final saved = await Navigator.of(context).push<bool>(
@@ -428,7 +451,7 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
                     setState(() => _postsRevision++);
                   }
                 },
-                child: const Text('기도제목 쓰기'),
+                child: const UiText('기도제목 쓰기'),
               ),
             ],
           ),
@@ -436,6 +459,7 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
             key: ValueKey((member.id, _postsRevision)),
             repository: widget.repository,
             memberId: member.id,
+            store: widget.store,
           ),
         ],
       );
@@ -448,10 +472,12 @@ class _MemberTopics extends StatefulWidget {
     super.key,
     required this.repository,
     required this.memberId,
+    this.store,
   });
 
   final PrayerFeedRepository repository;
   final String memberId;
+  final PrayerStore? store;
 
   @override
   State<_MemberTopics> createState() => _MemberTopicsState();
@@ -507,6 +533,15 @@ class _MemberTopicsState extends State<_MemberTopics> {
                 if (post.body.isNotEmpty) SelectableText(post.body),
                 if (post.tags.isNotEmpty)
                   note(post.tags.map((tag) => '#$tag').join(' ')),
+                if (widget.store case final store?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: FilledButton.icon(
+                      onPressed: () => openTopicPrayer(context, store, post),
+                      icon: const Icon(Icons.volunteer_activism_outlined),
+                      label: const UiText('이 제목으로 기도하기'),
+                    ),
+                  ),
                 FeedTimestamp(post.createdAt, key: ValueKey(post.id)),
               ],
             ),
@@ -516,11 +551,11 @@ class _MemberTopicsState extends State<_MemberTopics> {
         const LinearProgressIndicator()
       else if (_error case final error?) ...[
         Text(error),
-        TextButton(onPressed: _load, child: const Text('다시 시도')),
+        TextButton(onPressed: _load, child: const UiText('다시 시도')),
       ] else if (_posts.isEmpty)
-        note('볼 수 있는 기도제목이 아직 없어요.')
+        uiNote('볼 수 있는 기도제목이 아직 없어요.')
       else if (_before != null)
-        TextButton(onPressed: _load, child: const Text('더 보기')),
+        TextButton(onPressed: _load, child: const UiText('더 보기')),
     ],
   );
 }

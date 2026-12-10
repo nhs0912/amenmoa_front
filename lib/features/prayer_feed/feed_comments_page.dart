@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_member_page.dart';
@@ -133,15 +134,15 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('댓글을 삭제할까요?'),
+        title: const UiText('댓글을 삭제할까요?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
+            child: const UiText('취소'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('삭제'),
+            child: const UiText('삭제'),
           ),
         ],
       ),
@@ -256,7 +257,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                   setState(() => _replyTo = comment);
                                   _bodyFocus.requestFocus();
                                 },
-                          child: const Text('답글 달기'),
+                          child: const UiText('답글 달기'),
                         ),
                       if (comment.mine)
                         IconButton(
@@ -300,7 +301,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       top: false,
       child: Column(
         children: [
-          Text('댓글', style: Theme.of(context).textTheme.titleLarge),
+          UiText('댓글', style: Theme.of(context).textTheme.titleLarge),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
@@ -309,7 +310,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                 if (_loading && _comments.isEmpty)
                   const LinearProgressIndicator(),
                 if (!_loading && _comments.isEmpty && _loadError == null)
-                  note('아직 댓글이 없어요.'),
+                  uiNote('아직 댓글이 없어요.'),
                 for (final comment in _comments)
                   if (comment.parentId == null) ...[
                     _comment(comment),
@@ -333,12 +334,12 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     onPressed: _busy
                         ? null
                         : () => _load(more: _before != null),
-                    child: const Text('댓글 다시 불러오기'),
+                    child: const UiText('댓글 다시 불러오기'),
                   ),
                 ] else if (_before != null)
                   TextButton(
                     onPressed: _busy ? null : () => _load(more: true),
-                    child: Text(_loading ? '불러오는 중' : '이전 댓글 더 보기'),
+                    child: UiText(_loading ? '불러오는 중' : '이전 댓글 더 보기'),
                   ),
               ],
             ),
@@ -357,7 +358,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     ),
                   ),
                 if (!widget.topic.commentsEnabled)
-                  const Text('댓글이 꺼져 있어요.')
+                  const UiText('댓글이 꺼져 있어요.')
                 else ...[
                   if (_replyTo case final parent?)
                     Row(
@@ -396,7 +397,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                       ),
                       TextButton(
                         onPressed: _busy ? null : _submit,
-                        child: Text(_saving ? '저장 중' : '댓글 올리기'),
+                        child: UiText(_saving ? '저장 중' : '댓글 올리기'),
                       ),
                     ],
                   ),

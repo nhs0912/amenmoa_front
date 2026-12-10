@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_presentation.dart';
@@ -56,20 +57,20 @@ class _GroupAnnouncementsState extends State<GroupAnnouncements> {
         children: [
           Row(
             children: [
-              Expanded(child: heading('공지사항')),
+              Expanded(child: uiHeading('공지사항')),
               if (widget.group.inviteCode != null)
-                TextButton(onPressed: _write, child: const Text('공지 쓰기')),
+                TextButton(onPressed: _write, child: const UiText('공지 쓰기')),
             ],
           ),
           if (snapshot.hasError)
             TextButton(
               onPressed: () => setState(() => _announcements = _load()),
-              child: const Text('공지 다시 불러오기'),
+              child: const UiText('공지 다시 불러오기'),
             )
           else if (!snapshot.hasData)
             const LinearProgressIndicator()
           else if (snapshot.data!.isEmpty)
-            note('등록된 공지가 없어요.')
+            uiNote('등록된 공지가 없어요.')
           else
             for (final item in snapshot.data!)
               ListTile(

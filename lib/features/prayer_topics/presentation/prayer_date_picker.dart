@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/localization/app_language.dart';
+
 const _forest = Color(0xFF163F34);
 const _muted = Color(0xFF75847C);
 const _border = Color(0xFFE2E9DF);
@@ -217,7 +219,7 @@ class _PrayerDateDialogState extends State<_PrayerDateDialog> {
                         minimumSize: const Size.fromHeight(48),
                         foregroundColor: _muted,
                       ),
-                      child: const Text('취소'),
+                      child: const UiText('취소'),
                     ),
                   ),
                   const SizedBox(width: 12),

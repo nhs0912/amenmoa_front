@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/localization/app_language.dart';
 import '../../../shared/widgets/content_frame.dart';
 import '../data/prayer_topic_repository.dart';
 import '../domain/prayer_topic.dart';
@@ -165,7 +166,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
       canPop: !_saving,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text(
+          title: const UiText(
             '기도제목 나누기',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
@@ -316,7 +317,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    const Text('공개 범위', style: _label),
+                                    const UiText('공개 범위', style: _label),
                                     const SizedBox(height: 14),
                                     Row(
                                       crossAxisAlignment:
@@ -737,7 +738,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text('기도제목 저장'),
+                              : const UiText('기도제목 저장'),
                         ),
                       ],
                     ),

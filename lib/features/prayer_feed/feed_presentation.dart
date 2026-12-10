@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import '../../app/localization/app_language.dart';
+
 import 'package:flutter/material.dart';
 
 import 'prayer_feed.dart';
@@ -14,6 +16,17 @@ String relativeFeedTime(DateTime postedAt, DateTime now) {
   if (age.inDays < 60) return '한 달 전';
   if (age.inDays < 365) return '${age.inDays ~/ 30}개월 전';
   return '${age.inDays ~/ 365}년 전';
+}
+
+String _englishRelativeTime(DateTime date, DateTime now) {
+  final age = now.difference(date);
+  if (age.inMinutes < 1) return 'Just now';
+  if (age.inHours < 1) return '${age.inMinutes}m ago';
+  if (age.inDays < 1) return '${age.inHours}h ago';
+  if (age.inDays < 7) return '${age.inDays}d ago';
+  if (age.inDays < 30) return '${age.inDays ~/ 7}w ago';
+  if (age.inDays < 365) return '${age.inDays ~/ 30}mo ago';
+  return '${age.inDays ~/ 365}y ago';
 }
 
 class FeedTimestamp extends StatefulWidget {
@@ -43,7 +56,9 @@ class _FeedTimestampState extends State<FeedTimestamp> {
       child: Text(
         _expanded
             ? '${date.year}년 ${date.month}월 ${date.day}일 $hours:$minutes'
-            : relativeFeedTime(date, DateTime.now()),
+            : (AppCopy.isEnglish(context)
+                  ? _englishRelativeTime(date, DateTime.now())
+                  : relativeFeedTime(date, DateTime.now())),
       ),
     );
   }

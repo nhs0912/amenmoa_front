@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'prayer_feed.dart';
@@ -151,7 +152,9 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
         children: [
           TextFormField(
             controller: _title,
-            decoration: const InputDecoration(labelText: '기도제목'),
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '기도제목'),
+            ),
             maxLength: 120,
             enabled: !_saving,
             validator: (value) =>
@@ -160,7 +163,9 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           TextFormField(
             controller: _body,
             focusNode: _bodyFocus,
-            decoration: const InputDecoration(labelText: '내용 (선택)'),
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '내용 (선택)'),
+            ),
             maxLength: 3000,
             minLines: 4,
             maxLines: 8,
@@ -184,11 +189,13 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           if (widget.editing == null && widget.group == null)
             DropdownButtonFormField<FeedVisibility>(
               initialValue: _visibility,
-              decoration: const InputDecoration(labelText: '공개 범위'),
+              decoration: InputDecoration(
+                labelText: AppCopy.text(context, '공개 범위'),
+              ),
               isExpanded: true,
               items: [
                 for (final value in FeedVisibility.values)
-                  DropdownMenuItem(value: value, child: Text(value.label)),
+                  DropdownMenuItem(value: value, child: UiText(value.label)),
               ],
               onChanged: _saving
                   ? null
@@ -206,11 +213,13 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             const SizedBox(height: 12),
             if (_groups case final groups?)
               if (groups.isEmpty)
-                note('모임 탭에서 모임에 가입하면 여기에 표시돼요.')
+                uiNote('모임 탭에서 모임에 가입하면 여기에 표시돼요.')
               else
                 DropdownButtonFormField<String>(
                   initialValue: _groupId,
-                  decoration: const InputDecoration(labelText: '공유할 모임'),
+                  decoration: InputDecoration(
+                    labelText: AppCopy.text(context, '공유할 모임'),
+                  ),
                   isExpanded: true,
                   items: [
                     for (final group in groups)
@@ -231,7 +240,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
               Text(message),
               TextButton(
                 onPressed: _loadGroups,
-                child: const Text('모임 다시 불러오기'),
+                child: const UiText('모임 다시 불러오기'),
               ),
             ] else
               const LinearProgressIndicator(),
@@ -251,8 +260,8 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
               FeedVisibility.public => Icons.public,
               _ => Icons.people_outline,
             }),
-            title: const Text('공개 범위'),
-            subtitle: Text(_audienceSummary),
+            title: const UiText('공개 범위'),
+            subtitle: UiText(_audienceSummary),
           ),
           FilledButton(
             onPressed:
@@ -262,7 +271,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
                         _groupId == null)
                 ? null
                 : _publish,
-            child: Text(
+            child: UiText(
               _saving
                   ? '저장 중'
                   : widget.editing == null

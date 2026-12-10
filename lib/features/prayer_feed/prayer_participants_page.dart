@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_member_page.dart';
@@ -106,11 +107,11 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
           const LinearProgressIndicator()
         else if (_error case final message?) ...[
           Text(message),
-          TextButton(onPressed: _load, child: const Text('다시 불러오기')),
+          TextButton(onPressed: _load, child: const UiText('다시 불러오기')),
         ] else if (_participants.isEmpty)
-          const Text('아직 기도 참여 기록이 없어요.')
+          const UiText('아직 기도 참여 기록이 없어요.')
         else if (_before != null)
-          TextButton(onPressed: _load, child: const Text('더 보기')),
+          TextButton(onPressed: _load, child: const UiText('더 보기')),
       ],
     ),
   );

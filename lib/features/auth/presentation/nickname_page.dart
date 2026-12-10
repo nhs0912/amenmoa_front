@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/localization/app_language.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/widgets/content_frame.dart';
 import '../domain/nickname_availability.dart';
@@ -242,7 +243,7 @@ class _NicknamePageState extends State<NicknamePage> {
             TextButton(
               key: const ValueKey('nickname-availability-retry'),
               onPressed: busy ? null : () => unawaited(_availability.retry()),
-              child: const Text('다시 확인'),
+              child: const UiText('다시 확인'),
             ),
         ],
       ),
@@ -256,7 +257,7 @@ class _NicknamePageState extends State<NicknamePage> {
     final busy = _saving || widget.signingOut;
     return Scaffold(
       key: const ValueKey('nickname-screen'),
-      appBar: widget.editing ? AppBar(title: const Text('프로필 수정')) : null,
+      appBar: widget.editing ? AppBar(title: const UiText('프로필 수정')) : null,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: Center(
@@ -276,7 +277,7 @@ class _NicknamePageState extends State<NicknamePage> {
                   child: BrandLogo(size: 64),
                 ),
                 const SizedBox(height: 28),
-                const Text(
+                const UiText(
                   '어떻게 불러드릴까요?',
                   style: TextStyle(
                     color: AppTheme.seedColor,
@@ -286,7 +287,7 @@ class _NicknamePageState extends State<NicknamePage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                const UiText(
                   '아멘모아에서 사용할 이름을 알려 주세요.',
                   style: TextStyle(color: Color(0xFF6C7E74), height: 1.7),
                 ),

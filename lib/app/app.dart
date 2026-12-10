@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -6,8 +8,10 @@ import '../features/auth/domain/nickname_availability.dart';
 import '../features/auth/domain/session_repository.dart';
 import '../features/auth/presentation/startup_gate.dart';
 import 'theme/app_theme.dart';
+import 'localization/app_language.dart';
+import 'web_safe_area.dart';
 
-class AmenMoaApp extends StatelessWidget {
+class AmenMoaApp extends StatefulWidget {
   const AmenMoaApp({
     super.key,
     this.sessionRepository = const UnconfiguredSessionRepository(),
@@ -24,19 +28,48 @@ class AmenMoaApp extends StatelessWidget {
   final Duration minimumSplashDuration;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: '아멘모아',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      supportedLocales: const [Locale('ko')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: StartupGate(
-        sessionRepository: sessionRepository,
-        emailAvailabilityChecker: emailAvailabilityChecker,
-        nicknameAvailabilityChecker: nicknameAvailabilityChecker,
-        minimumSplashDuration: minimumSplashDuration,
-      ),
-    );
+  State<AmenMoaApp> createState() => _AmenMoaAppState();
+}
+
+class _AmenMoaAppState extends State<AmenMoaApp> {
+  late final AppLanguage _language;
+
+  @override
+  void initState() {
+    super.initState();
+    _language = AppLanguage();
+    unawaited(_language.restore());
   }
+
+  @override
+  void dispose() {
+    _language.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AppLanguageScope(
+    notifier: _language,
+    child: ValueListenableBuilder<Locale>(
+      valueListenable: _language,
+      builder: (context, locale, _) => MaterialApp(
+        title: 'AmenMoa',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        locale: locale,
+        supportedLocales: AppLanguage.supported,
+        localizationsDelegates: const [
+          AppCopy.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        builder: (context, child) => WebSafeArea(child: child!),
+        home: StartupGate(
+          sessionRepository: widget.sessionRepository,
+          emailAvailabilityChecker: widget.emailAvailabilityChecker,
+          nicknameAvailabilityChecker: widget.nicknameAvailabilityChecker,
+          minimumSplashDuration: widget.minimumSplashDuration,
+        ),
+      ),
+    ),
+  );
 }

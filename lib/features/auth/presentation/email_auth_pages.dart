@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/localization/app_language.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/widgets/content_frame.dart';
 import '../domain/email_availability.dart';
@@ -95,7 +96,9 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
               ],
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(labelText: '이메일'),
+              decoration: InputDecoration(
+                labelText: AppCopy.text(context, '이메일'),
+              ),
               validator: validateEmail,
             ),
             const SizedBox(height: 16),
@@ -127,7 +130,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                   value == null || value.isEmpty ? '비밀번호를 입력해 주세요.' : null,
             ),
             const SizedBox(height: 14),
-            const Text(
+            const UiText(
               '로그인하면 다음에도 자동으로 로그인돼요.',
               style: TextStyle(color: _muted, height: 1.6),
             ),
@@ -156,7 +159,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                           ),
                         ),
                       ),
-                child: const Text('처음이신가요? 이메일로 가입'),
+                child: const UiText('처음이신가요? 이메일로 가입'),
               ),
             ],
           ],
@@ -343,7 +346,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
             TextButton(
               key: const ValueKey('email-availability-retry'),
               onPressed: _busy ? null : () => unawaited(_availability.retry()),
-              child: const Text('다시 확인'),
+              child: const UiText('다시 확인'),
             ),
         ],
       ),
@@ -522,7 +525,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
                         ),
                       ),
                     ),
-              child: const Text('이미 계정이 있나요? 이메일로 로그인'),
+              child: const UiText('이미 계정이 있나요? 이메일로 로그인'),
             ),
           ],
         ),
@@ -620,7 +623,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
       _pendingPassword = null;
       if (session.isValid) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('이메일 인증이 완료됐어요.')));
+            .showSnackBar(const SnackBar(content: UiText('이메일 인증이 완료됐어요.')));
       }
       widget.onAuthenticated(session);
     } catch (error) {
@@ -689,7 +692,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
               children: [
                 const Icon(Icons.mark_email_unread_outlined, size: 30),
                 const SizedBox(height: 14),
-                const Text(
+                const UiText(
                   '인증 메일을 보냈어요',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
@@ -703,7 +706,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
           ),
           const SizedBox(height: 24),
           if (_usesLink)
-            const Text(
+            const UiText(
               '휴대폰에서도 인증 링크를 열 수 있어요. 인증을 마치면 가입을 시작한 기기의 이 화면으로 돌아와 아래 버튼을 눌러 주세요.',
               style: TextStyle(
                 color: AppTheme.seedColor,
@@ -790,7 +793,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                       ),
                     ),
                   ),
-            child: const Text('이메일 주소 수정'),
+            child: const UiText('이메일 주소 수정'),
           ),
         ],
       ),
@@ -813,7 +816,7 @@ class _AuthPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final gutter = pageGutter(MediaQuery.sizeOf(context).width, wide: 24);
     return Scaffold(
-      appBar: AppBar(title: const Text('아멘모아')),
+      appBar: AppBar(title: const UiText('아멘모아')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

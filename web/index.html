@@ -46,13 +46,45 @@
   </script>
 
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#FAFBF6">
   <style>
     html, body { background-color: #FAFBF6; }
     html[data-prayer-timer], html[data-prayer-timer] body { background-color: #163F34; }
   </style>
   <script>
+    // Flutter replaces the viewport tag when it mounts the web view.
+    const preserveViewportFit = () => {
+      for (const meta of document.querySelectorAll('meta[name="viewport"]')) {
+        if (!meta.content.includes('viewport-fit=')) {
+          meta.content += ', viewport-fit=cover';
+        }
+      }
+    };
+    new MutationObserver(preserveViewportFit).observe(document.head, { childList: true });
+    window.amenmoaObserveSafeArea = (listener) => {
+      const probe = document.createElement('div');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:fixed;inset:0 auto auto 0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(probe);
+      const report = () => {
+        const style = getComputedStyle(probe);
+        listener(...['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].map(
+          property => Number.parseFloat(style[property]) || 0,
+        ));
+      };
+      const observer = new ResizeObserver(report);
+      observer.observe(probe, { box: 'border-box' });
+      window.addEventListener('resize', report);
+      window.visualViewport?.addEventListener('resize', report);
+      requestAnimationFrame(report);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener('resize', report);
+        window.visualViewport?.removeEventListener('resize', report);
+        probe.remove();
+      };
+    };
     window.amenmoaSetPrayerTabTitle = (label) => {
       document.title = label ? `${label} · 아멘모아` : '아멘모아 · AmenMoa';
     };

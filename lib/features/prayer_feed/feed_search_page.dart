@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import 'feed_connections_page.dart';
 import 'feed_member_page.dart';
@@ -79,7 +80,7 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('팔로우를 변경하지 못했어요.')));
+            .showSnackBar(const SnackBar(content: UiText('팔로우를 변경하지 못했어요.')));
       }
     } finally {
       if (mounted) setState(() => _updating.remove(member.id));
@@ -105,7 +106,7 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
         ),
         ListTile(
           leading: const Icon(Icons.group_add_outlined),
-          title: const Text('모임 만들기'),
+          title: const UiText('모임 만들기'),
           onTap: () async {
             final created = await showCreateGathering(
               context,
@@ -117,9 +118,9 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
           },
         ),
         if (_loading) const LinearProgressIndicator(),
-        if (_failed) const Text('검색 결과를 불러오지 못했어요.'),
+        if (_failed) const UiText('검색 결과를 불러오지 못했어요.'),
         if (_active && !_loading && !_failed && _members.isEmpty)
-          const Text('검색 결과가 없어요.'),
+          const UiText('검색 결과가 없어요.'),
         Expanded(
           child: ListView.builder(
             itemCount: _members.length,
@@ -147,7 +148,7 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
                   onPressed: _updating.contains(member.id)
                       ? null
                       : () => _follow(member),
-                  child: Text(member.followed ? '팔로잉' : '팔로우'),
+                  child: UiText(member.followed ? '팔로잉' : '팔로우'),
                 ),
               );
             },

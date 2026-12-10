@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/localization/app_language.dart';
 import '../domain/session_repository.dart';
 
 class SpringPasswordDialog extends StatefulWidget {
@@ -55,7 +56,7 @@ class _SpringPasswordDialogState extends State<SpringPasswordDialog> {
     canPop: !_saving,
     child: AlertDialog(
       scrollable: true,
-      title: const Text('이메일 로그인 비밀번호'),
+      title: const UiText('이메일 로그인 비밀번호'),
       content: Form(
         key: _form,
         child: Column(
@@ -113,11 +114,11 @@ class _SpringPasswordDialogState extends State<SpringPasswordDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('취소'),
+          child: const UiText('취소'),
         ),
         FilledButton(
           onPressed: _saving ? null : _submit,
-          child: Text(_saving ? '저장 중' : '저장'),
+          child: UiText(_saving ? '저장 중' : '저장'),
         ),
       ],
     ),

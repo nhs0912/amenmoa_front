@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'community_picker.dart';
@@ -111,16 +112,16 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('기도방을 삭제할까요?'),
+        title: const UiText('기도방을 삭제할까요?'),
         content: Text('${room.title} 방이 목록에서 사라지고 새로 참여할 수 없어요.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('취소'),
+            child: const UiText('취소'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('삭제'),
+            child: const UiText('삭제'),
           ),
         ],
       ),
@@ -202,11 +203,11 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
       children: [
         Row(
           children: [
-            Expanded(child: heading('기도방')),
+            Expanded(child: uiHeading('기도방')),
             FilledButton.tonalIcon(
               onPressed: _managing == null ? _edit : null,
               icon: const Icon(Icons.add),
-              label: const Text('기도방 만들기'),
+              label: const UiText('기도방 만들기'),
             ),
           ],
         ),
@@ -216,7 +217,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
             for (final filter in _RoomFilter.values)
               ChoiceChip(
                 selected: _filter == filter,
-                label: Text(filter.label),
+                label: UiText(filter.label),
                 onSelected: (_) => setState(() => _filter = filter),
               ),
           ],
@@ -250,10 +251,13 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                           onSelected: (action) =>
                               action == 'edit' ? _edit(room) : _delete(room),
                           itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'edit', child: Text('기도방 수정')),
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: UiText('기도방 수정'),
+                            ),
                             PopupMenuItem(
                               value: 'delete',
-                              child: Text('기도방 삭제'),
+                              child: UiText('기도방 삭제'),
                             ),
                           ],
                         ),
@@ -272,11 +276,17 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                     note('시작 ${_timeLabel(context, start)}'),
                   if (room.endsAt case final end?)
                     note('종료 ${_timeLabel(context, end)}'),
-                  if (room.open)
-                    TextButton(
-                      onPressed: _joining == null ? () => _join(room) : null,
-                      child: Text(_joining == room.id ? '참여 중' : '같이 기도하기'),
+                  if (room.open) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _joining == null ? () => _join(room) : null,
+                        icon: const Icon(Icons.volunteer_activism_outlined),
+                        label: UiText(_joining == room.id ? '참여 중' : '같이 기도하기'),
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -502,7 +512,9 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
             controller: _title,
             enabled: !_saving,
             maxLength: 80,
-            decoration: const InputDecoration(labelText: '기도방 이름'),
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '기도방 이름'),
+            ),
             validator: (value) =>
                 (value ?? '').trim().isEmpty ? '기도방 이름을 입력해 주세요.' : null,
           ),
@@ -511,14 +523,16 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
             onChanged: _saving
                 ? null
                 : (value) => setState(() => _goalRoom = value),
-            title: const Text('목표 시간 설정'),
+            title: const UiText('목표 시간 설정'),
           ),
           if (_goalRoom)
             TextFormField(
               controller: _goal,
               enabled: !_saving,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: '목표 시간 (분)'),
+              decoration: InputDecoration(
+                labelText: AppCopy.text(context, '목표 시간 (분)'),
+              ),
               validator: (value) {
                 final minutes = int.tryParse(value?.trim() ?? '');
                 return minutes == null || minutes < 1 || minutes > 1440
@@ -553,7 +567,7 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
                   onPressed: () => setState(
                     () => _availableGroups = widget.repository.loadGroups(),
                   ),
-                  child: const Text('모임 다시 불러오기'),
+                  child: const UiText('모임 다시 불러오기'),
                 );
               }
               final groups = snapshot.data;
@@ -574,7 +588,7 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
                       onPressed: _saving
                           ? null
                           : () => setState(() => _groups.removeAll(missing)),
-                      child: const Text('참여 중이 아닌 모임 선택 해제'),
+                      child: const UiText('참여 중이 아닌 모임 선택 해제'),
                     ),
                   for (final group in groups)
                     CheckboxListTile(

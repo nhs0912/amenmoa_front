@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../app/localization/app_language.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../prayer_feed/feed_member_page.dart';
 import '../prayer_feed/group_invitation_list.dart';
@@ -27,6 +28,22 @@ const sage = Color(0xFFE8EEDC);
 void openPage(BuildContext context, Widget child) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => child));
 }
+
+void openTopicPrayer(
+  BuildContext context,
+  PrayerStore store,
+  FeedTopic topic, {
+  VoidCallback? onSaved,
+}) => openPage(
+  context,
+  TimerPage(
+    store: store,
+    title: topic.title,
+    kind: topic.groupName == null ? '개인 기도' : '모임 기도',
+    topicId: topic.id,
+    onSaved: onSaved,
+  ),
+);
 
 const dailyPrayerGoals = [0, 5, 10, 15, 20, 30, 45, 60, 90];
 
@@ -365,6 +382,11 @@ String _newRecordId(DateTime time) =>
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 String durationLabel(int seconds) => '${seconds ~/ 60}분 ${seconds % 60}초';
+String prayerDurationText(BuildContext context, int seconds) => AppCopy.text(
+  context,
+  '{minutes}분 {seconds}초',
+  {'minutes': seconds ~/ 60, 'seconds': seconds % 60},
+);
 String clockLabel(int seconds) =>
     '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
 
@@ -374,11 +396,13 @@ class PageBody extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.titleAction,
+    this.translateTitle = true,
     required this.children,
   });
   final String title;
   final String? subtitle;
   final Widget? titleAction;
+  final bool translateTitle;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -392,7 +416,7 @@ class PageBody extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  title,
+                  translateTitle ? AppCopy.text(context, title) : title,
                   style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
@@ -456,10 +480,14 @@ Widget heading(String text) => Text(
 Widget primary(String label, VoidCallback action) => FilledButton(
   onPressed: action,
   style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-  child: Text(label),
+  child: UiText(label),
 );
 Widget note(String text) =>
     Text(text, style: const TextStyle(color: Color(0xFF6C7E74), height: 1.6));
+Widget uiHeading(String copy) =>
+    Builder(builder: (context) => heading(AppCopy.text(context, copy)));
+Widget uiNote(String copy) =>
+    Builder(builder: (context) => note(AppCopy.text(context, copy)));
 Widget metric(String value, String label) => Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
@@ -546,7 +574,7 @@ class GroupPage extends StatelessWidget {
               ],
             ),
           ),
-          heading('기도제목'),
+          uiHeading('기도제목'),
           ...store.topics.map(
             (t) => Paper(
               onTap: () => openPage(context, TopicPage(store: store, title: t)),
@@ -593,7 +621,7 @@ Future<String?> textDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('취소'),
+          child: const UiText('취소'),
         ),
         FilledButton(
           onPressed: () {
@@ -601,7 +629,7 @@ Future<String?> textDialog(
               Navigator.pop(context, controller.text.trim());
             }
           },
-          child: const Text('저장'),
+          child: const UiText('저장'),
         ),
       ],
     ),
@@ -674,7 +702,7 @@ class PrayerScreen extends StatelessWidget {
               size: 36,
             ),
             SizedBox(height: 24),
-            Text(
+            UiText(
               '오늘 기도 시작',
               style: TextStyle(
                 fontSize: 23,
@@ -683,7 +711,7 @@ class PrayerScreen extends StatelessWidget {
               ),
             ),
             SizedBox(height: 8),
-            Text(
+            UiText(
               '미리 담은 기도제목으로 마음을 모아요.',
               style: TextStyle(color: Colors.white70),
             ),
@@ -693,10 +721,10 @@ class PrayerScreen extends StatelessWidget {
       if (repository case final feed?)
         PrayerRoomDirectory(repository: feed, store: store)
       else
-        Paper(child: note('로그인하면 기도방을 만들고 함께 기도할 수 있어요.')),
+        Paper(child: uiNote('로그인하면 기도방을 만들고 함께 기도할 수 있어요.')),
       OutlinedButton(
         onPressed: onShareTopic ?? () => addTopic(context, store),
-        child: const Text('기도제목 나누기'),
+        child: const UiText('기도제목 나누기'),
       ),
     ],
   );
@@ -754,7 +782,7 @@ class _SetupPageState extends State<SetupPage> {
             await addTopic(context, widget.store);
             if (mounted) setState(() {});
           },
-          child: const Text('+ 기도제목 추가'),
+          child: const UiText('+ 기도제목 추가'),
         ),
         primary(
           '혼자 기도 시작',
@@ -863,7 +891,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
         });
         if (enable && !active) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('이 환경에서는 화면을 유지할 수 없어요.')),
+            const SnackBar(content: UiText('이 환경에서는 화면을 유지할 수 없어요.')),
           );
         }
       } else if (enable) {
@@ -1033,11 +1061,14 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
         content: Text(
           viewRecords == null
               ? '${durationLabel(entry.seconds)}의 기도를 기록했어요.'
-              : '오늘 기록에 저장됐어요.',
+              : AppCopy.text(context, '오늘 기록에 저장됐어요.'),
         ),
         action: viewRecords == null
             ? null
-            : SnackBarAction(label: '기록 보기', onPressed: viewRecords),
+            : SnackBarAction(
+                label: AppCopy.text(context, '기록 보기'),
+                onPressed: viewRecords,
+              ),
       ),
     );
   }
@@ -1074,7 +1105,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                         size: 18,
                         color: _keepScreenOn ? forest : Colors.white,
                       ),
-                      label: Text(
+                      label: UiText(
                         '화면 유지',
                         style: TextStyle(
                           color: _keepScreenOn ? forest : Colors.white,
@@ -1090,7 +1121,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                           : (value) => unawaited(_setKeepScreenOn(value)),
                     ),
                   ),
-                  Text(
+                  UiText(
                     widget.kind,
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white70),
@@ -1119,7 +1150,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                       ),
                       child: Column(
                         children: [
-                          Text(
+                          UiText(
                             clock.goal == null ? '나의 기도 시간' : '남은 기도 시간',
                             style: const TextStyle(color: Colors.white70),
                           ),
@@ -1135,7 +1166,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          Text(
+                          UiText(
                             clock.goalReached
                                 ? '목표 시간 완료'
                                 : (clock.running ? '기도 중' : '잠시 쉬는 중'),
@@ -1146,26 +1177,26 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                     ),
                   ),
                   SizedBox(height: sectionGap),
-                  const Text(
+                  const UiText(
                     '오늘의 기도에 마음을 모아요.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white70),
                   ),
                   SizedBox(height: sectionGap),
                   if (clock.goalReached && completed == null)
-                    const Text(
+                    const UiText(
                       '목표에 도달했어요. 5초 뒤 자동으로 저장합니다.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white),
                     ),
                   if (_backupFailed)
-                    const Text(
+                    const UiText(
                       '이 기기에 임시 저장하지 못했어요.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white),
                     ),
                   if (awaitingConfirmation)
-                    const Text(
+                    const UiText(
                       '아직 기도 중인가요? 30분이 지나 타이머를 잠시 멈췄어요.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white),
@@ -1177,7 +1208,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                     onPressed: completed != null || clock.goalReached
                         ? null
                         : _togglePause,
-                    child: Text(clock.running ? '일시정지' : '기도 이어가기'),
+                    child: UiText(clock.running ? '일시정지' : '기도 이어가기'),
                   ),
                   const SizedBox(height: 12),
                   FilledButton(
@@ -1187,7 +1218,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                       minimumSize: const Size(double.infinity, 52),
                     ),
                     onPressed: finishing ? null : finish,
-                    child: Text(
+                    child: UiText(
                       finishing
                           ? '기록하는 중'
                           : completed == null
@@ -1215,12 +1246,12 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                     ),
                   const SizedBox(height: 16),
                   if (widget.topicId != null)
-                    const Text(
+                    const UiText(
                       '기도를 마치면 참여자 목록과 총 기도 시간에 반영돼요.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white70),
                     ),
-                  const Text(
+                  const UiText(
                     '기도 중에는 진행 시간을 임시 저장해요. 같은 기기에서 다시 열면 기록을 복구할 수 있어요.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white60, fontSize: 12),
@@ -1253,7 +1284,7 @@ class RoomsPage extends StatelessWidget {
                 const Chip(label: Text('예시 기도방')),
                 heading(t),
                 const SizedBox(height: 8),
-                note('이 제목을 담아 개인 기도를 시작할 수 있어요.'),
+                uiNote('이 제목을 담아 개인 기도를 시작할 수 있어요.'),
                 const SizedBox(height: 12),
                 primary(
                   '이 제목으로 혼자 기도',
@@ -1506,19 +1537,28 @@ class _RecordsScreenState extends State<RecordsScreen> {
     _selectedDay = day;
   });
 
-  static String _totalDuration(int seconds) {
+  static String _totalDuration(BuildContext context, int seconds) {
     final hours = seconds ~/ 3600;
     return hours == 0
-        ? durationLabel(seconds)
+        ? prayerDurationText(context, seconds)
+        : AppCopy.isEnglish(context)
+        ? '${hours}h ${prayerDurationText(context, seconds % 3600)}'
         : '$hours시간 ${durationLabel(seconds % 3600)}';
   }
 
-  String _periodLabel(({DateTime start, DateTime end})? range) {
-    if (range == null) return '지금까지 쌓인 나의 기도';
+  String _periodLabel(
+    BuildContext context,
+    ({DateTime start, DateTime end})? range,
+  ) {
+    if (range == null) return AppCopy.text(context, '지금까지 쌓인 나의 기도');
     final start = range.start;
-    if (_period == _PrayerSummaryPeriod.year) return '${start.year}년';
+    if (_period == _PrayerSummaryPeriod.year) {
+      return AppCopy.text(context, '{year}년', {'year': start.year});
+    }
     if (_period == _PrayerSummaryPeriod.month) {
-      return '${start.year}년 ${start.month}월';
+      return AppCopy.isEnglish(context)
+          ? MaterialLocalizations.of(context).formatMonthYear(start)
+          : '${start.year}년 ${start.month}월';
     }
     final end = DateTime(range.end.year, range.end.month, range.end.day - 1);
     final endYear = end.year == start.year ? '' : '${end.year}. ';
@@ -1581,7 +1621,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 ),
                 segments: [
                   for (final period in _PrayerSummaryPeriod.values)
-                    ButtonSegment(value: period, label: Text(period.label)),
+                    ButtonSegment(value: period, label: UiText(period.label)),
                 ],
                 selected: {_period},
                 onSelectionChanged: (periods) =>
@@ -1592,7 +1632,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 children: [
                   if (range != null)
                     IconButton(
-                      tooltip: '이전 기간',
+                      tooltip: AppCopy.text(context, '이전 기간'),
                       icon: const Icon(Icons.chevron_left),
                       onPressed: () {
                         final day = DateTime(
@@ -1605,7 +1645,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                     ),
                   Expanded(
                     child: Text(
-                      _periodLabel(range),
+                      _periodLabel(context, range),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.labelLarge
                           ?.copyWith(color: forest),
@@ -1613,7 +1653,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   ),
                   if (range != null)
                     IconButton(
-                      tooltip: '다음 기간',
+                      tooltip: AppCopy.text(context, '다음 기간'),
                       icon: const Icon(Icons.chevron_right),
                       onPressed: range.end.isAfter(today)
                           ? null
@@ -1626,14 +1666,17 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 ],
               ),
               Text(
-                _totalDuration(seconds),
+                _totalDuration(context, seconds),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineMedium
                     ?.copyWith(color: forest, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(
-                '$recordCount회 기록 · ${periodDays.length}일 기도',
+                AppCopy.text(context, '{count}회 기록 · {days}일 기도', {
+                  'count': recordCount,
+                  'days': periodDays.length,
+                }),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(color: forest),
@@ -1652,7 +1695,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   onPressed: widget.store.recordsLoading
                       ? null
                       : widget.store.refreshRecords,
-                  child: const Text('기도 기록 동기화 다시 시도'),
+                  child: const UiText('기도 기록 동기화 다시 시도'),
                 ),
               ],
             ),
@@ -1660,7 +1703,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
         Row(
           children: [
             IconButton(
-              tooltip: '이전 달',
+              tooltip: AppCopy.text(context, '이전 달'),
               onPressed: () => setState(() {
                 _month = DateTime(month.year, month.month - 1);
                 _selectedDay = null;
@@ -1670,23 +1713,30 @@ class _RecordsScreenState extends State<RecordsScreen> {
             Expanded(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: heading('${month.year}년 ${month.month}월'),
+                child: heading(
+                  AppCopy.isEnglish(context)
+                      ? MaterialLocalizations.of(context).formatMonthYear(month)
+                      : '${month.year}년 ${month.month}월',
+                ),
               ),
             ),
             IconButton(
-              tooltip: '다음 달',
+              tooltip: AppCopy.text(context, '다음 달'),
               onPressed: () => setState(() {
                 _month = DateTime(month.year, month.month + 1);
                 _selectedDay = null;
               }),
               icon: const Icon(Icons.chevron_right),
             ),
-            TextButton(onPressed: _showToday, child: const Text('오늘')),
+            TextButton(onPressed: _showToday, child: const UiText('오늘')),
           ],
         ),
         Row(
           children: [
-            for (final d in ['일', '월', '화', '수', '목', '금', '토'])
+            for (final d
+                in AppCopy.isEnglish(context)
+                    ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+                    : ['일', '월', '화', '수', '목', '금', '토'])
               Expanded(child: Center(child: Text(d))),
           ],
         ),
@@ -1779,18 +1829,25 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 )
               : null,
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('직접 기도 기록'),
+          label: const UiText('직접 기도 기록'),
         ),
-        if (!canRecordSelectedDay) note('2020년부터 오늘까지의 날짜에 기록할 수 있어요.'),
+        if (!canRecordSelectedDay) uiNote('2020년부터 오늘까지의 날짜에 기록할 수 있어요.'),
         heading(
-          selectedDay == null
-              ? '${month.month}월의 기도'
-              : '${selectedDay.month}월 ${selectedDay.day}일의 기도',
+          AppCopy.isEnglish(context)
+              ? AppCopy.text(context, '{date}의 기도', {
+                  'date': selectedDay == null
+                      ? MaterialLocalizations.of(context).formatMonthYear(month)
+                      : MaterialLocalizations.of(context)
+                            .formatMediumDate(selectedDay),
+                })
+              : (selectedDay == null
+                    ? '${month.month}월의 기도'
+                    : '${selectedDay.month}월 ${selectedDay.day}일의 기도'),
         ),
         if (entries.isEmpty &&
             !widget.store.recordsLoading &&
             widget.store.recordError == null)
-          const Paper(child: Text('선택한 날짜에 기도 기록이 없어요.')),
+          const Paper(child: UiText('선택한 날짜에 기도 기록이 없어요.')),
         for (final entry in entries)
           Paper(
             onTap: () => openPage(
@@ -1804,7 +1861,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       heading(entry.title),
-                      note('${entry.kind} · ${durationLabel(entry.seconds)}'),
+                      note(
+                        '${AppCopy.text(context, entry.kind)} · ${prayerDurationText(context, entry.seconds)}',
+                      ),
                     ],
                   ),
                 ),
@@ -1834,16 +1893,16 @@ class _PrayerRecordDetailsState extends State<_PrayerRecordDetails> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('이 기록을 삭제할까요?'),
-        content: const Text('삭제하면 누적 기도 시간에도 반영돼요.'),
+        title: const UiText('이 기록을 삭제할까요?'),
+        content: const UiText('삭제하면 누적 기도 시간에도 반영돼요.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('취소'),
+            child: const UiText('취소'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('삭제'),
+            child: const UiText('삭제'),
           ),
         ],
       ),
@@ -1882,22 +1941,24 @@ class _PrayerRecordDetailsState extends State<_PrayerRecordDetails> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                note('기도 시간'),
-                heading(durationLabel(entry.seconds)),
+                uiNote('기도 시간'),
+                heading(prayerDurationText(context, entry.seconds)),
                 const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.calendar_today_outlined),
-                  title: const Text('기도한 날짜'),
+                  title: const UiText('기도한 날짜'),
                   subtitle: Text(
-                    '${day.year}년 ${day.month}월 ${day.day}일 · $time',
+                    AppCopy.isEnglish(context)
+                        ? '${MaterialLocalizations.of(context).formatFullDate(day)} · $time'
+                        : '${day.year}년 ${day.month}월 ${day.day}일 · $time',
                   ),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.volunteer_activism_outlined),
-                  title: const Text('기도 방식'),
-                  subtitle: Text(entry.kind),
+                  title: const UiText('기도 방식'),
+                  subtitle: UiText(entry.kind),
                 ),
               ],
             ),
@@ -1906,13 +1967,13 @@ class _PrayerRecordDetailsState extends State<_PrayerRecordDetails> {
             Paper(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [heading('기도 메모'), SelectableText(entry.note)],
+                children: [uiHeading('기도 메모'), SelectableText(entry.note)],
               ),
             ),
           TextButton.icon(
             onPressed: _deleting ? null : _delete,
             icon: const Icon(Icons.delete_outline),
-            label: const Text('기록 삭제'),
+            label: const UiText('기록 삭제'),
           ),
         ],
       ),
@@ -1959,7 +2020,9 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
         children: [
           TextFormField(
             controller: title,
-            decoration: const InputDecoration(labelText: '기도제목'),
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '기도제목'),
+            ),
             validator: (v) {
               final value = v?.trim() ?? '';
               if (value.isEmpty) return '기도제목을 입력해 주세요.';
@@ -1969,7 +2032,9 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
           TextFormField(
             controller: minutes,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: '기도 시간 (분)'),
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '기도 시간 (분)'),
+            ),
             validator: (v) {
               final n = int.tryParse(v ?? '');
               return n == null || n < 1 || n > 1440
@@ -1978,7 +2043,7 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
             },
           ),
           ListTile(
-            title: const Text('기도한 날짜'),
+            title: const UiText('기도한 날짜'),
             subtitle: Text('${date.year}.${date.month}.${date.day}'),
             trailing: const Icon(Icons.calendar_month_outlined),
             onTap: () async {
@@ -1995,7 +2060,9 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
             controller: memo,
             minLines: 3,
             maxLines: 6,
-            decoration: const InputDecoration(labelText: '기도 메모 (선택)'),
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '기도 메모 (선택)'),
+            ),
             validator: (v) => (v?.trim().length ?? 0) > 50000
                 ? '기도 메모는 50,000자 이내로 입력해 주세요.'
                 : null,
@@ -2040,7 +2107,7 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
                       });
                     }
                   },
-            child: Text(saving ? '저장 중' : '기록 저장'),
+            child: UiText(saving ? '저장 중' : '기록 저장'),
           ),
         ],
       ),
@@ -2078,7 +2145,7 @@ class ProfileScreen extends StatelessWidget {
     title: '내 프로필',
     titleAction: TextButton.icon(
       icon: const Icon(Icons.settings_outlined),
-      label: const Text('설정'),
+      label: const UiText('설정'),
       onPressed: () => openPage(
         context,
         _SettingsPage(
@@ -2134,17 +2201,18 @@ class ProfileScreen extends StatelessWidget {
       if (feedRepository case final repository?)
         OwnFeedProfile(
           repository: repository,
+          store: store,
           nameDisplay: store.feedNameDisplay,
         )
       else ...[
-        heading('내 기도제목'),
-        note('로그인하면 내가 올린 기도제목을 볼 수 있어요.'),
+        uiHeading('내 기도제목'),
+        uiNote('로그인하면 내가 올린 기도제목을 볼 수 있어요.'),
       ],
       if (onEditSpringPassword != null)
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.lock_outline),
-          title: const Text('이메일 로그인 비밀번호'),
+          title: const UiText('이메일 로그인 비밀번호'),
           trailing: const Icon(Icons.chevron_right),
           onTap: signingOut ? null : onEditSpringPassword,
         ),
@@ -2152,7 +2220,7 @@ class ProfileScreen extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onExitToLogin,
           icon: const Icon(Icons.login),
-          label: const Text('로그인 화면으로'),
+          label: const UiText('로그인 화면으로'),
         ),
       Paper(
         color: sage,
@@ -2187,7 +2255,7 @@ class _SettingsPageState extends State<_SettingsPage> {
     final saved = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('현재 지역'),
+        title: const UiText('현재 지역'),
         content: TextFormField(
           initialValue: region,
           maxLength: 40,
@@ -2199,11 +2267,11 @@ class _SettingsPageState extends State<_SettingsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('취소'),
+            child: const UiText('취소'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, region.trim()),
-            child: const Text('저장'),
+            child: const UiText('저장'),
           ),
         ],
       ),
@@ -2238,18 +2306,25 @@ class _SettingsPageState extends State<_SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
           children: [
+            const AppLanguagePicker(),
+            const SizedBox(height: 12),
             if (widget.onEditProfile != null)
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('User name 및 Name 변경'),
+                title: const UiText('User name 및 Name 변경'),
                 onTap: widget.onEditProfile,
               ),
             DropdownButtonFormField<FeedNameDisplay>(
               initialValue: widget.store.feedNameDisplay,
-              decoration: const InputDecoration(labelText: '피드에 표시할 이름'),
+              decoration: InputDecoration(
+                labelText: AppCopy.text(context, '피드에 표시할 이름'),
+              ),
               items: [
                 for (final display in FeedNameDisplay.values)
-                  DropdownMenuItem(value: display, child: Text(display.label)),
+                  DropdownMenuItem(
+                    value: display,
+                    child: UiText(display.label),
+                  ),
               ],
               onChanged: (display) {
                 if (display == null) return;
@@ -2260,20 +2335,20 @@ class _SettingsPageState extends State<_SettingsPage> {
             const SizedBox(height: 12),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('모임 알림 수신 선호'),
-              subtitle: const Text('기기에 선호만 저장 · 알림 전송 연결 전'),
+              title: const UiText('모임 알림 수신 선호'),
+              subtitle: const UiText('기기에 선호만 저장 · 알림 전송 연결 전'),
               value: widget.store.reminders,
               onChanged: (v) {
                 widget.store.reminders = v;
                 unawaited(widget.store.save());
               },
             ),
-            heading('글씨 크기'),
+            uiHeading('글씨 크기'),
             SegmentedButton<double>(
               segments: const [
-                ButtonSegment(value: 1, label: Text('기본')),
-                ButtonSegment(value: 1.2, label: Text('크게')),
-                ButtonSegment(value: 1.4, label: Text('더 크게')),
+                ButtonSegment(value: 1, label: UiText('기본')),
+                ButtonSegment(value: 1.2, label: UiText('크게')),
+                ButtonSegment(value: 1.4, label: UiText('더 크게')),
               ],
               selected: {widget.store.textScale},
               onSelectionChanged: (v) {
@@ -2282,15 +2357,17 @@ class _SettingsPageState extends State<_SettingsPage> {
               },
             ),
             const SizedBox(height: 24),
-            heading('지역과 하루 집계'),
+            uiHeading('지역과 하루 집계'),
             const SizedBox(height: 12),
             DropdownButtonFormField<PrayerDayBasis>(
               isExpanded: true,
-              decoration: const InputDecoration(labelText: '지역 기준'),
+              decoration: InputDecoration(
+                labelText: AppCopy.text(context, '지역 기준'),
+              ),
               initialValue: widget.store.prayerDayBasis,
               items: [
                 for (final basis in PrayerDayBasis.values)
-                  DropdownMenuItem(value: basis, child: Text(basis.label)),
+                  DropdownMenuItem(value: basis, child: UiText(basis.label)),
               ],
               onChanged: (basis) {
                 if (basis == null) return;
@@ -2300,7 +2377,7 @@ class _SettingsPageState extends State<_SettingsPage> {
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('현재 지역'),
+              title: const UiText('현재 지역'),
               subtitle: Text(
                 widget.store.currentRegion.isEmpty
                     ? '직접 입력 · 이 기기에만 저장'
@@ -2312,13 +2389,18 @@ class _SettingsPageState extends State<_SettingsPage> {
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
               isExpanded: true,
-              decoration: const InputDecoration(labelText: '하루 기도 목표'),
+              decoration: InputDecoration(
+                labelText: AppCopy.text(context, '하루 기도 목표'),
+              ),
               initialValue: widget.store.dailyPrayerGoalMinutes,
               items: [
                 for (final minutes in dailyPrayerGoals)
                   DropdownMenuItem(
                     value: minutes,
-                    child: Text(minutes == 0 ? '설정 안 함' : '$minutes분'),
+                    child: UiText(
+                      minutes == 0 ? '설정 안 함' : '{minutes}분',
+                      values: {'minutes': minutes},
+                    ),
                   ),
               ],
               onChanged: (minutes) {
@@ -2328,18 +2410,18 @@ class _SettingsPageState extends State<_SettingsPage> {
               },
             ),
             const SizedBox(height: 24),
-            heading('기도 타이머'),
+            uiHeading('기도 타이머'),
             Align(
               alignment: Alignment.centerLeft,
               child: SegmentedButton<PrayerTimerMode>(
                 segments: const [
                   ButtonSegment(
                     value: PrayerTimerMode.countUp,
-                    label: Text('경과 시간'),
+                    label: UiText('경과 시간'),
                   ),
                   ButtonSegment(
                     value: PrayerTimerMode.countDown,
-                    label: Text('남은 시간'),
+                    label: UiText('남은 시간'),
                   ),
                 ],
                 selected: {widget.store.prayerTimerMode},
@@ -2352,13 +2434,18 @@ class _SettingsPageState extends State<_SettingsPage> {
             if (widget.store.prayerTimerMode == PrayerTimerMode.countDown) ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
-                decoration: const InputDecoration(labelText: '목표 시간'),
+                decoration: InputDecoration(
+                  labelText: AppCopy.text(context, '목표 시간'),
+                ),
                 initialValue: widget.store.prayerTimerGoalMinutes,
                 items: prayerTimerGoals
                     .map(
                       (minutes) => DropdownMenuItem(
                         value: minutes,
-                        child: Text('$minutes분'),
+                        child: UiText(
+                          '{minutes}분',
+                          values: {'minutes': minutes},
+                        ),
                       ),
                     )
                     .toList(),
@@ -2372,7 +2459,7 @@ class _SettingsPageState extends State<_SettingsPage> {
             if (PrayerLiveActivity.supportsPlatform)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('잠금 화면에 기도 타이머 표시'),
+                title: const UiText('잠금 화면에 기도 타이머 표시'),
                 subtitle: Text(
                   PrayerLiveActivity.supportsActions
                       ? '알림을 허용하면 잠금 화면과 알림창에서 사용할 수 있어요.'
@@ -2389,7 +2476,7 @@ class _SettingsPageState extends State<_SettingsPage> {
               OutlinedButton.icon(
                 onPressed: _signingOut ? null : _signOut,
                 icon: const Icon(Icons.logout),
-                label: Text(_signingOut ? '로그아웃 중' : '로그아웃'),
+                label: UiText(_signingOut ? '로그아웃 중' : '로그아웃'),
               ),
             ],
           ],
@@ -2413,19 +2500,29 @@ class NotificationsPage extends StatelessWidget {
         if (repository case final feed?)
           GroupInvitationList(repository: feed, onChanged: onChanged)
         else
-          const Paper(child: Text('로그인하면 모임 초대를 확인할 수 있어요.')),
+          const Paper(child: UiText('로그인하면 모임 초대를 확인할 수 있어요.')),
       ],
     ),
   );
 }
 
 class DetailScaffold extends StatelessWidget {
-  const DetailScaffold({super.key, required this.title, required this.child});
+  const DetailScaffold({
+    super.key,
+    required this.title,
+    required this.child,
+    this.translateTitle = true,
+  });
   final String title;
   final Widget child;
+  final bool translateTitle;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title)),
+    appBar: AppBar(
+      title: Text(translateTitle ? AppCopy.text(context, title) : title),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      surfaceTintColor: Colors.transparent,
+    ),
     body: SafeArea(child: ContentFrame(child: child)),
   );
 }

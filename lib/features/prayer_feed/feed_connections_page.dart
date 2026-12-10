@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'community_picker.dart';
@@ -99,7 +100,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('취소'),
+            child: const UiText('취소'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
@@ -151,18 +152,19 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('닫기'),
+            child: const UiText('닫기'),
           ),
           FilledButton.icon(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: group.inviteCode!));
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('초대 코드를 복사했어요.')));
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: UiText('초대 코드를 복사했어요.')));
               Navigator.pop(context);
             },
             icon: const Icon(Icons.copy),
-            label: const Text('복사'),
+            label: const UiText('복사'),
           ),
         ],
       ),
@@ -173,6 +175,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
     context,
     DetailScaffold(
       title: group.name,
+      translateTitle: false,
       child: HomeFeedPage(
         repository: _repository,
         store: widget.store,
@@ -192,12 +195,12 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
           Text(message),
           TextButton(
             onPressed: busy ? null : _load,
-            child: const Text('다시 불러오기'),
+            child: const UiText('다시 불러오기'),
           ),
         ],
-        heading('가입한 모임'),
+        uiHeading('가입한 모임'),
         if (_groups.isEmpty && !_loading && _error == null)
-          note('모임을 만들거나 초대 코드로 가입해 보세요.'),
+          uiNote('모임을 만들거나 초대 코드로 가입해 보세요.'),
         for (final group in _groups)
           Paper(
             child: ListTile(
@@ -207,7 +210,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                 child: Icon(group.public ? Icons.public : Icons.lock_outline),
               ),
               title: Text(group.name),
-              subtitle: Text(group.public ? '공개 · 모임 피드' : '비공개 · 모임 피드'),
+              subtitle: UiText(group.public ? '공개 · 모임 피드' : '비공개 · 모임 피드'),
               onTap: busy ? null : () => _openGroup(group),
               trailing: group.inviteCode == null
                   ? IconButton(
@@ -240,7 +243,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                       itemBuilder: (_) => [
                         const PopupMenuItem(
                           value: false,
-                          child: Text('모임 초대 코드'),
+                          child: UiText('모임 초대 코드'),
                         ),
                         PopupMenuItem(
                           value: true,
@@ -265,7 +268,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                       if (mounted && created == true) await _load();
                     },
               icon: const Icon(Icons.add),
-              label: const Text('모임 만들기'),
+              label: const UiText('모임 만들기'),
             ),
             OutlinedButton.icon(
               onPressed: busy
@@ -277,16 +280,16 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                       maxLength: 32,
                     ),
               icon: const Icon(Icons.vpn_key_outlined),
-              label: const Text('초대 코드로 가입'),
+              label: const UiText('초대 코드로 가입'),
             ),
           ],
         ),
         const Divider(),
-        heading('초대 받은 모임'),
+        uiHeading('초대 받은 모임'),
         GroupInvitationList(repository: _repository, onChanged: _load),
-        heading('공개 모임 둘러보기'),
+        uiHeading('공개 모임 둘러보기'),
         if (_discover.isEmpty && !_loading && _error == null)
-          note('아직 가입할 수 있는 공개 모임이 없어요.'),
+          uiNote('아직 가입할 수 있는 공개 모임이 없어요.'),
         for (final group in _discover)
           Paper(
             child: ListTile(
@@ -301,7 +304,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                         '가입',
                         () => _repository.joinPublicGroup(group.id),
                       ),
-                child: const Text('가입'),
+                child: const UiText('가입'),
               ),
             ),
           ),
@@ -366,7 +369,7 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
     actions: [
       TextButton(
         onPressed: _sending ? null : () => Navigator.pop(context),
-        child: const Text('취소'),
+        child: const UiText('취소'),
       ),
       FilledButton(
         onPressed: _sending || _value.trim().isEmpty ? null : _submit,
@@ -437,14 +440,16 @@ class _CreateGatheringPageState extends State<_CreateGatheringPage> {
             controller: _name,
             enabled: !_saving,
             maxLength: 60,
-            decoration: const InputDecoration(labelText: '모임 이름'),
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '모임 이름'),
+            ),
             validator: (value) =>
                 (value ?? '').trim().isEmpty ? '모임 이름을 입력해 주세요.' : null,
           ),
           SwitchListTile(
             value: _public,
             secondary: Icon(_public ? Icons.public : Icons.lock_outline),
-            title: Text(_public ? '공개 모임' : '비공개 모임'),
+            title: UiText(_public ? '공개 모임' : '비공개 모임'),
             subtitle: Text(
               _public ? '누구나 찾아보고 가입할 수 있어요.' : '초대받거나 초대 코드가 있는 사람만 가입해요.',
             ),
@@ -455,7 +460,7 @@ class _CreateGatheringPageState extends State<_CreateGatheringPage> {
           ListTile(
             leading: const Icon(Icons.person_add_alt),
             title: Text(selectedPeopleLabel(_selected)),
-            subtitle: const Text('초대할 친구 선택 · 선택 사항'),
+            subtitle: const UiText('초대할 친구 선택 · 선택 사항'),
             onTap: _saving
                 ? null
                 : () async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'prayer_feed.dart';
@@ -54,12 +55,12 @@ class _GroupInvitationListState extends State<GroupInvitationList> {
           onPressed: () => setState(
             () => _invitations = widget.repository.loadInvitations(),
           ),
-          child: const Text('초대 다시 불러오기'),
+          child: const UiText('초대 다시 불러오기'),
         );
       }
       final invites = snapshot.data;
       if (invites == null) return const LinearProgressIndicator();
-      if (invites.isEmpty) return note('받은 모임 초대가 없어요.');
+      if (invites.isEmpty) return uiNote('받은 모임 초대가 없어요.');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -79,13 +80,13 @@ class _GroupInvitationListState extends State<GroupInvitationList> {
                           onPressed: _pending.contains(invite.id)
                               ? null
                               : () => _decide(invite, true),
-                          child: const Text('수락'),
+                          child: const UiText('수락'),
                         ),
                         TextButton(
                           onPressed: _pending.contains(invite.id)
                               ? null
                               : () => _decide(invite, false),
-                          child: const Text('거절'),
+                          child: const UiText('거절'),
                         ),
                       ],
                     ),

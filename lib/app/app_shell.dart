@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'localization/app_language.dart';
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/experience/experience.dart';
 import '../features/prayer_feed/feed_connections_page.dart';
@@ -244,59 +245,64 @@ class _AppShellState extends State<AppShell> {
 
     final header = SizedBox(
       height: kToolbarHeight,
-      child: AppBar(
-        primary: false,
-        title: const Row(
-          children: [
-            BrandLogo(size: 28),
-            SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                '아멘모아',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w800),
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: AppBar(
+          primary: false,
+          surfaceTintColor: Colors.transparent,
+          title: const Row(
+            children: [
+              BrandLogo(size: 28),
+              SizedBox(width: 10),
+              Flexible(
+                child: UiText(
+                  '아멘모아',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            if (widget.feedRepository case final repository?)
+              IconButton(
+                tooltip: AppCopy.text(context, '검색'),
+                icon: const Icon(Icons.search),
+                onPressed: () async {
+                  final created = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => FeedSearchPage(repository: repository),
+                    ),
+                  );
+                  if (mounted && created == true) {
+                    setState(() => _gatheringGeneration++);
+                    _select(1);
+                  }
+                },
+              ),
+            IconButton(
+              tooltip: AppCopy.text(context, '알림'),
+              onPressed: () => openPage(
+                context,
+                NotificationsPage(
+                  repository: widget.feedRepository,
+                  onChanged: () {
+                    if (!mounted) return;
+                    setState(() => _gatheringGeneration++);
+                    unawaited(_refreshInvites());
+                  },
+                ),
+              ),
+              icon: Badge(
+                isLabelVisible: _pendingInvites > 0,
+                label: Text('$_pendingInvites'),
+                child: const Icon(Icons.notifications_none),
               ),
             ),
           ],
         ),
-        actions: [
-          if (widget.feedRepository case final repository?)
-            IconButton(
-              tooltip: '검색',
-              icon: const Icon(Icons.search),
-              onPressed: () async {
-                final created = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) => FeedSearchPage(repository: repository),
-                  ),
-                );
-                if (mounted && created == true) {
-                  setState(() => _gatheringGeneration++);
-                  _select(1);
-                }
-              },
-            ),
-          IconButton(
-            tooltip: '알림',
-            onPressed: () => openPage(
-              context,
-              NotificationsPage(
-                repository: widget.feedRepository,
-                onChanged: () {
-                  if (!mounted) return;
-                  setState(() => _gatheringGeneration++);
-                  unawaited(_refreshInvites());
-                },
-              ),
-            ),
-            icon: Badge(
-              isLabelVisible: _pendingInvites > 0,
-              label: Text('$_pendingInvites'),
-              child: const Icon(Icons.notifications_none),
-            ),
-          ),
-        ],
       ),
     );
     final content = SafeArea(
@@ -315,7 +321,7 @@ class _AppShellState extends State<AppShell> {
                 for (final destination in _destinations)
                   NavigationRailDestination(
                     icon: destination.icon,
-                    label: Text(destination.label),
+                    label: UiText(destination.label),
                   ),
               ],
             )
@@ -362,7 +368,13 @@ class _AppShellState extends State<AppShell> {
                   height: size.width < 600 ? 68 : null,
                   selectedIndex: selected,
                   onDestinationSelected: _select,
-                  destinations: _destinations,
+                  destinations: [
+                    for (final destination in _destinations)
+                      NavigationDestination(
+                        icon: destination.icon,
+                        label: AppCopy.text(context, destination.label),
+                      ),
+                  ],
                 ),
               ),
           ],

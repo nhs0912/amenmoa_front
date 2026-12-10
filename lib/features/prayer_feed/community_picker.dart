@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import 'prayer_feed.dart';
 
@@ -109,7 +110,7 @@ class _CommunityPickerState extends State<_CommunityPicker> {
           child: ListView(
             children: [
               if (!_loading && _matches.isEmpty && _error == null)
-                const ListTile(title: Text('User name을 입력해 친구를 찾아보세요.')),
+                const ListTile(title: UiText('User name을 입력해 친구를 찾아보세요.')),
               for (final member in {..._selected, ..._matches}.entries)
                 CheckboxListTile(
                   title: Text('@${member.value}'),

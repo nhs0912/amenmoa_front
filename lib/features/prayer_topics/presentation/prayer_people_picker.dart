@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../app/localization/app_language.dart';
 import '../data/prayer_topic_repository.dart';
 import '../domain/prayer_topic.dart';
 
@@ -369,7 +370,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
       return _status(
         Icons.cloud_off_outlined,
         _error!,
-        action: OutlinedButton(onPressed: _retry, child: const Text('다시 시도')),
+        action: OutlinedButton(onPressed: _retry, child: const UiText('다시 시도')),
       );
     }
     if (_canAddName) {

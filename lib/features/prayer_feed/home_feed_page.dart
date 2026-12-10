@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/localization/app_language.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
@@ -282,16 +283,16 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('기도제목을 삭제할까요?'),
+            title: const UiText('기도제목을 삭제할까요?'),
             content: Text(topic.title),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('취소'),
+                child: const UiText('취소'),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('삭제'),
+                child: const UiText('삭제'),
               ),
             ],
           ),
@@ -366,7 +367,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
             required bool canSave,
           }) => AlertDialog(
             scrollable: true,
-            title: const Text('공개 범위 변경'),
+            title: const UiText('공개 범위 변경'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,13 +385,13 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 ),
                 ?groupPicker,
                 if (visibility != FeedVisibility.private)
-                  note('기존 댓글과 기도 참여자 목록도 선택한 범위에 표시됩니다.'),
+                  uiNote('기존 댓글과 기도 참여자 목록도 선택한 범위에 표시됩니다.'),
               ],
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('취소'),
+                child: const UiText('취소'),
               ),
               FilledButton(
                 onPressed: canSave
@@ -399,7 +400,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         groupId: isGroup ? groupId : null,
                       ))
                     : null,
-                child: const Text('저장'),
+                child: const UiText('저장'),
               ),
             ],
           );
@@ -412,7 +413,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 return dialog(
                   TextButton(
                     onPressed: () => updateDialog(() => groups = null),
-                    child: const Text('모임 다시 불러오기'),
+                    child: const UiText('모임 다시 불러오기'),
                   ),
                   canSave: false,
                 );
@@ -422,7 +423,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 return dialog(const LinearProgressIndicator(), canSave: false);
               }
               if (items.isEmpty) {
-                return dialog(note('가입한 모임이 없어요.'), canSave: false);
+                return dialog(uiNote('가입한 모임이 없어요.'), canSave: false);
               }
               final selected = items.any((group) => group.id == groupId)
                   ? groupId
@@ -431,7 +432,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 DropdownButton<String>(
                   value: selected,
                   isExpanded: true,
-                  hint: const Text('공유할 모임'),
+                  hint: const UiText('공유할 모임'),
                   items: [
                     for (final group in items)
                       DropdownMenuItem(
@@ -514,6 +515,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     FeedMemberPage(
       repository: widget.repository!,
       memberId: id,
+      store: widget.store,
       onFollowChanged: _followChanged,
       nameDisplay: widget.store.feedNameDisplay,
     ),
@@ -543,26 +545,20 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     }
   }
 
-  void _prayForTopic(FeedTopic topic) {
-    openPage(
-      context,
-      TimerPage(
-        store: widget.store,
-        title: topic.title,
-        kind: topic.groupName == null ? '개인 기도' : '모임 기도',
-        topicId: topic.id,
-        onSaved: () {
-          if (!mounted) return;
-          unawaited(
-            _updateTopic(
-              topic,
-              (repository) => repository.loadTopicInteractions(topic.id),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  void _prayForTopic(FeedTopic topic) => openTopicPrayer(
+    context,
+    widget.store,
+    topic,
+    onSaved: () {
+      if (!mounted) return;
+      unawaited(
+        _updateTopic(
+          topic,
+          (repository) => repository.loadTopicInteractions(topic.id),
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -609,7 +605,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          isGroup ? '모임 피드' : '기도 피드',
+                          AppCopy.text(context, isGroup ? '모임 피드' : '기도 피드'),
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
@@ -620,11 +616,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                           FilledButton.tonalIcon(
                             onPressed: _compose,
                             icon: const Icon(Icons.edit_outlined),
-                            label: const Text('기도제목 쓰기'),
+                            label: const UiText('기도제목 쓰기'),
                           ),
                         if (isGroup)
                           IconButton(
-                            tooltip: '피드 새로고침',
+                            tooltip: AppCopy.text(context, '피드 새로고침'),
                             onPressed: _loading ? null : _load,
                             icon: const Icon(Icons.refresh),
                           ),
@@ -641,7 +637,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                             for (final source in FeedSource.values)
                               DropdownMenuItem(
                                 value: source,
-                                child: Text(source.label),
+                                child: UiText(source.label),
                               ),
                           ],
                           onChanged: (source) {
@@ -650,7 +646,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         ),
                         const Spacer(),
                         IconButton(
-                          tooltip: '피드 새로고침',
+                          tooltip: AppCopy.text(context, '피드 새로고침'),
                           onPressed: _loading ? null : _load,
                           icon: const Icon(Icons.refresh),
                         ),
@@ -661,7 +657,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                   if (_loading && topics.isEmpty)
                     const LinearProgressIndicator(),
                   if (!hasFeed)
-                    const Paper(child: Text('로그인하면 나와 친구, 모임의 기도제목을 볼 수 있어요.'))
+                    const Paper(
+                      child: UiText('로그인하면 나와 친구, 모임의 기도제목을 볼 수 있어요.'),
+                    )
                   else if (!isDetail &&
                       !_loading &&
                       topics.isEmpty &&
@@ -670,7 +668,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          heading('아직 기도제목이 없어요'),
+                          uiHeading('아직 기도제목이 없어요'),
                           const SizedBox(height: 6),
                           note(
                             isGroup
@@ -694,7 +692,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                               ].contains(_source))
                             TextButton(
                               onPressed: widget.onOpenConnections,
-                              child: const Text('친구와 모임'),
+                              child: const UiText('친구와 모임'),
                             ),
                         ],
                       ),
@@ -786,11 +784,14 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         color: Theme.of(context).colorScheme.error,
                       ),
                     ),
-                    TextButton(onPressed: _load, child: const Text('다시 불러오기')),
+                    TextButton(
+                      onPressed: _load,
+                      child: const UiText('다시 불러오기'),
+                    ),
                   ] else if (_nextBefore != null)
                     OutlinedButton(
                       onPressed: _loading ? null : () => _load(more: true),
-                      child: Text(_loading ? '불러오는 중' : '이전 기도제목 더 보기'),
+                      child: UiText(_loading ? '불러오는 중' : '이전 기도제목 더 보기'),
                     ),
                 ],
               ),
@@ -828,12 +829,12 @@ class _PrayerSummary extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            heading('첫 기도를 시작해 보세요'),
-            note('기도를 마치면 오늘 기록에서 확인할 수 있어요.'),
+            uiHeading('첫 기도를 시작해 보세요'),
+            uiNote('기도를 마치면 오늘 기록에서 확인할 수 있어요.'),
             const SizedBox(height: 10),
             FilledButton.icon(
               icon: const Icon(Icons.play_arrow),
-              label: const Text('기도 시작'),
+              label: const UiText('기도 시작'),
               onPressed: () => openPage(
                 context,
                 TimerPage(
@@ -858,7 +859,7 @@ class _PrayerSummary extends StatelessWidget {
             spacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              const UiText(
                 '오늘 내가 모은 기도',
                 style: TextStyle(color: forest, fontWeight: FontWeight.w700),
               ),
@@ -867,7 +868,7 @@ class _PrayerSummary extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            durationLabel(seconds),
+            prayerDurationText(context, seconds),
             style: Theme.of(context).textTheme.headlineMedium
                 ?.copyWith(color: forest, fontWeight: FontWeight.w800),
           ),
@@ -887,7 +888,7 @@ class _PrayerSummary extends StatelessWidget {
           TextButton.icon(
             onPressed: () => openPage(context, SetupPage(store: store)),
             icon: const Icon(Icons.play_circle_outline),
-            label: const Text('기도 시작'),
+            label: const UiText('기도 시작'),
           ),
         ],
       ),
@@ -931,7 +932,8 @@ class _TopicCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = store.feedNameDisplay.format(topic.author, topic.authorName);
-    final label = topic.groupName ?? topic.visibility.label;
+    final label =
+        topic.groupName ?? AppCopy.text(context, topic.visibility.label);
     final interactions = topic.interactions;
     final liked = interactions.myReaction == FeedInteractions.heart;
     return Paper(
@@ -972,10 +974,10 @@ class _TopicCard extends StatelessWidget {
               if (!topic.mine && topic.authorId != null)
                 TextButton(
                   onPressed: onFollow,
-                  child: Text(topic.authorFollowed ? '팔로우 취소' : '팔로우'),
+                  child: UiText(topic.authorFollowed ? '팔로우 취소' : '팔로우'),
                 ),
               IconButton(
-                tooltip: '기도제목 메뉴',
+                tooltip: AppCopy.text(context, '기도제목 메뉴'),
                 icon: const Icon(Icons.more_horiz),
                 onPressed: onMenu,
               ),
@@ -1011,17 +1013,23 @@ class _TopicCard extends StatelessWidget {
               children: [for (final tag in topic.tags) note('#$tag')],
             ),
           ],
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: onPray,
-            icon: const Icon(Icons.volunteer_activism_outlined),
-            label: const Text('이 제목으로 기도하기'),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: onPray,
+              icon: const Icon(Icons.volunteer_activism_outlined),
+              label: const UiText('이 제목으로 기도하기'),
+            ),
           ),
+          const SizedBox(height: 6),
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _TopicAction(
-                label: liked ? '좋아요 취소' : '좋아요',
+                label: liked
+                    ? AppCopy.text(context, '좋아요 취소')
+                    : AppCopy.text(context, '좋아요'),
                 icon: liked ? Icons.favorite : Icons.favorite_border,
                 color: liked ? Theme.of(context).colorScheme.error : null,
                 count: topic.hideLikeCount
@@ -1030,14 +1038,18 @@ class _TopicCard extends StatelessWidget {
                 onPressed: onReact,
               ),
               _TopicAction(
-                label: topic.commentsEnabled ? '댓글' : '댓글 꺼짐',
+                label: topic.commentsEnabled
+                    ? AppCopy.text(context, '댓글')
+                    : AppCopy.text(context, '댓글 꺼짐'),
                 icon: Icons.chat_bubble_outline,
                 count: interactions.commentCount,
                 onPressed: onComments,
               ),
               if (topic.visibility != FeedVisibility.private)
                 _TopicAction(
-                  label: interactions.reposted ? '리포스트 취소' : '리포스트',
+                  label: interactions.reposted
+                      ? AppCopy.text(context, '리포스트 취소')
+                      : AppCopy.text(context, '리포스트'),
                   icon: Icons.repeat,
                   color: interactions.reposted ? forest : null,
                   count: topic.hideShareCount ? null : interactions.repostCount,
@@ -1090,7 +1102,7 @@ class _TopicAction extends StatelessWidget {
           onPressed: onPressed,
         )
       : Tooltip(
-          message: label,
+          message: AppCopy.text(context, label),
           child: TextButton.icon(
             onPressed: onPressed,
             icon: Icon(icon, color: color),
