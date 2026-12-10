@@ -18,6 +18,11 @@ String _errorMessage(Object error) => error is AuthFailure
     ? error.message
     : '요청을 완료하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.';
 
+String? _localizedEmailError(BuildContext context, String? value) {
+  final error = validateEmail(value);
+  return error == null ? null : AppCopy.text(context, error);
+}
+
 class EmailLoginPage extends StatefulWidget {
   const EmailLoginPage({
     super.key,
@@ -99,7 +104,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
               decoration: InputDecoration(
                 labelText: AppCopy.text(context, '이메일'),
               ),
-              validator: validateEmail,
+              validator: (value) => _localizedEmailError(context, value),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -113,9 +118,12 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => unawaited(_submit()),
               decoration: InputDecoration(
-                labelText: '비밀번호',
+                labelText: AppCopy.text(context, '비밀번호'),
                 suffixIcon: IconButton(
-                  tooltip: _obscure ? '비밀번호 표시' : '비밀번호 숨기기',
+                  tooltip: AppCopy.text(
+                    context,
+                    _obscure ? '비밀번호 표시' : '비밀번호 숨기기',
+                  ),
                   onPressed: _busy
                       ? null
                       : () => setState(() => _obscure = !_obscure),
@@ -256,7 +264,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
         (status == EmailCheckStatus.unavailable &&
             widget.availabilityChecker.isConfigured);
     return availabilityInputDecoration(
-      labelText: '이메일 주소',
+      labelText: AppCopy.text(context, '이메일 주소'),
       hintText: 'name@example.com',
       state: status == EmailCheckStatus.checking
           ? AvailabilityInputState.checking
@@ -265,9 +273,9 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
           : failed
           ? AvailabilityInputState.invalid
           : AvailabilityInputState.neutral,
-      checkingSemanticLabel: '이메일 중복 확인 중',
-      successSemanticLabel: '사용 가능한 이메일',
-      failureSemanticLabel: '이메일 확인 필요',
+      checkingSemanticLabel: AppCopy.text(context, '이메일 중복 확인 중'),
+      successSemanticLabel: AppCopy.text(context, '사용 가능한 이메일'),
+      failureSemanticLabel: AppCopy.text(context, '이메일 확인 필요'),
     );
   }
 
@@ -335,7 +343,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
                   const SizedBox(width: 8),
                 ],
                 Expanded(
-                  child: Text(
+                  child: UiText(
                     message,
                     style: TextStyle(color: color, height: 1.5),
                   ),
@@ -422,7 +430,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               enableSuggestions: false,
               decoration: _emailDecoration(),
               autovalidateMode: AutovalidateMode.onUserInteraction,
-              validator: validateEmail,
+              validator: (value) => _localizedEmailError(context, value),
               onChanged: (_) {
                 if (_error != null) setState(() => _error = null);
               },
@@ -439,10 +447,13 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               enableSuggestions: false,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelText: '비밀번호',
-                helperText: '8자 이상 입력해 주세요.',
+                labelText: AppCopy.text(context, '비밀번호'),
+                helperText: AppCopy.text(context, '8자 이상 입력해 주세요.'),
                 suffixIcon: IconButton(
-                  tooltip: _obscurePassword ? '비밀번호 표시' : '비밀번호 숨기기',
+                  tooltip: AppCopy.text(
+                    context,
+                    _obscurePassword ? '비밀번호 표시' : '비밀번호 숨기기',
+                  ),
                   onPressed: _busy
                       ? null
                       : () => setState(
@@ -456,8 +467,12 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
                 ),
               ),
               validator: (value) {
-                if (value == null || value.isEmpty) return '비밀번호를 입력해 주세요.';
-                if (value.length < 8) return '비밀번호는 8자 이상 입력해 주세요.';
+                if (value == null || value.isEmpty) {
+                  return AppCopy.text(context, '비밀번호를 입력해 주세요.');
+                }
+                if (value.length < 8) {
+                  return AppCopy.text(context, '비밀번호는 8자 이상 입력해 주세요.');
+                }
                 return null;
               },
             ),
@@ -473,9 +488,12 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => unawaited(_submit()),
               decoration: InputDecoration(
-                labelText: '비밀번호 확인',
+                labelText: AppCopy.text(context, '비밀번호 확인'),
                 suffixIcon: IconButton(
-                  tooltip: _obscureConfirmation ? '비밀번호 확인 표시' : '비밀번호 확인 숨기기',
+                  tooltip: AppCopy.text(
+                    context,
+                    _obscureConfirmation ? '비밀번호 확인 표시' : '비밀번호 확인 숨기기',
+                  ),
                   onPressed: _busy
                       ? null
                       : () => setState(
@@ -490,14 +508,16 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return '비밀번호를 한 번 더 입력해 주세요.';
+                  return AppCopy.text(context, '비밀번호를 한 번 더 입력해 주세요.');
                 }
-                if (value != _password.text) return '비밀번호가 일치하지 않아요.';
+                if (value != _password.text) {
+                  return AppCopy.text(context, '비밀번호가 일치하지 않아요.');
+                }
                 return null;
               },
             ),
             const SizedBox(height: 16),
-            Text(
+            UiText(
               widget.repository.verificationMethod ==
                       EmailVerificationMethod.link
                   ? '입력한 주소로 인증 메일을 보내요.\n메일의 인증 링크를 눌러 가입을 완료해 주세요.'
@@ -727,18 +747,18 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
               maxLength: 8,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(
-                labelText: '8자리 인증번호',
-                hintText: '메일에 적힌 숫자 8자리',
+              decoration: InputDecoration(
+                labelText: AppCopy.text(context, '8자리 인증번호'),
+                hintText: AppCopy.text(context, '메일에 적힌 숫자 8자리'),
                 counterText: '',
               ),
               validator: (value) => RegExp(r'^\d{8}$').hasMatch(value ?? '')
                   ? null
-                  : '인증번호 8자리를 입력해 주세요.',
+                  : AppCopy.text(context, '인증번호 8자리를 입력해 주세요.'),
               onFieldSubmitted: (_) => unawaited(_verify()),
             ),
           const SizedBox(height: 16),
-          const Text(
+          const UiText(
             '인증을 마치면 가입이 완료되고 자동으로 로그인돼요.\n메일이 보이지 않으면 스팸함도 확인해 주세요.',
             style: TextStyle(color: _muted, height: 1.7),
           ),
@@ -748,7 +768,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
               padding: const EdgeInsets.only(top: 16),
               child: Semantics(
                 liveRegion: true,
-                child: Text(
+                child: UiText(
                   _notice!,
                   style: const TextStyle(
                     color: AppTheme.seedColor,
@@ -773,12 +793,13 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
           TextButton(
             key: const ValueKey('email-verification-resend'),
             onPressed: _remaining > 0 || _busy || _resending ? null : _resend,
-            child: Text(
+            child: UiText(
               _resending
                   ? '인증 메일 보내는 중'
                   : _remaining > 0
-                  ? '인증 메일 다시 보내기 · $_remaining초 후'
+                  ? '인증 메일 다시 보내기 · {seconds}초 후'
                   : '인증 메일 다시 보내기',
+              values: {'seconds': _remaining},
             ),
           ),
           TextButton(
@@ -870,7 +891,7 @@ class _ConfigurationNotice extends StatelessWidget {
             color: const Color(0xFFF3EBDD),
             borderRadius: BorderRadius.circular(16),
           ),
-          child: const Text(
+          child: const UiText(
             '이메일 인증 서비스 연결이 필요해요.\n연결 전에는 인증 메일 전송과 로그인을 완료할 수 없어요.',
             style: TextStyle(height: 1.6),
           ),
