@@ -128,6 +128,19 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
     }
   }
 
+  String get _audienceSummary {
+    final group =
+        widget.editing?.groupName ??
+        widget.group?.name ??
+        _groups?.where((group) => group.id == _groupId).firstOrNull?.name;
+    return switch (_visibility) {
+      FeedVisibility.private => '나만 보기',
+      FeedVisibility.followers => '나를 팔로우한 사람에게 공개',
+      FeedVisibility.public => '전체 공개',
+      FeedVisibility.group => group == null ? '공유할 모임 선택' : '$group 멤버에게 공개',
+    };
+  }
+
   @override
   Widget build(BuildContext context) => DetailScaffold(
     title: widget.editing == null ? '기도제목 쓰기' : '기도제목 수정',
@@ -168,13 +181,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             validator: _validateTags,
           ),
           const SizedBox(height: 8),
-          if (widget.editing != null || widget.group != null)
-            note(
-              widget.editing?.groupName ??
-                  widget.group?.name ??
-                  _visibility.label,
-            )
-          else
+          if (widget.editing == null && widget.group == null)
             DropdownButtonFormField<FeedVisibility>(
               initialValue: _visibility,
               decoration: const InputDecoration(labelText: '공개 범위'),
@@ -237,6 +244,16 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             ),
           ],
           const SizedBox(height: 20),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(switch (_visibility) {
+              FeedVisibility.private => Icons.lock_outline,
+              FeedVisibility.public => Icons.public,
+              _ => Icons.people_outline,
+            }),
+            title: const Text('공개 범위'),
+            subtitle: Text(_audienceSummary),
+          ),
           FilledButton(
             onPressed:
                 _saving ||

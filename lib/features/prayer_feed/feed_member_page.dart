@@ -5,6 +5,7 @@ import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 import 'profile_photo.dart';
+import 'topic_composer_page.dart';
 
 class FeedMemberPage extends StatefulWidget {
   const FeedMemberPage({
@@ -351,6 +352,96 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
 
 String _message(Object error) =>
     error is PrayerTopicFailure ? error.message : '회원 정보를 불러오지 못했어요.';
+
+class OwnFeedProfile extends StatefulWidget {
+  const OwnFeedProfile({
+    super.key,
+    required this.repository,
+    required this.nameDisplay,
+  });
+  final PrayerFeedRepository repository;
+  final FeedNameDisplay nameDisplay;
+
+  @override
+  State<OwnFeedProfile> createState() => _OwnFeedProfileState();
+}
+
+class _OwnFeedProfileState extends State<OwnFeedProfile> {
+  late Future<FeedMember> _member = widget.repository.loadMember(null);
+  int _postsRevision = 0;
+
+  Future<void> _connections(FeedMember member, ConnectionList list) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => _ConnectionsPage(
+          owner: member,
+          initialList: list,
+          repository: widget.repository,
+          nameDisplay: widget.nameDisplay,
+        ),
+      ),
+    );
+    if (mounted) setState(() => _member = widget.repository.loadMember(null));
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<FeedMember>(
+    future: _member,
+    builder: (context, snapshot) {
+      final member = snapshot.data;
+      if (snapshot.hasError) {
+        return TextButton(
+          onPressed: () =>
+              setState(() => _member = widget.repository.loadMember(null)),
+          child: const Text('프로필 다시 불러오기'),
+        );
+      }
+      if (member == null) return const LinearProgressIndicator();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => _connections(member, ConnectionList.followers),
+                child: Text('팔로워 ${member.followers}'),
+              ),
+              TextButton(
+                onPressed: () => _connections(member, ConnectionList.following),
+                child: Text('팔로잉 ${member.following}'),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(child: heading('내 기도제목')),
+              TextButton(
+                onPressed: () async {
+                  final saved = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          TopicComposerPage(repository: widget.repository),
+                    ),
+                  );
+                  if (mounted && saved == true) {
+                    setState(() => _postsRevision++);
+                  }
+                },
+                child: const Text('기도제목 쓰기'),
+              ),
+            ],
+          ),
+          _MemberTopics(
+            key: ValueKey((member.id, _postsRevision)),
+            repository: widget.repository,
+            memberId: member.id,
+          ),
+        ],
+      );
+    },
+  );
+}
 
 class _MemberTopics extends StatefulWidget {
   const _MemberTopics({

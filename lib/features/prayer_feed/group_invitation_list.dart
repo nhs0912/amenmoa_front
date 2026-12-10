@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+
+import '../experience/experience.dart';
+import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'prayer_feed.dart';
+
+class GroupInvitationList extends StatefulWidget {
+  const GroupInvitationList({
+    super.key,
+    required this.repository,
+    this.onChanged,
+  });
+
+  final PrayerFeedRepository repository;
+  final VoidCallback? onChanged;
+
+  @override
+  State<GroupInvitationList> createState() => _GroupInvitationListState();
+}
+
+class _GroupInvitationListState extends State<GroupInvitationList> {
+  late Future<List<GroupInvitation>> _invitations = widget.repository
+      .loadInvitations();
+  final _pending = <String>{};
+
+  Future<void> _decide(GroupInvitation invite, bool accept) async {
+    setState(() => _pending.add(invite.id));
+    try {
+      await widget.repository.decideInvitation(invite.id, accept);
+      if (!mounted) return;
+      setState(() => _invitations = widget.repository.loadInvitations());
+      widget.onChanged?.call();
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is PrayerTopicFailure ? error.message : '초대에 응답하지 못했어요.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pending.remove(invite.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<GroupInvitation>>(
+    future: _invitations,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return TextButton(
+          onPressed: () => setState(
+            () => _invitations = widget.repository.loadInvitations(),
+          ),
+          child: const Text('초대 다시 불러오기'),
+        );
+      }
+      final invites = snapshot.data;
+      if (invites == null) return const LinearProgressIndicator();
+      if (invites.isEmpty) return note('받은 모임 초대가 없어요.');
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final invite in invites)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Paper(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    heading(invite.name),
+                    note('@${invite.inviter}님이 모임에 초대했어요.'),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: _pending.contains(invite.id)
+                              ? null
+                              : () => _decide(invite, true),
+                          child: const Text('수락'),
+                        ),
+                        TextButton(
+                          onPressed: _pending.contains(invite.id)
+                              ? null
+                              : () => _decide(invite, false),
+                          child: const Text('거절'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}

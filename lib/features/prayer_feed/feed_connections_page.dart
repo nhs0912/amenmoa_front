@@ -6,24 +6,19 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'community_picker.dart';
+import 'group_invitation_list.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
 
 Future<bool?> showCreateGathering(
   BuildContext context,
   PrayerFeedRepository repository,
-) {
-  final requestId = newFeedRequestId();
-  return showDialog<bool>(
-    context: context,
-    builder: (_) => _ConnectionDialog(
-      title: '모임 만들기',
-      label: '모임 이름',
-      action: (name) => repository.createGroup(requestId, name),
-      maxLength: 60,
-    ),
-  );
-}
+) => Navigator.of(context).push<bool>(
+  MaterialPageRoute(
+    builder: (_) => _CreateGatheringPage(repository: repository),
+  ),
+);
 
 class FeedConnectionsPage extends StatefulWidget {
   const FeedConnectionsPage({
@@ -41,7 +36,7 @@ class FeedConnectionsPage extends StatefulWidget {
 
 class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
   List<FeedGroup> _groups = [];
-  List<FollowedPerson> _following = [];
+  List<FeedGroup> _discover = [];
   bool _loading = false, _working = false;
   String? _error;
   PrayerFeedRepository get _repository => widget.repository;
@@ -58,17 +53,17 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
       _error = null;
     });
     try {
-      final (groups, following) = await (
+      final (groups, discover) = await (
         _repository.loadGroups(),
-        _repository.loadFollowing(),
+        _repository.discoverGroups(),
       ).wait;
       if (!mounted) return;
       setState(() {
         _groups = groups;
-        _following = following;
+        _discover = discover;
       });
     } on Object {
-      if (mounted) setState(() => _error = '모임과 팔로잉을 불러오지 못했어요.');
+      if (mounted) setState(() => _error = '모임을 불러오지 못했어요.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -207,9 +202,12 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
           Paper(
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.groups_outlined),
+              leading: Tooltip(
+                message: group.public ? '공개 모임' : '비공개 모임',
+                child: Icon(group.public ? Icons.public : Icons.lock_outline),
+              ),
               title: Text(group.name),
-              subtitle: const Text('모임 피드 보기'),
+              subtitle: Text(group.public ? '공개 · 모임 피드' : '비공개 · 모임 피드'),
               onTap: busy ? null : () => _openGroup(group),
               trailing: group.inviteCode == null
                   ? IconButton(
@@ -223,10 +221,32 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                               () => _repository.leaveGroup(group.id),
                             ),
                     )
-                  : IconButton(
-                      tooltip: '모임 초대 코드',
-                      icon: const Icon(Icons.key_outlined),
-                      onPressed: () => _showInvite(group),
+                  : PopupMenuButton<bool>(
+                      tooltip: '모임 관리',
+                      onSelected: (visibility) {
+                        if (!visibility) {
+                          _showInvite(group);
+                        } else {
+                          _remove(
+                            group.public ? '비공개 모임으로 바꿀까요?' : '공개 모임으로 바꿀까요?',
+                            '변경',
+                            () => _repository.setGroupVisibility(
+                              group.id,
+                              !group.public,
+                            ),
+                          );
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: false,
+                          child: Text('모임 초대 코드'),
+                        ),
+                        PopupMenuItem(
+                          value: true,
+                          child: Text(group.public ? '비공개로 변경' : '공개로 변경'),
+                        ),
+                      ],
                     ),
             ),
           ),
@@ -262,51 +282,29 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
           ],
         ),
         const Divider(),
-        heading('내가 팔로우하는 친구'),
-        if (_following.isEmpty && !_loading && _error == null)
-          note('친구의 User name을 입력해 팔로우할 수 있어요.'),
-        for (final person in _following)
+        heading('초대 받은 모임'),
+        GroupInvitationList(repository: _repository, onChanged: _load),
+        heading('공개 모임 둘러보기'),
+        if (_discover.isEmpty && !_loading && _error == null)
+          note('아직 가입할 수 있는 공개 모임이 없어요.'),
+        for (final group in _discover)
           Paper(
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.person_outline),
-              title: Text(person.nickname),
-              trailing: IconButton(
-                tooltip: '팔로우 해제',
+              leading: const Icon(Icons.public),
+              title: Text(group.name),
+              trailing: TextButton(
                 onPressed: busy
                     ? null
                     : () => _remove(
-                        '${person.nickname}님 팔로우를 해제할까요?',
-                        '해제',
-                        () => _repository.unfollow(person.id),
+                        '${group.name} 모임에 가입할까요?',
+                        '가입',
+                        () => _repository.joinPublicGroup(group.id),
                       ),
-                icon: const Icon(Icons.person_remove_outlined),
+                child: const Text('가입'),
               ),
             ),
           ),
-        OutlinedButton.icon(
-          onPressed: busy
-              ? null
-              : () => _enter(
-                  '친구 팔로우',
-                  '친구의 User name',
-                  _repository.follow,
-                  maxLength: 50,
-                ),
-          icon: const Icon(Icons.person_add_alt_outlined),
-          label: const Text('친구 팔로우'),
-        ),
-        TextButton.icon(
-          onPressed: () => openPage(
-            context,
-            DetailScaffold(
-              title: '기도방과 일정',
-              child: GroupsScreen(store: widget.store),
-            ),
-          ),
-          icon: const Icon(Icons.calendar_month_outlined),
-          label: const Text('기기에 저장된 기도방과 일정'),
-        ),
       ],
     );
   }
@@ -375,5 +373,110 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
         child: Text(_sending ? '처리 중' : '확인'),
       ),
     ],
+  );
+}
+
+class _CreateGatheringPage extends StatefulWidget {
+  const _CreateGatheringPage({required this.repository});
+  final PrayerFeedRepository repository;
+
+  @override
+  State<_CreateGatheringPage> createState() => _CreateGatheringPageState();
+}
+
+class _CreateGatheringPageState extends State<_CreateGatheringPage> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _requestId = newFeedRequestId();
+  CommunitySelection _selected = {};
+  bool _public = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _create() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.createGroup(
+        _requestId,
+        _name.text.trim(),
+        public: _public,
+        inviteeIds: _selected.keys.toList(),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error is PrayerTopicFailure
+              ? error.message
+              : '모임을 만들지 못했어요.';
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailScaffold(
+    title: '모임 만들기',
+    child: Form(
+      key: _form,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          TextFormField(
+            controller: _name,
+            enabled: !_saving,
+            maxLength: 60,
+            decoration: const InputDecoration(labelText: '모임 이름'),
+            validator: (value) =>
+                (value ?? '').trim().isEmpty ? '모임 이름을 입력해 주세요.' : null,
+          ),
+          SwitchListTile(
+            value: _public,
+            secondary: Icon(_public ? Icons.public : Icons.lock_outline),
+            title: Text(_public ? '공개 모임' : '비공개 모임'),
+            subtitle: Text(
+              _public ? '누구나 찾아보고 가입할 수 있어요.' : '초대받거나 초대 코드가 있는 사람만 가입해요.',
+            ),
+            onChanged: _saving
+                ? null
+                : (value) => setState(() => _public = value),
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_add_alt),
+            title: Text(selectedPeopleLabel(_selected)),
+            subtitle: const Text('초대할 친구 선택 · 선택 사항'),
+            onTap: _saving
+                ? null
+                : () async {
+                    final result = await pickCommunityMembers(
+                      context,
+                      widget.repository,
+                      _selected,
+                    );
+                    if (mounted && result != null) {
+                      setState(() => _selected = result);
+                    }
+                  },
+          ),
+          if (_error case final error?) Text(error),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _saving ? null : _create,
+            child: Text(_saving ? '만드는 중' : '모임 만들기'),
+          ),
+        ],
+      ),
+    ),
   );
 }

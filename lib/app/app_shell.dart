@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/experience/experience.dart';
 import '../features/prayer_feed/feed_connections_page.dart';
-import '../features/prayer_feed/feed_member_page.dart';
 import '../features/prayer_feed/feed_search_page.dart';
 import '../features/prayer_feed/home_feed_page.dart';
 import '../features/prayer_feed/prayer_feed.dart';
@@ -60,6 +59,8 @@ class _AppShellState extends State<AppShell> {
   int selected = 0;
   int _gatheringGeneration = 0;
   int _recordsVisit = 0;
+  int _pendingInvites = 0;
+  Timer? _invitationPoll;
   final _tabHistory = <int>[];
   bool _headerVisible = true;
   bool _menuVisible = true;
@@ -73,12 +74,35 @@ class _AppShellState extends State<AppShell> {
       recordRepository: widget.recordRepository,
     );
     unawaited(store.load());
+    if (widget.feedRepository != null) {
+      unawaited(_refreshInvites());
+      _invitationPoll = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => _refreshInvites(),
+      );
+    }
   }
 
   @override
   void dispose() {
+    _invitationPoll?.cancel();
     store.dispose();
     super.dispose();
+  }
+
+  Future<void> _refreshInvites() async {
+    final repository = widget.feedRepository;
+    if (repository == null) return;
+    try {
+      final invites = await repository.loadInvitations();
+      if (mounted &&
+          repository == widget.feedRepository &&
+          _pendingInvites != invites.length) {
+        setState(() => _pendingInvites = invites.length);
+      }
+    } on Object {
+      // The inbox shows the error and allows a retry when opened.
+    }
   }
 
   void _select(int value, {bool remember = true}) {
@@ -176,6 +200,9 @@ class _AppShellState extends State<AppShell> {
         repository: widget.feedRepository,
         nickname: widget.accountNickname,
         onOpenConnections: () => _select(1),
+        onViewRecords: () {
+          if (mounted) _select(3);
+        },
       ),
       1 =>
         widget.feedRepository == null
@@ -187,6 +214,7 @@ class _AppShellState extends State<AppShell> {
               ),
       2 => PrayerScreen(
         store: store,
+        repository: widget.feedRepository,
         onShareTopic: widget.feedRepository == null
             ? null
             : () async {
@@ -207,15 +235,6 @@ class _AppShellState extends State<AppShell> {
         nickname: widget.accountNickname,
         accountName: widget.accountName,
         feedRepository: widget.feedRepository,
-        onOpenConnections: widget.feedRepository == null
-            ? null
-            : () => openPage(
-                context,
-                FeedMemberPage(
-                  repository: widget.feedRepository!,
-                  nameDisplay: store.feedNameDisplay,
-                ),
-              ),
         onEditNickname: widget.onEditNickname,
         onEditSpringPassword: widget.onEditSpringPassword,
         authenticated: widget.userId != null,
@@ -260,8 +279,22 @@ class _AppShellState extends State<AppShell> {
             ),
           IconButton(
             tooltip: '알림',
-            onPressed: () => openPage(context, const NotificationsPage()),
-            icon: const Icon(Icons.notifications_none),
+            onPressed: () => openPage(
+              context,
+              NotificationsPage(
+                repository: widget.feedRepository,
+                onChanged: () {
+                  if (!mounted) return;
+                  setState(() => _gatheringGeneration++);
+                  unawaited(_refreshInvites());
+                },
+              ),
+            ),
+            icon: Badge(
+              isLabelVisible: _pendingInvites > 0,
+              label: Text('$_pendingInvites'),
+              child: const Icon(Icons.notifications_none),
+            ),
           ),
         ],
       ),

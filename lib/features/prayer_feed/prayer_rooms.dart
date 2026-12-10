@@ -1,0 +1,499 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../experience/experience.dart';
+import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'community_picker.dart';
+import 'prayer_feed.dart';
+
+class PrayerRoomDirectory extends StatefulWidget {
+  const PrayerRoomDirectory({
+    super.key,
+    required this.repository,
+    required this.store,
+  });
+  final PrayerFeedRepository repository;
+  final PrayerStore store;
+
+  @override
+  State<PrayerRoomDirectory> createState() => _PrayerRoomDirectoryState();
+}
+
+enum _RoomFilter {
+  live('라이브 기도방'),
+  goals('목표기도방'),
+  all('전체');
+
+  const _RoomFilter(this.label);
+  final String label;
+}
+
+class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
+  var _filter = _RoomFilter.live;
+  var _rooms = <PrayerRoom>[];
+  late final Timer _poll;
+  bool _loading = false;
+  String? _error;
+  String? _joining;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+    _poll = Timer.periodic(const Duration(seconds: 20), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _poll.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    try {
+      final rooms = await widget.repository.loadRooms();
+      if (mounted) {
+        setState(() {
+          _rooms = rooms;
+          _error = null;
+        });
+      }
+    } on Object {
+      if (mounted) setState(() => _error = '기도방을 불러오지 못했어요.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _create() async {
+    final room = await Navigator.of(context).push<PrayerRoom>(
+      MaterialPageRoute(
+        builder: (_) => _CreateRoomPage(repository: widget.repository),
+      ),
+    );
+    if (!mounted || room == null) return;
+    setState(() {
+      _filter = room.goalMinutes == null ? _RoomFilter.all : _RoomFilter.goals;
+      _rooms = [room, ..._rooms.where((item) => item.id != room.id)];
+    });
+    await _load();
+  }
+
+  Future<void> _join(PrayerRoom room) async {
+    if (_joining != null) return;
+    final repository = widget.repository;
+    final session = newFeedRequestId();
+    setState(() => _joining = room.id);
+    try {
+      await repository.setRoomPresence(room.id, session, true);
+      if (!mounted) {
+        await repository.setRoomPresence(room.id, session, false);
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _RoomTimer(
+            room: room,
+            session: session,
+            repository: repository,
+            store: widget.store,
+          ),
+        ),
+      );
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is PrayerTopicFailure ? error.message : '기도방에 참여하지 못했어요.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _joining = null);
+        await _load();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rooms = _rooms.where(
+      (room) => switch (_filter) {
+        _RoomFilter.live => room.open && room.activeCount > 0,
+        _RoomFilter.goals => room.goalMinutes != null,
+        _RoomFilter.all => true,
+      },
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: heading('기도방')),
+            FilledButton.tonalIcon(
+              onPressed: _create,
+              icon: const Icon(Icons.add),
+              label: const Text('기도방 만들기'),
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final filter in _RoomFilter.values)
+              ChoiceChip(
+                selected: _filter == filter,
+                label: Text(filter.label),
+                onSelected: (_) => setState(() => _filter = filter),
+              ),
+          ],
+        ),
+        if (_loading && _rooms.isEmpty)
+          const LinearProgressIndicator()
+        else if (_error case final error?)
+          TextButton(onPressed: _load, child: Text('$error 다시 시도'))
+        else if (rooms.isEmpty)
+          Paper(
+            child: note(switch (_filter) {
+              _RoomFilter.live => '지금 기도 중인 방이 없어요.',
+              _RoomFilter.goals => '목표 시간이 설정된 기도방이 없어요.',
+              _RoomFilter.all => '아직 열려 있거나 예정된 기도방이 없어요.',
+            }),
+          ),
+        for (final room in rooms)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Paper(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  heading(room.title),
+                  if (room.goalMinutes case final minutes?)
+                    note('목표 $minutes분'),
+                  note(room.open ? '${room.activeCount}명 기도 중' : '시작 예정'),
+                  if (room.startsAt case final start?)
+                    note('시작 ${_timeLabel(context, start)}'),
+                  if (room.endsAt case final end?)
+                    note('종료 ${_timeLabel(context, end)}'),
+                  if (room.open)
+                    TextButton(
+                      onPressed: _joining == null ? () => _join(room) : null,
+                      child: Text(_joining == room.id ? '참여 중' : '같이 기도하기'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _RoomTimer extends StatefulWidget {
+  const _RoomTimer({
+    required this.room,
+    required this.session,
+    required this.repository,
+    required this.store,
+  });
+  final PrayerRoom room;
+  final String session;
+  final PrayerFeedRepository repository;
+  final PrayerStore store;
+
+  @override
+  State<_RoomTimer> createState() => _RoomTimerState();
+}
+
+class _RoomTimerState extends State<_RoomTimer> {
+  late final Timer _heartbeat;
+  bool _active = true;
+  bool _disposed = false;
+  Future<void> _pending = Future.value();
+
+  @override
+  void initState() {
+    super.initState();
+    _heartbeat = Timer.periodic(const Duration(seconds: 35), (_) {
+      if (_active) _send(true);
+    });
+  }
+
+  void _send(bool active) {
+    final repository = widget.repository;
+    final room = widget.room.id;
+    final session = widget.session;
+    _pending = _pending.then((_) async {
+      if (active && (_disposed || !_active)) return;
+      try {
+        await repository.setRoomPresence(room, session, active);
+      } on Object {
+        // The next heartbeat can reconnect, and leases expire on the server.
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _heartbeat.cancel();
+    _send(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TimerPage(
+    store: widget.store,
+    title: widget.room.title,
+    kind: '기도방',
+    roomGoalMinutes: widget.room.goalMinutes,
+    onActivityChanged: (active) {
+      _active = active;
+      _send(active);
+    },
+  );
+}
+
+class _CreateRoomPage extends StatefulWidget {
+  const _CreateRoomPage({required this.repository});
+  final PrayerFeedRepository repository;
+
+  @override
+  State<_CreateRoomPage> createState() => _CreateRoomPageState();
+}
+
+class _CreateRoomPageState extends State<_CreateRoomPage> {
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _goal = TextEditingController(text: '30');
+  final _requestId = newFeedRequestId();
+  bool _goalRoom = false;
+  bool _saving = false;
+  DateTime? _start, _end;
+  CommunitySelection _people = {};
+  final _groups = <String>{};
+  late Future<List<FeedGroup>> _availableGroups = widget.repository
+      .loadGroups();
+  String? _error;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _goal.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickTime({required bool start}) async {
+    final now = DateTime.now();
+    final initial = (start ? _start : _end) ?? now;
+    final day = await showDatePicker(
+      context: context,
+      initialDate: DateUtils.dateOnly(initial),
+      firstDate: DateUtils.dateOnly(now),
+      lastDate: DateTime(now.year + 1, now.month, now.day),
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (time == null || !mounted) return;
+    final value = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      time.hour,
+      time.minute,
+    );
+    setState(() {
+      if (start) {
+        _start = value;
+      } else {
+        _end = value;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    final end = _end;
+    final start = _start;
+    if (end != null &&
+        (!end.isAfter(DateTime.now()) ||
+            (start != null && !end.isAfter(start)))) {
+      setState(() => _error = '종료 시간은 지금과 시작 시간보다 뒤로 설정해 주세요.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final room = await widget.repository.createRoom(
+        requestId: _requestId,
+        title: _title.text.trim(),
+        goalMinutes: _goalRoom ? int.parse(_goal.text.trim()) : null,
+        startsAt: _start,
+        endsAt: _end,
+        guestIds: _people.keys.toList(),
+        groupIds: _groups.toList(),
+      );
+      if (mounted) Navigator.pop(context, room);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = error is PrayerTopicFailure
+              ? error.message
+              : '기도방을 만들지 못했어요.';
+        });
+      }
+    }
+  }
+
+  Widget _schedule(String label, DateTime? value, {required bool start}) =>
+      ListTile(
+        leading: const Icon(Icons.schedule),
+        title: Text(label),
+        subtitle: Text(
+          value == null
+              ? (start ? '지금 시작' : '종료 시간 없음')
+              : _timeLabel(context, value),
+        ),
+        onTap: _saving ? null : () => _pickTime(start: start),
+        trailing: value == null
+            ? null
+            : IconButton(
+                tooltip: '$label 해제',
+                icon: const Icon(Icons.clear),
+                onPressed: _saving
+                    ? null
+                    : () => setState(() {
+                        if (start) {
+                          _start = null;
+                        } else {
+                          _end = null;
+                        }
+                      }),
+              ),
+      );
+
+  @override
+  Widget build(BuildContext context) => DetailScaffold(
+    title: '기도방 만들기',
+    child: Form(
+      key: _form,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          TextFormField(
+            controller: _title,
+            enabled: !_saving,
+            maxLength: 80,
+            decoration: const InputDecoration(labelText: '기도방 이름'),
+            validator: (value) =>
+                (value ?? '').trim().isEmpty ? '기도방 이름을 입력해 주세요.' : null,
+          ),
+          SwitchListTile(
+            value: _goalRoom,
+            onChanged: _saving
+                ? null
+                : (value) => setState(() => _goalRoom = value),
+            title: const Text('목표 시간 설정'),
+          ),
+          if (_goalRoom)
+            TextFormField(
+              controller: _goal,
+              enabled: !_saving,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: '목표 시간 (분)'),
+              validator: (value) {
+                final minutes = int.tryParse(value?.trim() ?? '');
+                return minutes == null || minutes < 1 || minutes > 1440
+                    ? '1~1440분을 입력해 주세요.'
+                    : null;
+              },
+            ),
+          _schedule('시작 시간', _start, start: true),
+          _schedule('종료 시간', _end, start: false),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.person_add_alt),
+            title: Text(selectedPeopleLabel(_people)),
+            onTap: _saving
+                ? null
+                : () async {
+                    final result = await pickCommunityMembers(
+                      context,
+                      widget.repository,
+                      _people,
+                    );
+                    if (mounted && result != null) {
+                      setState(() => _people = result);
+                    }
+                  },
+          ),
+          FutureBuilder<List<FeedGroup>>(
+            future: _availableGroups,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return TextButton(
+                  onPressed: () => setState(
+                    () => _availableGroups = widget.repository.loadGroups(),
+                  ),
+                  child: const Text('모임 다시 불러오기'),
+                );
+              }
+              final groups = snapshot.data;
+              if (groups == null) return const LinearProgressIndicator();
+              if (groups.isEmpty) return const SizedBox.shrink();
+              return ExpansionTile(
+                title: Text(
+                  _groups.isEmpty ? '모임 추가' : '모임 ${_groups.length}개 선택',
+                ),
+                children: [
+                  for (final group in groups)
+                    CheckboxListTile(
+                      title: Text(group.name),
+                      value: _groups.contains(group.id),
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() {
+                              if (value == true && _groups.length < 20) {
+                                _groups.add(group.id);
+                              } else if (value == false) {
+                                _groups.remove(group.id);
+                              }
+                            }),
+                    ),
+                ],
+              );
+            },
+          ),
+          note(
+            _groups.isEmpty && _people.isEmpty
+                ? '로그인한 누구나 참여할 수 있어요.'
+                : '선택한 친구와 모임 멤버가 참여할 수 있어요.',
+          ),
+          if (_error case final error?) Text(error),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? '만드는 중' : '기도방 만들기'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+String _timeLabel(BuildContext context, DateTime value) {
+  final local = value.toLocal();
+  return '${local.year}.${local.month}.${local.day} ${TimeOfDay.fromDateTime(local).format(context)}';
+}

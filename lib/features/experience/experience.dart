@@ -7,7 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/widgets/content_frame.dart';
+import '../prayer_feed/feed_member_page.dart';
+import '../prayer_feed/group_invitation_list.dart';
 import '../prayer_feed/prayer_feed.dart';
+import '../prayer_feed/prayer_rooms.dart';
 import '../prayer_feed/profile_photo.dart';
 
 import 'prayer_page_color.dart';
@@ -284,10 +287,12 @@ class PageBody extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.titleAction,
     required this.children,
   });
   final String title;
   final String? subtitle;
+  final Widget? titleAction;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -297,13 +302,20 @@ class PageBody extends StatelessWidget {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 28),
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              height: 1.3,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              ?titleAction,
+            ],
           ),
           if (subtitle != null)
             Padding(
@@ -550,9 +562,15 @@ class TopicPage extends StatelessWidget {
 }
 
 class PrayerScreen extends StatelessWidget {
-  const PrayerScreen({super.key, required this.store, this.onShareTopic});
+  const PrayerScreen({
+    super.key,
+    required this.store,
+    this.onShareTopic,
+    this.repository,
+  });
   final PrayerStore store;
   final VoidCallback? onShareTopic;
+  final PrayerFeedRepository? repository;
   @override
   Widget build(BuildContext context) => PageBody(
     title: '마음을 모으는 기도',
@@ -586,34 +604,10 @@ class PrayerScreen extends StatelessWidget {
           ],
         ),
       ),
-      actionTile(
-        context,
-        Icons.wifi_tethering,
-        '라이브 기도방',
-        '같은 시간에 함께',
-        RoomsPage(store: store),
-      ),
-      actionTile(
-        context,
-        Icons.flag_outlined,
-        '목표기도방',
-        '시간을 모아 목표 달성',
-        GoalPage(store: store, title: '건강을 위한 기도', target: 100),
-      ),
-      actionTile(
-        context,
-        Icons.schedule,
-        '기도 예약하기',
-        '기도할 시간을 미리 정해요.',
-        SchedulePage(store: store),
-      ),
-      actionTile(
-        context,
-        Icons.favorite_outline,
-        '친구와 매일 기도 약속',
-        '각자의 자리에서 매일 한 시간',
-        PromisePage(store: store),
-      ),
+      if (repository case final feed?)
+        PrayerRoomDirectory(repository: feed, store: store)
+      else
+        Paper(child: note('로그인하면 기도방을 만들고 함께 기도할 수 있어요.')),
       OutlinedButton(
         onPressed: onShareTopic ?? () => addTopic(context, store),
         child: const Text('기도제목 나누기'),
@@ -702,12 +696,17 @@ class TimerPage extends StatefulWidget {
     this.now,
     this.topicId,
     this.onSaved,
+    this.onViewRecords,
+    this.onActivityChanged,
+    this.roomGoalMinutes,
   });
   final PrayerStore store;
   final String title, kind;
   final DateTime Function()? now;
   final String? topicId;
-  final VoidCallback? onSaved;
+  final VoidCallback? onSaved, onViewRecords;
+  final ValueChanged<bool>? onActivityChanged;
+  final int? roomGoalMinutes;
   @override
   State<TimerPage> createState() => _TimerPageState();
 }
@@ -720,6 +719,13 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   PrayerEntry? completed;
   bool finishing = false;
   bool awaitingConfirmation = false;
+  bool _reportedActivity = true;
+
+  void _reportActivity() {
+    if (_reportedActivity == clock.running) return;
+    _reportedActivity = clock.running;
+    widget.onActivityChanged?.call(_reportedActivity);
+  }
 
   @override
   void initState() {
@@ -727,9 +733,12 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     setPrayerPageColor(active: true);
     final store = widget.store;
     clock = PrayerTimerClock(
-      goal: store.prayerTimerMode == PrayerTimerMode.countDown
-          ? Duration(minutes: store.prayerTimerGoalMinutes)
-          : null,
+      goal: switch (widget.roomGoalMinutes) {
+        final minutes? => Duration(minutes: minutes),
+        null when store.prayerTimerMode == PrayerTimerMode.countDown =>
+          Duration(minutes: store.prayerTimerGoalMinutes),
+        _ => null,
+      },
       idleLimit:
           store.prayerTimerMode == PrayerTimerMode.countUp &&
               (kIsWeb || PrayerLiveActivity.supportsActions)
@@ -761,6 +770,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       awaitingConfirmation = true;
       liveActivity?.update(clock);
     }
+    _reportActivity();
     _updateTabTitle();
     setState(() {});
   }
@@ -794,6 +804,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       clock.resume();
       awaitingConfirmation = false;
     }
+    _reportActivity();
     _updateTabTitle();
     liveActivity?.update(clock);
     setState(() {});
@@ -813,6 +824,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     if (finishing) return;
     setState(() => finishing = true);
     clock.pause();
+    _reportActivity();
     liveActivity?.end();
     final entry = completed ??= PrayerEntry(
       id,
@@ -829,10 +841,21 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       setState(() => finishing = false);
       return;
     }
+    final messenger = ScaffoldMessenger.of(context);
+    final viewRecords = widget.onViewRecords;
     Navigator.pop(context);
     widget.onSaved?.call();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${durationLabel(entry.seconds)}의 기도를 기록했어요.')),
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          viewRecords == null
+              ? '${durationLabel(entry.seconds)}의 기도를 기록했어요.'
+              : '오늘 기록에 저장됐어요.',
+        ),
+        action: viewRecords == null
+            ? null
+            : SnackBarAction(label: '기록 보기', onPressed: viewRecords),
+      ),
     );
   }
 
@@ -1746,7 +1769,6 @@ class ProfileScreen extends StatelessWidget {
     this.accountEmail,
     this.accountName,
     this.nickname,
-    this.onOpenConnections,
     this.feedRepository,
     this.onEditNickname,
     this.onEditSpringPassword,
@@ -1758,7 +1780,6 @@ class ProfileScreen extends StatelessWidget {
   final String? accountEmail;
   final String? accountName;
   final String? nickname;
-  final VoidCallback? onOpenConnections;
   final PrayerFeedRepository? feedRepository;
   final VoidCallback? onEditNickname;
   final VoidCallback? onEditSpringPassword;
@@ -1768,7 +1789,18 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PageBody(
     title: '내 프로필',
-    subtitle: '오늘도 평안한 하루 보내세요',
+    titleAction: TextButton.icon(
+      icon: const Icon(Icons.settings_outlined),
+      label: const Text('설정'),
+      onPressed: () => openPage(
+        context,
+        _SettingsPage(
+          store: store,
+          onSignOut: authenticated ? onExitToLogin : null,
+          onEditProfile: authenticated ? onEditNickname : null,
+        ),
+      ),
+    ),
     children: [
       Paper(
         child: Row(
@@ -1812,51 +1844,15 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
       ),
-      if (onOpenConnections != null)
-        ListTile(
-          leading: const Icon(Icons.people_outline),
-          title: const Text('프로필 사진 및 팔로워·팔로잉'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onOpenConnections,
-        ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.settings_outlined),
-        title: const Text('설정'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => openPage(
-          context,
-          _SettingsPage(
-            store: store,
-            onSignOut: authenticated ? onExitToLogin : null,
-            onEditProfile: authenticated ? onEditNickname : null,
-          ),
-        ),
-      ),
-      ListTile(
-        title: const Text('기도방과 일정'),
-        trailing: Text('${store.groups.length}개'),
-        onTap: () => openPage(
-          context,
-          DetailScaffold(
-            title: '기도방과 일정',
-            child: GroupsScreen(store: store),
-          ),
-        ),
-      ),
-      heading('내 기도제목'),
-      ...store.topics.map(
-        (t) => ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => openPage(context, TopicPage(store: store, title: t)),
-        ),
-      ),
-      OutlinedButton(
-        onPressed: () => addTopic(context, store),
-        child: const Text('기도제목 추가'),
-      ),
+      if (feedRepository case final repository?)
+        OwnFeedProfile(
+          repository: repository,
+          nameDisplay: store.feedNameDisplay,
+        )
+      else ...[
+        heading('내 기도제목'),
+        note('로그인하면 내가 올린 기도제목을 볼 수 있어요.'),
+      ],
       if (onEditSpringPassword != null)
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -2117,28 +2113,20 @@ class _SettingsPageState extends State<_SettingsPage> {
 }
 
 class NotificationsPage extends StatelessWidget {
-  const NotificationsPage({super.key});
+  const NotificationsPage({super.key, this.repository, this.onChanged});
+  final PrayerFeedRepository? repository;
+  final VoidCallback? onChanged;
+
   @override
-  Widget build(BuildContext context) => const DetailScaffold(
+  Widget build(BuildContext context) => DetailScaffold(
     title: '알림',
     child: PageBody(
-      title: '함께하는 기도의 소식',
-      subtitle: '새로운 소식이 오면 여기에 모여요.',
+      title: '모임 초대',
       children: [
-        Paper(
-          child: Column(
-            children: [
-              Icon(Icons.notifications_none, size: 42),
-              SizedBox(height: 20),
-              Text('아직 도착한 알림이 없어요.'),
-              SizedBox(height: 12),
-              Text(
-                '계정과 알림 서버 연결 후 초대와 시작 소식을 받을 수 있어요.',
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
+        if (repository case final feed?)
+          GroupInvitationList(repository: feed, onChanged: onChanged)
+        else
+          const Paper(child: Text('로그인하면 모임 초대를 확인할 수 있어요.')),
       ],
     ),
   );

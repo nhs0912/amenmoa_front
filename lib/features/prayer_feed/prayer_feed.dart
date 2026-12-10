@@ -160,10 +160,49 @@ class FeedGroup {
   FeedGroup.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
       name = json['name'] as String,
+      public = json['public'] == true,
+      joined = json['joined'] as bool? ?? true,
       inviteCode = json['inviteCode'] as String?;
 
   final String id, name;
+  final bool public, joined;
   final String? inviteCode;
+}
+
+class GroupInvitation {
+  GroupInvitation.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      name = json['name'] as String,
+      inviter = json['inviter'] as String;
+
+  final String id, name, inviter;
+}
+
+class GroupAnnouncement {
+  GroupAnnouncement.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      body = json['body'] as String,
+      createdAt = DateTime.parse(json['createdAt'] as String);
+
+  final String id, body;
+  final DateTime createdAt;
+}
+
+class PrayerRoom {
+  PrayerRoom.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      title = json['title'] as String,
+      goalMinutes = json['goalMinutes'] as int?,
+      startsAt = DateTime.tryParse(json['startsAt'] as String? ?? ''),
+      endsAt = DateTime.tryParse(json['endsAt'] as String? ?? ''),
+      activeCount = json['activeCount'] as int,
+      open = json['open'] as bool;
+
+  final String id, title;
+  final int? goalMinutes;
+  final DateTime? startsAt, endsAt;
+  final int activeCount;
+  final bool open;
 }
 
 class FollowedPerson {
@@ -281,7 +320,30 @@ abstract interface class PrayerFeedRepository {
   Future<void> follow(String nickname);
   Future<void> unfollow(String id);
   Future<List<FeedGroup>> loadGroups();
-  Future<void> createGroup(String requestId, String name);
+  Future<void> createGroup(
+    String requestId,
+    String name, {
+    bool public = false,
+    List<String> inviteeIds = const [],
+  });
+  Future<List<FeedGroup>> discoverGroups();
+  Future<void> joinPublicGroup(String id);
+  Future<void> setGroupVisibility(String id, bool public);
+  Future<List<GroupInvitation>> loadInvitations();
+  Future<void> decideInvitation(String id, bool accept);
+  Future<List<GroupAnnouncement>> loadAnnouncements(String groupId);
+  Future<void> postAnnouncement(String groupId, String requestId, String body);
+  Future<List<PrayerRoom>> loadRooms();
+  Future<PrayerRoom> createRoom({
+    required String requestId,
+    required String title,
+    int? goalMinutes,
+    DateTime? startsAt,
+    DateTime? endsAt,
+    List<String> guestIds = const [],
+    List<String> groupIds = const [],
+  });
+  Future<void> setRoomPresence(String id, String session, bool active);
   Future<void> joinGroup(String code);
   Future<void> leaveGroup(String id);
 }

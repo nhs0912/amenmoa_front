@@ -528,10 +528,111 @@ class ApiPrayerTopicRepository
           .toList();
 
   @override
-  Future<void> createGroup(String requestId, String name) async => _request(
+  Future<void> createGroup(
+    String requestId,
+    String name, {
+    bool public = false,
+    List<String> inviteeIds = const [],
+  }) async => _request(
     'POST',
     '$_feed/groups',
-    body: {'requestId': requestId, 'name': name},
+    body: {
+      'requestId': requestId,
+      'name': name,
+      'public': public,
+      'inviteeIds': inviteeIds,
+    },
+  );
+
+  @override
+  Future<List<FeedGroup>> discoverGroups() async =>
+      (await _request('GET', '$_feed/groups/discover') as List)
+          .map((row) => FeedGroup.fromJson(row as Map<String, dynamic>))
+          .toList();
+
+  @override
+  Future<void> joinPublicGroup(String id) async =>
+      _request('POST', '$_feed/groups/${Uri.encodeComponent(id)}/membership');
+
+  @override
+  Future<void> setGroupVisibility(String id, bool public) async => _request(
+    'PUT',
+    '$_feed/groups/${Uri.encodeComponent(id)}/visibility',
+    body: {'public': public},
+  );
+
+  @override
+  Future<List<GroupInvitation>> loadInvitations() async =>
+      (await _request('GET', '$_feed/group-invitations') as List)
+          .map((row) => GroupInvitation.fromJson(row as Map<String, dynamic>))
+          .toList();
+
+  @override
+  Future<void> decideInvitation(String id, bool accept) async => _request(
+    'PUT',
+    '$_feed/group-invitations/${Uri.encodeComponent(id)}',
+    body: {'accept': accept},
+  );
+
+  @override
+  Future<List<GroupAnnouncement>> loadAnnouncements(String groupId) async =>
+      (await _request(
+            'GET',
+            '$_feed/groups/${Uri.encodeComponent(groupId)}/announcements',
+          ) as List)
+          .map((row) => GroupAnnouncement.fromJson(row as Map<String, dynamic>))
+          .toList();
+
+  @override
+  Future<void> postAnnouncement(
+    String groupId,
+    String requestId,
+    String body,
+  ) async => _request(
+    'POST',
+    '$_feed/groups/${Uri.encodeComponent(groupId)}/announcements',
+    body: {'requestId': requestId, 'body': body},
+  );
+
+  @override
+  Future<List<PrayerRoom>> loadRooms() async =>
+      (await _request('GET', '$_feed/rooms') as List)
+          .map((row) => PrayerRoom.fromJson(row as Map<String, dynamic>))
+          .toList();
+
+  @override
+  Future<PrayerRoom> createRoom({
+    required String requestId,
+    required String title,
+    int? goalMinutes,
+    DateTime? startsAt,
+    DateTime? endsAt,
+    List<String> guestIds = const [],
+    List<String> groupIds = const [],
+  }) async => PrayerRoom.fromJson(
+    await _request(
+      'POST',
+      '$_feed/rooms',
+      body: {
+        'requestId': requestId,
+        'title': title,
+        'goalMinutes': ?goalMinutes,
+        'startsAt': ?startsAt?.toUtc().toIso8601String(),
+        'endsAt': ?endsAt?.toUtc().toIso8601String(),
+        'guestIds': guestIds,
+        'groupIds': groupIds,
+      },
+    ) as Map<String, dynamic>,
+  );
+
+  @override
+  Future<void> setRoomPresence(
+    String id,
+    String session,
+    bool active,
+  ) async => _request(
+    active ? 'PUT' : 'DELETE',
+    '$_feed/rooms/${Uri.encodeComponent(id)}/presence/${Uri.encodeComponent(session)}',
   );
 
   @override

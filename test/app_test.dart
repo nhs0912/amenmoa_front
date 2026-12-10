@@ -6,6 +6,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('first prayer links directly to the newly saved daily record', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 940);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MaterialApp(home: AppShell()));
+    await tester.pumpAndSettle();
+    expect(find.text('첫 기도를 시작해 보세요'), findsOneWidget);
+    await tester.tap(find.text('기도 시작'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.ensureVisible(find.text('기도 마치기'));
+    await tester.tap(find.text('기도 마치기'));
+    await tester.pumpAndSettle();
+    expect(find.text('오늘 기록에 저장됐어요.'), findsOneWidget);
+    await tester.tap(find.text('기록 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('기도의 발자취'), findsOneWidget);
+    expect(find.text('첫 기도'), findsOneWidget);
+  });
+
   testWidgets('five storyboard tabs navigate on small and enlarged screens', (
     tester,
   ) async {

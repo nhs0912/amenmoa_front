@@ -183,7 +183,10 @@ void main() {
           const feed = '/api/v1/prayer-feed';
           final response = switch ((request.method, request.url.path)) {
             ('GET', feed) => {'items': []},
-            ('GET', '$feed/following') => [],
+            ('GET', '$feed/groups/discover') => [],
+            ('GET', '$feed/group-invitations') => [],
+            ('GET', '$feed/groups/2/announcements') => [],
+
             ('GET', '$feed/groups') => [
               {'id': '2', 'name': '주일 모임'},
             ],
@@ -216,6 +219,8 @@ void main() {
       await tester.tap(find.text('기도제목 쓰기'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, '모임의 기도제목');
+      expect(find.text('주일 모임 멤버에게 공개'), findsOneWidget);
+      await tester.ensureVisible(find.text('기도제목 올리기'));
       await tester.tap(find.text('기도제목 올리기'));
       await tester.pumpAndSettle();
       expect(posts.single['visibility'], 'GROUP');
@@ -385,7 +390,7 @@ void main() {
 
       await tester.tap(find.text('기도제목 쓰기'));
       await tester.pumpAndSettle();
-      expect(find.text('나만 보기'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, '나만 보기'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, '새 기도');
       await tester.enterText(
         find.byType(TextFormField).at(2),

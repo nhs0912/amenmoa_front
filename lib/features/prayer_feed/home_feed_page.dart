@@ -8,6 +8,7 @@ import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_comments_page.dart';
 import 'feed_member_page.dart';
 import 'feed_presentation.dart';
+import 'group_announcements.dart';
 import 'prayer_participants_page.dart';
 import 'prayer_feed.dart';
 import 'topic_composer_page.dart';
@@ -19,6 +20,7 @@ class HomeFeedPage extends StatefulWidget {
     required this.repository,
     this.nickname,
     this.onOpenConnections,
+    this.onViewRecords,
     this.group,
   });
 
@@ -26,6 +28,7 @@ class HomeFeedPage extends StatefulWidget {
   final PrayerFeedRepository? repository;
   final String? nickname;
   final VoidCallback? onOpenConnections;
+  final VoidCallback? onViewRecords;
   final FeedGroup? group;
 
   @override
@@ -555,6 +558,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     _PrayerSummary(
                       store: widget.store,
                       nickname: widget.nickname,
+                      onViewRecords: widget.onViewRecords,
                     ),
                     if (widget.store.error case final message?)
                       Padding(
@@ -562,6 +566,13 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         child: Text(message),
                       ),
                     const SizedBox(height: 24),
+                  ],
+                  if (widget.group case final group?) ...[
+                    GroupAnnouncements(
+                      repository: widget.repository!,
+                      group: group,
+                    ),
+                    const SizedBox(height: 16),
                   ],
                   Wrap(
                     spacing: 8,
@@ -760,15 +771,52 @@ class _HomeFeedPageState extends State<HomeFeedPage>
 }
 
 class _PrayerSummary extends StatelessWidget {
-  const _PrayerSummary({required this.store, this.nickname});
+  const _PrayerSummary({
+    required this.store,
+    this.nickname,
+    this.onViewRecords,
+  });
   final PrayerStore store;
   final String? nickname;
+  final VoidCallback? onViewRecords;
 
   @override
   Widget build(BuildContext context) {
     final seconds = store.todaySeconds;
     final goal = store.dailyPrayerGoalMinutes;
     final progress = goal > 0 ? seconds / (goal * 60) : 0.0;
+    final firstPrayer =
+        store.loaded &&
+        !store.recordsLoading &&
+        store.recordError == null &&
+        store.entries.isEmpty;
+    if (firstPrayer) {
+      return Paper(
+        color: sage,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            heading('첫 기도를 시작해 보세요'),
+            note('기도를 마치면 오늘 기록에서 확인할 수 있어요.'),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('기도 시작'),
+              onPressed: () => openPage(
+                context,
+                TimerPage(
+                  store: store,
+                  title: '첫 기도',
+                  kind: '개인 기도',
+                  onViewRecords: onViewRecords,
+                ),
+              ),
+            ),
+            if (goal > 0) note('목표 $goal분 · 0%'),
+          ],
+        ),
+      );
+    }
     return Paper(
       color: sage,
       child: Column(
