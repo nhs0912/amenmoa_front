@@ -2,11 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
+
+Future<bool?> showCreateGathering(
+  BuildContext context,
+  PrayerFeedRepository repository,
+) {
+  final requestId = newFeedRequestId();
+  return showDialog<bool>(
+    context: context,
+    builder: (_) => _ConnectionDialog(
+      title: '모임 만들기',
+      label: '모임 이름',
+      action: (name) => repository.createGroup(requestId, name),
+      maxLength: 60,
+    ),
+  );
+}
 
 class FeedConnectionsPage extends StatefulWidget {
   const FeedConnectionsPage({
@@ -123,7 +140,19 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('${group.name} 초대 코드'),
-        content: SelectableText(group.inviteCode!),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            QrImageView(
+              data: group.inviteCode!,
+              size: 180,
+              backgroundColor: Colors.white,
+              semanticsLabel: '모임 초대 코드 QR',
+            ),
+            const SizedBox(height: 8),
+            SelectableText(group.inviteCode!),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -209,13 +238,11 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               onPressed: busy
                   ? null
                   : () async {
-                      final requestId = newFeedRequestId();
-                      await _enter(
-                        '모임 만들기',
-                        '모임 이름',
-                        (name) => _repository.createGroup(requestId, name),
-                        maxLength: 60,
+                      final created = await showCreateGathering(
+                        context,
+                        _repository,
                       );
+                      if (mounted && created == true) await _load();
                     },
               icon: const Icon(Icons.add),
               label: const Text('모임 만들기'),

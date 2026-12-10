@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/experience/experience.dart';
 import '../features/prayer_feed/feed_connections_page.dart';
 import '../features/prayer_feed/feed_member_page.dart';
+import '../features/prayer_feed/feed_search_page.dart';
 import '../features/prayer_feed/home_feed_page.dart';
 import '../features/prayer_feed/prayer_feed.dart';
 import '../features/prayer_feed/topic_composer_page.dart';
@@ -56,6 +58,8 @@ class _AppShellState extends State<AppShell> {
 
   late final PrayerStore store;
   int selected = 0;
+  int _gatheringGeneration = 0;
+  final _tabHistory = <int>[];
   bool _headerVisible = true;
   bool _menuVisible = true;
   double _scrollTravel = 0;
@@ -76,7 +80,8 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void _select(int value) {
+  void _select(int value, {bool remember = true}) {
+    if (kIsWeb && remember && selected != value) _tabHistory.add(selected);
     _pendingBars = null;
     _scrollTravel = 0;
     setState(() {
@@ -132,15 +137,23 @@ class _AppShellState extends State<AppShell> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: store,
-    builder: (context, _) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(
-          MediaQuery.textScalerOf(context).scale(1) * store.textScale,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !kIsWeb || _tabHistory.isEmpty,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _tabHistory.isNotEmpty) {
+        _select(_tabHistory.removeLast(), remember: false);
+      }
+    },
+    child: ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(1) * store.textScale,
+          ),
         ),
+        child: Builder(builder: _buildScaffold),
       ),
-      child: Builder(builder: _buildScaffold),
     ),
   );
 
@@ -166,6 +179,7 @@ class _AppShellState extends State<AppShell> {
         widget.feedRepository == null
             ? GroupsScreen(store: store)
             : FeedConnectionsPage(
+                key: ValueKey(_gatheringGeneration),
                 repository: widget.feedRepository!,
                 store: store,
               ),
@@ -226,6 +240,22 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
         actions: [
+          if (widget.feedRepository case final repository?)
+            IconButton(
+              tooltip: '검색',
+              icon: const Icon(Icons.search),
+              onPressed: () async {
+                final created = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => FeedSearchPage(repository: repository),
+                  ),
+                );
+                if (mounted && created == true) {
+                  setState(() => _gatheringGeneration++);
+                  _select(1);
+                }
+              },
+            ),
           IconButton(
             tooltip: '알림',
             onPressed: () => openPage(context, const NotificationsPage()),

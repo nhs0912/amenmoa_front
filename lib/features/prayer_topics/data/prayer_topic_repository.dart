@@ -376,6 +376,13 @@ class ApiPrayerTopicRepository
   );
 
   @override
+  Future<List<FeedMember>> searchFeedMembers(String query) async =>
+      (await _request('GET', '$_feed/members/search', query: {'query': query})
+              as List)
+          .map((member) => FeedMember.fromJson(member as Map<String, dynamic>))
+          .toList();
+
+  @override
   Future<FeedPage> loadMemberTopics(String id, {String? before}) =>
       _loadTopicPage(
         '$_feed/members/${Uri.encodeComponent(id)}/topics',
@@ -471,11 +478,12 @@ class ApiPrayerTopicRepository
     String topicId, {
     required String requestId,
     required String body,
+    String? parentId,
   }) async => FeedComment.fromJson(
     await _request(
       'POST',
       '$_feed/${Uri.encodeComponent(topicId)}/comments',
-      body: {'requestId': requestId, 'body': body},
+      body: {'requestId': requestId, 'body': body, 'parentId': ?parentId},
     ) as Map<String, dynamic>,
   );
 

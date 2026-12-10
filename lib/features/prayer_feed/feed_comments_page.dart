@@ -7,6 +7,7 @@ import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_member_page.dart';
 import 'feed_presentation.dart';
 import 'prayer_feed.dart';
+import 'mention_suggestions.dart';
 
 class FeedCommentsPage extends StatefulWidget {
   const FeedCommentsPage({
@@ -30,9 +31,11 @@ class FeedCommentsPage extends StatefulWidget {
 
 class _FeedCommentsPageState extends State<FeedCommentsPage> {
   final _body = TextEditingController();
+  final _bodyFocus = FocusNode();
+  FeedComment? _replyTo;
   List<FeedComment> _comments = [];
   String? _before, _error, _loadError;
-  ({String body, String requestId})? _lastSubmission;
+  ({String body, String? parentId, String requestId})? _lastSubmission;
   bool _loading = true;
   bool _saving = false;
   String? _deleting;
@@ -49,6 +52,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
   @override
   void dispose() {
     _body.dispose();
+    _bodyFocus.dispose();
     super.dispose();
   }
 
@@ -85,27 +89,33 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       setState(() => _error = '댓글을 입력해 주세요.');
       return;
     }
+    final parentId = _replyTo?.id;
     final previous = _lastSubmission;
-    final requestId = previous != null && previous.body == body
+    final requestId =
+        previous != null &&
+            previous.body == body &&
+            previous.parentId == parentId
         ? previous.requestId
         : newFeedRequestId();
     final onChanged = widget.onChanged;
     setState(() {
       _saving = true;
       _error = null;
-      _lastSubmission = (body: body, requestId: requestId);
+      _lastSubmission = (body: body, parentId: parentId, requestId: requestId);
     });
     try {
       final comment = await widget.repository.addComment(
         widget.topic.id,
         requestId: requestId,
         body: body,
+        parentId: parentId,
       );
       if (!_comments.any((item) => item.id == comment.id)) {
         onChanged(1);
         if (mounted) setState(() => _comments = [comment, ..._comments]);
       }
       if (mounted) {
+        setState(() => _replyTo = null);
         _lastSubmission = null;
         _body.clear();
         FocusScope.of(context).unfocus();
@@ -146,7 +156,8 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       await widget.repository.deleteComment(widget.topic.id, comment.id);
       onChanged(-1);
       if (mounted) {
-        setState(() => _comments.removeWhere((item) => item.id == comment.id));
+        if (_replyTo?.id == comment.id) setState(() => _replyTo = null);
+        await _load();
       }
     } on Object catch (error) {
       if (mounted) {
@@ -227,7 +238,19 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     FeedTimestamp(comment.createdAt),
                   ],
                 ),
+                if (comment.parentAuthor case final author?)
+                  note('@$author에게 답글'),
                 SelectableText(comment.body),
+                if (widget.topic.commentsEnabled && comment.parentId == null)
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            setState(() => _replyTo = comment);
+                            _bodyFocus.requestFocus();
+                          },
+                    child: const Text('답글 달기'),
+                  ),
                 if (comment.mine)
                   TextButton(
                     onPressed: _busy ? null : () => _remove(comment),
@@ -277,7 +300,23 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   const LinearProgressIndicator(),
                 if (!_loading && _comments.isEmpty && _loadError == null)
                   note('아직 댓글이 없어요.'),
-                for (final comment in _comments) _comment(comment),
+                for (final comment in _comments)
+                  if (comment.parentId == null) ...[
+                    _comment(comment),
+                    for (final reply in _comments.reversed.where(
+                      (item) => item.parentId == comment.id,
+                    ))
+                      Padding(
+                        padding: const EdgeInsets.only(left: 24),
+                        child: _comment(reply),
+                      ),
+                  ] else if (!_comments.any(
+                    (item) => item.id == comment.parentId,
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.only(left: 24),
+                      child: _comment(comment),
+                    ),
                 if (_loadError case final error?) ...[
                   Text(error),
                   TextButton(
@@ -309,13 +348,32 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   ),
                 if (!widget.topic.commentsEnabled)
                   const Text('댓글이 꺼져 있어요.')
-                else
+                else ...[
+                  if (_replyTo case final parent?)
+                    Row(
+                      children: [
+                        Expanded(child: Text('@${parent.author}에게 답글 작성 중')),
+                        IconButton(
+                          tooltip: '답글 취소',
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() => _replyTo = null),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                  MentionSuggestions(
+                    controller: _body,
+                    focusNode: _bodyFocus,
+                    repository: widget.repository,
+                  ),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: TextField(
                           controller: _body,
+                          focusNode: _bodyFocus,
                           decoration: const InputDecoration(
                             labelText: '댓글 쓰기',
                             counterText: '',
@@ -332,6 +390,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                       ),
                     ],
                   ),
+                ],
               ],
             ),
           ),

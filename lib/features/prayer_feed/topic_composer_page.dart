@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'prayer_feed.dart';
+import 'mention_suggestions.dart';
 
 class TopicComposerPage extends StatefulWidget {
   const TopicComposerPage({
@@ -25,6 +26,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _body = TextEditingController();
+  final _bodyFocus = FocusNode();
   final _tags = TextEditingController();
   final _requestId = newFeedRequestId();
   FeedVisibility _visibility = FeedVisibility.private;
@@ -50,6 +52,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   void dispose() {
     _title.dispose();
     _body.dispose();
+    _bodyFocus.dispose();
     _tags.dispose();
     super.dispose();
   }
@@ -143,11 +146,17 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           ),
           TextFormField(
             controller: _body,
+            focusNode: _bodyFocus,
             decoration: const InputDecoration(labelText: '내용 (선택)'),
             maxLength: 3000,
             minLines: 4,
             maxLines: 8,
             enabled: !_saving,
+          ),
+          MentionSuggestions(
+            controller: _body,
+            focusNode: _bodyFocus,
+            repository: widget.repository,
           ),
           TextFormField(
             controller: _tags,

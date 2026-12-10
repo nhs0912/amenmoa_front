@@ -143,10 +143,13 @@ class FeedComment {
       hearted = json['hearted'] as bool? ?? false,
       mine = json['mine'] as bool,
       body = json['body'] as String,
+      parentId = json['parentId'] as String?,
+      parentAuthor = json['parentAuthor'] as String?,
       createdAt = DateTime.parse(json['createdAt'] as String);
 
   final String id, author, body;
   final String? authorId, authorName, authorAvatarVersion;
+  final String? parentId, parentAuthor;
   final int heartCount;
   final bool hearted;
   final bool mine;
@@ -220,6 +223,7 @@ abstract interface class PrayerFeedRepository {
   Future<FeedPage> loadFeed(FeedSource source, {String? before});
   Future<FeedPage> loadGroupFeed(String id, {String? before});
   Future<FeedMember> loadMember(String? id);
+  Future<List<FeedMember>> searchFeedMembers(String query);
   Future<FeedPage> loadMemberTopics(String id, {String? before});
   Future<Uint8List> loadMemberAvatar(String id, String version);
   Future<FeedMember> setMyAvatar(Uint8List? png);
@@ -265,6 +269,7 @@ abstract interface class PrayerFeedRepository {
     String topicId, {
     required String requestId,
     required String body,
+    String? parentId,
   });
   Future<void> deleteComment(String topicId, String commentId);
   Future<FeedComment> setCommentHeart(
