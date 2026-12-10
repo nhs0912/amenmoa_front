@@ -28,6 +28,14 @@ class PrayerTimerClock {
 
   Duration get elapsed => elapsedAt(now);
 
+  DateTime? get goalDeadline {
+    final target = goal;
+    final start = _startedAt;
+    return target == null || start == null
+        ? null
+        : start.add(target - _accumulated);
+  }
+
   Duration elapsedAt(DateTime time) {
     final start = _startedAt;
     final interval = start == null ? Duration.zero : time.difference(start);

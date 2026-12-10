@@ -38,7 +38,10 @@ class ApiPrayerRecordRepository implements PrayerRecordRepository {
         throw const PrayerRecordFailure('다시 로그인한 뒤 기도 기록을 확인해 주세요.');
       }
       if (response.statusCode >= 400 && response.statusCode < 500) {
-        throw const PrayerRecordFailure('기도 기록의 날짜와 내용을 확인해 주세요.');
+        throw PrayerRecordFailure(
+          '기도 기록의 날짜와 내용을 확인해 주세요.',
+          statusCode: response.statusCode,
+        );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw _networkFailure;

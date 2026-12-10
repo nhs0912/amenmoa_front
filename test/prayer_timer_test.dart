@@ -1,5 +1,6 @@
 import 'package:amenmoa_front/features/experience/experience.dart';
 import 'package:amenmoa_front/features/experience/prayer_timer.dart';
+import 'package:amenmoa_front/features/experience/prayer_timer_journal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,83 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(store.entries.single.seconds, 75);
     expect(store.entries.single.note, isEmpty);
+    store.dispose();
+  });
+
+  testWidgets('five seconds after the goal the timer saves and closes once', (
+    tester,
+  ) async {
+    final store = PrayerStore();
+    var now = DateTime.utc(2026, 12, 9, 12);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => openPage(
+                context,
+                TimerPage(
+                  store: store,
+                  title: '목표 기도',
+                  kind: '개인 기도',
+                  now: () => now,
+                  roomGoalMinutes: 1,
+                ),
+              ),
+              child: const Text('시작'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('시작'));
+    await tester.pumpAndSettle();
+
+    now = now.add(const Duration(minutes: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('5초 뒤 자동으로 저장합니다'), findsOneWidget);
+    expect(store.entries, isEmpty);
+    await tester.pump(const Duration(seconds: 4));
+    expect(store.entries, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TimerPage), findsNothing);
+    expect(store.entries.single.seconds, 60);
+    expect(store.entries.single.date, now);
+    store.dispose();
+  });
+
+  test('an interrupted timer recovers an expired goal and the last free prayer checkpoint', () async {
+    final journal = PrayerTimerJournal('');
+    final now = DateTime.now();
+    final goalAt = now.subtract(const Duration(minutes: 1));
+    final checkpoint = now.subtract(const Duration(minutes: 2));
+    await journal.write(
+      PrayerTimerDraft(
+        entry: PrayerEntry('goal', '목표', 4, checkpoint, '', '개인 기도'),
+        goalAt: goalAt,
+        goalSeconds: 60,
+      ),
+    );
+    await journal.write(
+      PrayerTimerDraft(
+        entry: PrayerEntry('free', '자유', 12, checkpoint, '', '개인 기도'),
+      ),
+    );
+    final store = PrayerStore();
+    await store.load();
+    expect(
+      {for (final entry in store.entries) entry.id: entry.seconds},
+      {'goal': 60, 'free': 12},
+    );
+    expect(
+      store.entries.firstWhere((entry) => entry.id == 'goal').date,
+      goalAt.toUtc(),
+    );
+    expect(await journal.load(), isEmpty);
+    await store.recoverTimers();
+    expect(store.entries, hasLength(2));
     store.dispose();
   });
 

@@ -28,6 +28,7 @@ class PrayerEntry {
     DateTime.parse(v['date'] as String),
     v['note'] as String,
     v['kind'] as String,
+    topicId: v['topicId']?.toString(),
   );
 }
 
@@ -39,8 +40,9 @@ abstract interface class PrayerRecordRepository {
 }
 
 class PrayerRecordFailure implements Exception {
-  const PrayerRecordFailure(this.message);
+  const PrayerRecordFailure(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
 }
 
 class UnavailablePrayerRecordRepository implements PrayerRecordRepository {

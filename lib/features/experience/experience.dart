@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../shared/widgets/content_frame.dart';
 import '../prayer_feed/feed_member_page.dart';
@@ -16,6 +17,7 @@ import '../prayer_feed/profile_photo.dart';
 import 'prayer_page_color.dart';
 import 'prayer_record.dart';
 import 'prayer_timer.dart';
+import 'prayer_timer_journal.dart';
 
 export 'prayer_record.dart';
 
@@ -50,6 +52,67 @@ class PrayerStore extends ChangeNotifier {
   final String _prefix;
   final PrayerRecordRepository? _recordRepository;
   bool _disposed = false;
+  late final _timerJournal = PrayerTimerJournal(_prefix);
+  final _activeTimers = <String>{};
+  Timer? _timerRecovery;
+  bool _recoveringTimers = false;
+
+  void beginTimer(String id) => _activeTimers.add(id);
+
+  Future<bool> checkpointTimer(PrayerTimerDraft draft) =>
+      _timerJournal.write(draft);
+
+  Future<void> clearTimer(String id) async {
+    await _timerJournal.remove(id);
+    _activeTimers.remove(id);
+  }
+
+  void releaseTimer(String id) {
+    _activeTimers.remove(id);
+    if (loaded) unawaited(recoverTimers());
+  }
+
+  Future<void> recoverTimers() async {
+    if (_disposed || _recoveringTimers) return;
+    _recoveringTimers = true;
+    _timerRecovery?.cancel();
+    Duration? retryIn;
+    void retryAfter(Duration delay) {
+      final current = retryIn;
+      if (current == null || delay < current) retryIn = delay;
+    }
+
+    try {
+      final drafts = await _timerJournal.load();
+      for (final draft in drafts) {
+        if (_disposed) return;
+        if (_activeTimers.contains(draft.entry.id)) continue;
+        final wait = draft.readyAt.difference(DateTime.now());
+        if (wait > Duration.zero) {
+          retryAfter(wait);
+          continue;
+        }
+        final entry = draft.recoveredEntry;
+        if (entry.seconds == 0 && !draft.finished) {
+          await _timerJournal.remove(entry.id);
+          continue;
+        }
+        if (await add(entry)) {
+          await _timerJournal.remove(entry.id);
+        } else {
+          retryAfter(const Duration(seconds: 30));
+        }
+      }
+    } on Object {
+      // The next visit can retry a temporarily unavailable device store.
+    } finally {
+      _recoveringTimers = false;
+      if (!_disposed && retryIn != null) {
+        _timerRecovery = Timer(retryIn!, () => unawaited(recoverTimers()));
+      }
+    }
+  }
+
   String _key(String name) => '$_prefix$name';
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -58,6 +121,7 @@ class PrayerStore extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _timerRecovery?.cancel();
     super.dispose();
   }
 
@@ -128,6 +192,7 @@ class PrayerStore extends ChangeNotifier {
     loaded = true;
     _notify();
     await refreshRecords();
+    await recoverTimers();
   }
 
   Future<void> save() {
@@ -203,7 +268,7 @@ class PrayerStore extends ChangeNotifier {
       final legacy = _readDeviceEntries(p);
       final pending = _pendingRecords.values.toList();
       for (final entry in pending) {
-        await repository.create(entry);
+        await _uploadRecord(repository, entry);
         _pendingRecords.remove(entry.id);
       }
       if (legacy.isNotEmpty) {
@@ -240,11 +305,32 @@ class PrayerStore extends ChangeNotifier {
     return next;
   }
 
+  Future<void> _uploadRecord(
+    PrayerRecordRepository repository,
+    PrayerEntry entry,
+  ) async {
+    try {
+      await repository.create(entry);
+    } on PrayerRecordFailure catch (error) {
+      if (entry.topicId == null || error.statusCode != 404) rethrow;
+      await repository.create(
+        PrayerEntry(
+          entry.id,
+          entry.title,
+          entry.seconds,
+          entry.date,
+          entry.note,
+          entry.kind,
+        ),
+      );
+    }
+  }
+
   Future<bool> add(PrayerEntry entry) async {
     if (_recordRepository != null) {
       return _updateRecords((repository) async {
         _pendingRecords[entry.id] = entry;
-        await repository.create(entry);
+        await _uploadRecord(repository, entry);
         _pendingRecords.remove(entry.id);
         if (entries.every((record) => record.id != entry.id)) {
           entries.add(entry);
@@ -720,6 +806,79 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   bool finishing = false;
   bool awaitingConfirmation = false;
   bool _reportedActivity = true;
+  bool _keepScreenOn = false;
+  bool _changingScreenOption = false;
+  bool _backupFailed = false;
+  DateTime? _lastCheckpoint;
+  DateTime? _goalCompletedAt;
+  Timer? _autoFinish;
+
+  PrayerEntry _entry(DateTime date) => PrayerEntry(
+    id,
+    widget.title,
+    clock.elapsed.inSeconds,
+    date,
+    '',
+    widget.kind,
+    topicId: widget.topicId,
+  );
+
+  Future<void> _checkpoint({bool force = false}) async {
+    if (finishing || completed != null) return;
+    final now = clock.now;
+    if (!force &&
+        _lastCheckpoint != null &&
+        now.difference(_lastCheckpoint!) < const Duration(seconds: 5)) {
+      return;
+    }
+    _lastCheckpoint = now;
+    final end = _goalCompletedAt ?? clock.goalDeadline;
+    final stored = await widget.store.checkpointTimer(
+      PrayerTimerDraft(
+        entry: _entry(now),
+        goalAt: end,
+        goalSeconds: end == null ? null : clock.goal?.inSeconds,
+      ),
+    );
+    final backupFailed = !stored;
+    if (mounted && _backupFailed != backupFailed) {
+      setState(() => _backupFailed = backupFailed);
+    }
+  }
+
+  Future<void> _setKeepScreenOn(bool enable) async {
+    if (_changingScreenOption) return;
+    setState(() => _changingScreenOption = true);
+    var active = false;
+    try {
+      await WakelockPlus.toggle(enable: enable);
+      active = enable && await WakelockPlus.enabled;
+    } on Object {
+      // The browser can refuse Screen Wake Lock, for example in a hidden tab.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _changingScreenOption = false;
+          _keepScreenOn = active;
+        });
+        if (enable && !active) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('이 환경에서는 화면을 유지할 수 없어요.')),
+          );
+        }
+      } else if (enable) {
+        unawaited(_releaseScreen());
+      }
+    }
+  }
+
+  static Future<void> _releaseScreen() async {
+    try {
+      await WakelockPlus.disable();
+    } on Object {
+      // The operating system may already have released the lock.
+    }
+  }
 
   void _reportActivity() {
     if (_reportedActivity == clock.running) return;
@@ -740,7 +899,8 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
         _ => null,
       },
       idleLimit:
-          store.prayerTimerMode == PrayerTimerMode.countUp &&
+          widget.roomGoalMinutes == null &&
+              store.prayerTimerMode == PrayerTimerMode.countUp &&
               (kIsWeb || PrayerLiveActivity.supportsActions)
           ? const Duration(minutes: 30)
           : null,
@@ -748,6 +908,8 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     );
     id = _newRecordId(clock.now);
     clock.resume();
+    store.beginTimer(id);
+    unawaited(_checkpoint(force: true));
     if (store.prayerLiveActivity && PrayerLiveActivity.supportsPlatform) {
       liveActivity = PrayerLiveActivity(id)
         ..listen(_handleNotification)
@@ -761,13 +923,22 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   void _refresh() {
     if (!mounted || finishing) return;
     if (clock.goalReached && ticker.isActive) {
+      _goalCompletedAt = clock.goalDeadline ?? clock.now;
       clock.pause();
       ticker.cancel();
+      unawaited(_checkpoint(force: true));
+      _autoFinish = Timer(
+        const Duration(seconds: 5),
+        () => unawaited(finish()),
+      );
       liveActivity?.update(clock);
+    } else {
+      unawaited(_checkpoint());
     }
     if (clock.needsConfirmation) {
       clock.pause();
       awaitingConfirmation = true;
+      unawaited(_checkpoint(force: true));
       liveActivity?.update(clock);
     }
     _reportActivity();
@@ -794,7 +965,12 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+      if (_keepScreenOn && !finishing) unawaited(_setKeepScreenOn(true));
+    } else {
+      unawaited(_checkpoint(force: true));
+    }
   }
 
   void _togglePause() {
@@ -807,6 +983,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     _reportActivity();
     _updateTabTitle();
     liveActivity?.update(clock);
+    unawaited(_checkpoint(force: true));
     setState(() {});
   }
 
@@ -814,6 +991,9 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     ticker.cancel();
+    _autoFinish?.cancel();
+    if (_keepScreenOn) unawaited(_releaseScreen());
+    widget.store.releaseTimer(id);
     setPrayerPageColor(active: false);
     setPrayerTabTitle(null);
     liveActivity?.end();
@@ -823,22 +1003,25 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
   Future<void> finish() async {
     if (finishing) return;
     setState(() => finishing = true);
+    _autoFinish?.cancel();
+    final end =
+        _goalCompletedAt ?? (clock.goalReached ? clock.goalDeadline : null);
     clock.pause();
     _reportActivity();
     liveActivity?.end();
-    final entry = completed ??= PrayerEntry(
-      id,
-      widget.title,
-      clock.elapsed.inSeconds,
-      DateTime.now(),
-      '',
-      widget.kind,
-      topicId: widget.topicId,
+    final entry = completed ??= _entry(end ?? clock.now);
+    final store = widget.store;
+    final backedUp = await store.checkpointTimer(
+      PrayerTimerDraft(entry: entry, finished: true),
     );
-    final saved = await widget.store.add(entry);
+    final saved = await store.add(entry);
+    if (saved) await store.clearTimer(id);
     if (!mounted) return;
     if (!saved) {
-      setState(() => finishing = false);
+      setState(() {
+        finishing = false;
+        _backupFailed = !backedUp;
+      });
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
@@ -881,6 +1064,28 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                   vertical: compactHeight ? 16 : 28,
                 ),
                 children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: PopupMenuButton<bool>(
+                      tooltip: '기도 타이머 옵션',
+                      enabled: !_changingScreenOption,
+                      icon: Icon(
+                        _keepScreenOn
+                            ? Icons.screen_lock_portrait_outlined
+                            : Icons.more_vert,
+                        color: Colors.white,
+                      ),
+                      onSelected: (enabled) =>
+                          unawaited(_setKeepScreenOn(enabled)),
+                      itemBuilder: (_) => [
+                        CheckedPopupMenuItem(
+                          value: !_keepScreenOn,
+                          checked: _keepScreenOn,
+                          child: const Text('화면 유지'),
+                        ),
+                      ],
+                    ),
+                  ),
                   Text(
                     widget.kind,
                     textAlign: TextAlign.center,
@@ -943,6 +1148,18 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                     style: TextStyle(color: Colors.white70),
                   ),
                   SizedBox(height: sectionGap),
+                  if (clock.goalReached && completed == null)
+                    const Text(
+                      '목표에 도달했어요. 5초 뒤 자동으로 저장합니다.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  if (_backupFailed)
+                    const Text(
+                      '이 기기에 임시 저장하지 못했어요.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white),
+                    ),
                   if (awaitingConfirmation)
                     const Text(
                       '아직 기도 중인가요? 30분이 지나 타이머를 잠시 멈췄어요.',
