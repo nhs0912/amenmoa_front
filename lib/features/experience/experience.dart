@@ -1217,7 +1217,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                       style: TextStyle(color: Colors.white70),
                     ),
                   const Text(
-                    '화면을 벗어날 때 기도 기록을 저장해요.\n앱이 강제로 종료되면 진행 중인 시간은 복구되지 않아요.',
+                    '기도 중에는 진행 시간을 임시 저장해요. 같은 기기에서 다시 열면 기록을 복구할 수 있어요.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
