@@ -55,9 +55,13 @@ class SupabaseEmailAuthRepository
     if (!opened) throw const AuthFailure('로그인 화면을 열 수 없어요.');
   }
 
-  bool isLinked(String provider) =>
-      client.auth.currentUser?.identities?.any((i) => i.provider == provider) ??
-      false;
+  bool isLinked(String provider) {
+    final user = client.auth.currentUser;
+    final providers = user?.appMetadata['providers'];
+    return user?.identities?.any((identity) => identity.provider == provider) == true ||
+        (providers is List && providers.contains(provider)) ||
+        user?.appMetadata['provider'] == provider;
+  }
 
   int _logoutGeneration = 0;
   int _nicknameRevision = 0;

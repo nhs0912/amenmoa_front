@@ -271,7 +271,7 @@ void main() {
   });
 
   test(
-    'manual password setup is reserved for social accounts without email login',
+    'password changes require an email identity even after linking social login',
     () async {
       final fixture = AuthFixture(registerSpringPassword: (_, _) async {});
       addTearDown(fixture.dispose);
@@ -283,11 +283,11 @@ void main() {
         return response(session);
       };
       await fixture.signIn();
-      expect(fixture.repository.supportsSpringPassword, isTrue);
+      expect(fixture.repository.supportsSpringPassword, isFalse);
 
       providers = ['google', 'email'];
       await fixture.signIn();
-      expect(fixture.repository.supportsSpringPassword, isFalse);
+      expect(fixture.repository.supportsSpringPassword, isTrue);
     },
   );
 
