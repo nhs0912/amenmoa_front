@@ -1937,13 +1937,19 @@ class _PrayerRecordCard extends StatelessWidget {
               note(
                 '${AppCopy.text(context, entry.kind)} · ${prayerDurationText(context, entry.seconds)}',
               ),
+              const SizedBox(height: 4),
               if (entry.startedAt case final start?)
-                UiText(
-                  '시작 {time}',
-                  values: {
-                    'time': TimeOfDay.fromDateTime(store.prayerDate(start))
-                        .format(context),
-                  },
+                note(
+                  AppCopy.text(context, '시작 {time}', {
+                    'time': _prayerStartLabel(context, store.prayerDate(start)),
+                  }),
+                )
+              else
+                note(
+                  AppCopy.text(context, '기록 날짜 {date}', {
+                    'date': MaterialLocalizations.of(context)
+                        .formatCompactDate(store.prayerDate(entry.date)),
+                  }),
                 ),
             ],
           ),
@@ -1953,6 +1959,9 @@ class _PrayerRecordCard extends StatelessWidget {
     ),
   );
 }
+
+String _prayerStartLabel(BuildContext context, DateTime start) =>
+    '${MaterialLocalizations.of(context).formatCompactDate(start)} · ${TimeOfDay.fromDateTime(start).format(context)}';
 
 class _PrayerRecordDetails extends StatefulWidget {
   const _PrayerRecordDetails({required this.store, required this.entry});
@@ -2036,8 +2045,10 @@ class _PrayerRecordDetailsState extends State<_PrayerRecordDetails> {
                     leading: const Icon(Icons.play_circle_outline),
                     title: const UiText('기도 시작 시간'),
                     subtitle: Text(
-                      TimeOfDay.fromDateTime(widget.store.prayerDate(start))
-                          .format(context),
+                      _prayerStartLabel(
+                        context,
+                        widget.store.prayerDate(start),
+                      ),
                     ),
                   ),
                 ListTile(

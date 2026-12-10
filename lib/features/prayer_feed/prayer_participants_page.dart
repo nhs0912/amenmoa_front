@@ -16,6 +16,32 @@ String prayerTimeLabel(int seconds) {
   return remainder == 0 ? '$minutes분' : '$minutes분 $remainder초';
 }
 
+Future<void> showHeartMembers(
+  BuildContext context, {
+  required FeedTopic topic,
+  required PrayerFeedRepository repository,
+  required FeedNameDisplay nameDisplay,
+  ValueChanged<FeedMember>? onFollowChanged,
+  String? commentId,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  constraints: const BoxConstraints(maxWidth: 560),
+  builder: (context) => FractionallySizedBox(
+    heightFactor: .82,
+    child: PrayerParticipantsPage(
+      topic: topic,
+      repository: repository,
+      nameDisplay: nameDisplay,
+      hearts: true,
+      commentId: commentId,
+      onFollowChanged: onFollowChanged,
+    ),
+  ),
+);
+
 class PrayerParticipantsPage extends StatefulWidget {
   const PrayerParticipantsPage({
     super.key,
@@ -43,6 +69,11 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
   String? _before;
   String? _error;
   bool _loading = false;
+  Timer? _searchDelay;
+  String _query = '';
+  int _loadGeneration = 0;
+  final _followUpdates = <String>{};
+  final _changedMembers = <String, FeedMember>{};
 
   @override
   void initState() {
@@ -50,8 +81,31 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
     unawaited(_load());
   }
 
-  Future<void> _load() async {
-    if (_loading) return;
+  @override
+  void dispose() {
+    _searchDelay?.cancel();
+    super.dispose();
+  }
+
+  void _search(String query) {
+    _searchDelay?.cancel();
+    setState(() {
+      _query = query.trim();
+      _loadGeneration++;
+      _participants.clear();
+      _before = null;
+      _error = null;
+      _loading = true;
+    });
+    _searchDelay = Timer(
+      const Duration(milliseconds: 240),
+      () => _load(reset: true),
+    );
+  }
+
+  Future<void> _load({bool reset = false}) async {
+    if (_loading && !reset) return;
+    final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
       _error = null;
@@ -62,19 +116,20 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
               widget.topic.id,
               commentId: widget.commentId,
               before: _before,
+              query: _query.isEmpty ? null : _query,
             )
           : await widget.repository.loadPrayerParticipants(
               widget.topic.id,
               before: _before,
             );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _participants.addAll(page.items);
         _before = page.nextBefore;
         _loading = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _loading = false;
         _error = error is PrayerTopicFailure
@@ -86,45 +141,170 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
     }
   }
 
+  void _memberChanged(FeedMember member) {
+    if (!mounted) return;
+    setState(() => _changedMembers[member.id] = member);
+    widget.onFollowChanged?.call(member);
+  }
+
+  Future<void> _follow(String id, bool following) async {
+    if (!_followUpdates.add(id)) return;
+    setState(() {});
+    try {
+      _memberChanged(await widget.repository.setFollowing(id, !following));
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: UiText(
+              error is PrayerTopicFailure ? error.message : '팔로우를 변경하지 못했어요.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _followUpdates.remove(id));
+    }
+  }
+
+  Widget _row(PrayerParticipant person) {
+    final id = person.id;
+    final following = _changedMembers[id]?.followed ?? person.followed;
+    final name = person.name;
+    return ListTile(
+      leading: FeedAvatar(
+        repository: widget.repository,
+        memberId: id,
+        version: person.avatarVersion,
+        size: widget.hearts ? 42 : 34,
+      ),
+      title: Text(
+        widget.hearts
+            ? person.userName
+            : widget.nameDisplay.format(person.userName, name),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: widget.hearts
+            ? const TextStyle(fontWeight: FontWeight.w700)
+            : null,
+      ),
+      subtitle: widget.hearts && name != null && name.isNotEmpty
+          ? Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)
+          : null,
+      trailing: widget.hearts && id != null && !person.mine
+          ? FeedFollowButton(
+              following: following,
+              onPressed: _followUpdates.contains(id)
+                  ? null
+                  : () => _follow(id, following),
+            )
+          : null,
+      onTap: id == null
+          ? null
+          : () => openPage(
+              context,
+              FeedMemberPage(
+                repository: widget.repository,
+                memberId: id,
+                onFollowChanged: _memberChanged,
+                nameDisplay: widget.nameDisplay,
+              ),
+            ),
+    );
+  }
+
+  List<Widget> get _people => [
+    for (final person in _participants) _row(person),
+    if (_loading)
+      const LinearProgressIndicator()
+    else if (_error case final message?) ...[
+      UiText(message),
+      TextButton(onPressed: _load, child: const UiText('다시 불러오기')),
+    ] else if (_participants.isEmpty)
+      UiText(
+        _query.isNotEmpty
+            ? '검색 결과가 없어요.'
+            : widget.hearts
+            ? '아직 하트가 없어요.'
+            : '아직 기도 참여 기록이 없어요.',
+      )
+    else if (_before != null)
+      TextButton(onPressed: _load, child: const UiText('더 보기')),
+  ];
+
   @override
-  Widget build(BuildContext context) => DetailScaffold(
-    title: widget.hearts ? '하트를 누른 사람' : '기도 참여자',
-    child: PageBody(
-      title: widget.topic.title,
-      children: [
-        for (final person in _participants)
-          ListTile(
-            leading: FeedAvatar(
-              repository: widget.repository,
-              memberId: person.id,
-              version: person.avatarVersion,
-              size: 34,
-            ),
-            title: Text(
-              widget.nameDisplay.format(person.userName, person.name),
-            ),
-            onTap: person.id == null
-                ? null
-                : () => openPage(
-                    context,
-                    FeedMemberPage(
-                      repository: widget.repository,
-                      memberId: person.id,
-                      onFollowChanged: widget.onFollowChanged,
-                      nameDisplay: widget.nameDisplay,
+  Widget build(BuildContext context) {
+    if (!widget.hearts) {
+      return DetailScaffold(
+        title: '기도 참여자',
+        child: PageBody(
+          title: widget.topic.title,
+          translateTitle: false,
+          children: _people,
+        ),
+      );
+    }
+    final theme = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 150),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                    foregroundColor: theme.colorScheme.onPrimaryContainer,
+                    child: const Icon(Icons.favorite_border, size: 19),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: UiText(
+                      '하트를 누른 사람',
+                      style: theme.textTheme.titleLarge,
                     ),
                   ),
-          ),
-        if (_loading)
-          const LinearProgressIndicator()
-        else if (_error case final message?) ...[
-          UiText(message),
-          TextButton(onPressed: _load, child: const UiText('다시 불러오기')),
-        ] else if (_participants.isEmpty)
-          UiText(widget.hearts ? '아직 하트가 없어요.' : '아직 기도 참여 기록이 없어요.')
-        else if (_before != null)
-          TextButton(onPressed: _load, child: const UiText('더 보기')),
-      ],
-    ),
-  );
+                  IconButton(
+                    tooltip: AppCopy.text(context, '닫기'),
+                    onPressed: Navigator.of(context).pop,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: TextField(
+                onChanged: _search,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  labelText: AppCopy.text(context, 'User name 또는 Name 검색'),
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: _people,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

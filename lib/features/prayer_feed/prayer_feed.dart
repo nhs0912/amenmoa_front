@@ -242,10 +242,13 @@ class PrayerParticipant {
     : id = json['id'] as String?,
       userName = json['nickname'] as String,
       name = json['name'] as String?,
-      avatarVersion = json['avatarVersion'] as String?;
+      avatarVersion = json['avatarVersion'] as String?,
+      mine = json['mine'] == true,
+      followed = json['followed'] == true;
 
   final String? id, name, avatarVersion;
   final String userName;
+  final bool mine, followed;
 }
 
 class FeedMember {
@@ -303,6 +306,7 @@ abstract interface class PrayerFeedRepository {
     String topicId, {
     String? commentId,
     String? before,
+    String? query,
   });
   Future<void> publishTopic({
     required String requestId,

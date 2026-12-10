@@ -376,9 +376,11 @@ class ApiPrayerTopicRepository
     String topicId, {
     String? commentId,
     String? before,
+    String? query,
   }) => _loadTopicPeople(topicId, 'hearts', {
     'before': ?before,
     'comment': ?commentId,
+    'q': ?query,
   });
 
   Future<PrayerParticipantPage> _loadTopicPeople(

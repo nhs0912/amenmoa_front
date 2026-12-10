@@ -28,11 +28,20 @@ void main() {
     expect(find.text('기도의 발자취'), findsOneWidget);
     expect(find.text('첫 기도'), findsOneWidget);
     await tester.ensureVisible(find.text('첫 기도'));
+    final startText = find.textContaining(RegExp(r'^시작 .+ · .+:'));
+    await tester.ensureVisible(startText);
+    expect(startText, findsOneWidget);
     await tester.tap(find.text('첫 기도'));
     await tester.pumpAndSettle();
     expect(find.text('기도 기록 상세'), findsOneWidget);
     expect(find.text('기도한 날짜'), findsOneWidget);
     expect(find.text('기도 방식'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기도').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('최근 기도 기록'), findsOneWidget);
+    expect(startText, findsOneWidget);
   });
 
   testWidgets('five storyboard tabs navigate on small and enlarged screens', (

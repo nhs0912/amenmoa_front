@@ -88,7 +88,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
 
   Future<void> _submit() async {
     final body = _body.text.trim();
-    if (body.isEmpty) {
+    if (body.isEmpty || (_replyTo != null && body == '@${_replyTo!.author}')) {
       setState(() => _error = '댓글을 입력해 주세요.');
       return;
     }
@@ -132,6 +132,20 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     }
   }
 
+  void _setReply(FeedComment? comment) {
+    final oldPrefix = _replyTo == null ? '' : '@${_replyTo!.author} ';
+    final draft = _body.text.startsWith(oldPrefix)
+        ? _body.text.substring(oldPrefix.length)
+        : _body.text;
+    final prefix = comment == null ? '' : '@${comment.author} ';
+    setState(() => _replyTo = comment);
+    _body.value = TextEditingValue(
+      text: '$prefix$draft',
+      selection: TextSelection.collapsed(offset: prefix.length + draft.length),
+    );
+    if (comment != null) _bodyFocus.requestFocus();
+  }
+
   Future<void> _remove(FeedComment comment) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -159,7 +173,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       await widget.repository.deleteComment(widget.topic.id, comment.id);
       onChanged(-1);
       if (mounted) {
-        if (_replyTo?.id == comment.id) setState(() => _replyTo = null);
+        if (_replyTo?.id == comment.id) _setReply(null);
         await _load();
       }
     } on Object catch (error) {
@@ -284,12 +298,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                       if (widget.topic.commentsEnabled &&
                           comment.parentId == null)
                         TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () {
-                                  setState(() => _replyTo = comment);
-                                  _bodyFocus.requestFocus();
-                                },
+                          onPressed: _busy ? null : () => _setReply(comment),
                           child: const UiText('답글 달기'),
                         ),
                       if (comment.mine)
@@ -324,16 +333,13 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     minimumSize: const Size(38, 34),
                     padding: EdgeInsets.zero,
                   ),
-                  onPressed: () => openPage(
+                  onPressed: () => showHeartMembers(
                     context,
-                    PrayerParticipantsPage(
-                      topic: widget.topic,
-                      repository: widget.repository,
-                      hearts: true,
-                      commentId: comment.id,
-                      onFollowChanged: widget.onFollowChanged,
-                      nameDisplay: widget.nameDisplay,
-                    ),
+                    topic: widget.topic,
+                    repository: widget.repository,
+                    commentId: comment.id,
+                    onFollowChanged: widget.onFollowChanged,
+                    nameDisplay: widget.nameDisplay,
                   ),
                   child: Text('${comment.heartCount}'),
                 ),
@@ -411,26 +417,64 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                 if (!widget.topic.commentsEnabled)
                   const UiText('댓글이 꺼져 있어요.')
                 else ...[
-                  if (_replyTo case final parent?)
-                    Row(
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
                       children: [
-                        Expanded(
-                          child: Text.rich(
-                            replyMention(
-                              context,
-                              '{mention}에게 답글 작성 중',
-                              parent.author,
+                        for (final emoji in const [
+                          '🙏',
+                          '❤️',
+                          '🙌',
+                          '😊',
+                          '🕊️',
+                          '✨',
+                        ])
+                          TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () =>
+                                      insertFeedText(_body, _bodyFocus, emoji),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              minimumSize: const Size(44, 44),
+                            ),
+                            child: Text(
+                              emoji,
+                              style: const TextStyle(fontSize: 21),
                             ),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: '답글 취소',
-                          onPressed: _busy
-                              ? null
-                              : () => setState(() => _replyTo = null),
-                          icon: const Icon(Icons.close),
-                        ),
                       ],
+                    ),
+                  ),
+                  if (_replyTo case final parent?)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text.rich(
+                                replyMention(
+                                  context,
+                                  '{mention}에게 답글 작성 중',
+                                  parent.author,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: '답글 취소',
+                              onPressed: _busy ? null : () => _setReply(null),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   MentionSuggestions(
                     controller: _body,

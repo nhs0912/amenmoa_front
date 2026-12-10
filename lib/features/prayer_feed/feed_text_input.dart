@@ -60,6 +60,22 @@ class MentionEditingController extends TextEditingController {
       : TextSpan(style: style, children: mentionSpans(text));
 }
 
+void insertFeedText(
+  TextEditingController controller,
+  FocusNode focusNode,
+  String text,
+) {
+  final value = controller.value;
+  final selection = value.selection;
+  final start = selection.isValid ? selection.start : value.text.length;
+  final end = selection.isValid ? selection.end : value.text.length;
+  controller.value = TextEditingValue(
+    text: value.text.replaceRange(start, end, text),
+    selection: TextSelection.collapsed(offset: start + text.length),
+  );
+  focusNode.requestFocus();
+}
+
 class FeedEmojiButton extends StatelessWidget {
   const FeedEmojiButton({
     super.key,
@@ -110,15 +126,7 @@ class FeedEmojiButton extends StatelessWidget {
       ),
     );
     if (emoji == null || !context.mounted) return;
-    final value = controller.value;
-    final selection = value.selection;
-    final start = selection.isValid ? selection.start : value.text.length;
-    final end = selection.isValid ? selection.end : value.text.length;
-    controller.value = TextEditingValue(
-      text: value.text.replaceRange(start, end, emoji),
-      selection: TextSelection.collapsed(offset: start + emoji.length),
-    );
-    focusNode.requestFocus();
+    insertFeedText(controller, focusNode, emoji);
   }
 
   @override

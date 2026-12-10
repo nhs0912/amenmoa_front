@@ -754,15 +754,12 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                           nameDisplay: widget.store.feedNameDisplay,
                         ),
                       ),
-                      onHearts: () => openPage(
+                      onHearts: () => showHeartMembers(
                         context,
-                        PrayerParticipantsPage(
-                          topic: topic,
-                          repository: widget.repository!,
-                          hearts: true,
-                          onFollowChanged: _followChanged,
-                          nameDisplay: widget.store.feedNameDisplay,
-                        ),
+                        topic: topic,
+                        repository: widget.repository!,
+                        onFollowChanged: _followChanged,
+                        nameDisplay: widget.store.feedNameDisplay,
                       ),
                       onReact: disabled
                           ? null
@@ -1051,27 +1048,37 @@ class _TopicCard extends StatelessWidget {
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _TopicAction(
-                label: liked
-                    ? AppCopy.text(context, '좋아요 취소')
-                    : AppCopy.text(context, '좋아요'),
-                icon: liked ? Icons.favorite : Icons.favorite_border,
-                color: liked ? Theme.of(context).colorScheme.error : null,
-                count: null,
-                onPressed: onReact,
-              ),
-              if (!topic.hideLikeCount)
-                Tooltip(
-                  message: AppCopy.text(context, '하트를 누른 사람'),
-                  child: TextButton(
-                    onPressed: heartCount > 0 ? onHearts : null,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(32, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: AppCopy.text(context, liked ? '좋아요 취소' : '좋아요'),
+                    icon: Icon(liked ? Icons.favorite : Icons.favorite_border),
+                    color: liked ? Theme.of(context).colorScheme.error : null,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 44,
+                      height: 48,
                     ),
-                    child: Text('$heartCount'),
+                    padding: const EdgeInsets.only(right: 3),
+                    alignment: Alignment.centerRight,
+                    onPressed: onReact,
                   ),
-                ),
+                  if (!topic.hideLikeCount)
+                    Tooltip(
+                      message: AppCopy.text(context, '하트를 누른 사람'),
+                      child: TextButton(
+                        onPressed: heartCount > 0 ? onHearts : null,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(40, 48),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.only(left: 2, right: 4),
+                        ),
+                        child: Text('$heartCount'),
+                      ),
+                    ),
+                ],
+              ),
               _TopicAction(
                 label: topic.commentsEnabled
                     ? AppCopy.text(context, '댓글')
@@ -1102,6 +1109,10 @@ class _TopicCard extends StatelessWidget {
           if (!topic.hideLikeCount && interactions.followedHearts.isNotEmpty)
             TextButton(
               onPressed: onHearts,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.centerLeft,
+              ),
               child: Row(
                 children: [
                   for (final person in interactions.followedHearts)
@@ -1117,8 +1128,12 @@ class _TopicCard extends StatelessWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: UiText(
-                      '{names}님이 하트를 눌렀어요',
+                      heartCount > interactions.followedHearts.length
+                          ? '{names}님 외 {count}명이 하트를 눌렀어요'
+                          : '{names}님이 하트를 눌렀어요',
                       values: {
+                        'count':
+                            heartCount - interactions.followedHearts.length,
                         'names': interactions.followedHearts
                             .map(
                               (person) => store.feedNameDisplay.format(
