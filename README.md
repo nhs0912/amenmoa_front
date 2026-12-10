@@ -135,3 +135,14 @@ flutter build apk --debug
 ```
 
 화면·입력 검증·인증 흐름은 테스트용 인증 저장소로 검증하며, 실제 메일 수신·링크 인증의 최종 확인에는 사용자의 실제 가입과 메일 확인이 필요합니다. 테스트는 가짜 성공을 제품에 사용하지 않습니다.
+
+### 소셜 로그인 연결
+
+기존 계정으로 로그인한 뒤 프로필에서 제공자의 **계정 연결**을 누르면 Supabase가 그 계정에 로그인 수단을 추가합니다. MySQL은 기존 `accounts.id`와 고유한 `supabase_user_id`를 사용합니다. 이메일 확인 여부와 독립적으로 카카오·LINE 계정을 사용할 수 있습니다.
+
+1. Supabase Authentication에서 Manual identity linking을 활성화합니다.
+2. URL Configuration의 Redirect URLs에 `https://www.amenmoa.com/`, 개발 주소 `https://amenmoa-dev.duckdns.org/`, 모바일 주소 `com.amenmoa.app://auth/callback`을 등록합니다.
+3. Kakao Login, Google OAuth 웹 클라이언트, Apple Sign in with Apple Services ID, LINE Login 채널에 Supabase 콜백 `https://ekbrttaugdjbbwowtigp.supabase.co/auth/v1/callback`을 등록합니다.
+4. Supabase의 Kakao, Google, Apple 제공자를 활성화하고 각 콘솔의 클라이언트 ID와 시크릿을 입력합니다. 카카오는 REST API 키를 사용하고 이메일 없이 가입을 허용합니다. Apple은 Services ID와 해당 ID용 서명된 client secret을 사용하며 만료 전에 교체합니다.
+5. LINE은 사용자 지정 OIDC 제공자로 등록합니다. 식별자 `custom:line`, issuer `https://access.line.me`, 채널 ID와 채널 시크릿, 범위 `openid profile`을 사용하고 이메일 없이 가입을 허용합니다.
+6. 기존 이메일 계정으로 프로필에서 소셜 계정을 연결한 뒤 로그아웃하고 해당 소셜 버튼으로 접속해 같은 기도 기록이 보이는지 확인합니다. 다른 회원에 이미 연결된 소셜 계정은 수동으로 병합하지 않습니다.

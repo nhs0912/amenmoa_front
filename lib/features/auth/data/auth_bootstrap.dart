@@ -67,6 +67,7 @@ Future<SessionRepository> createSessionRepository() async {
     final storage = SecureSessionStorage(
       storageKey: 'amenmoa.auth.${uri.host}',
     );
+    var oauthCallbackPending = false;
     final supabase = await Supabase.initialize(
       url: url,
       publishableKey: key,
@@ -74,12 +75,30 @@ Future<SessionRepository> createSessionRepository() async {
       authOptions: FlutterAuthClientOptions(
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUri: false,
+        detectSessionInUriPredicate: (uri) {
+          final matchesDestination = kIsWeb
+              ? uri.hasAuthority &&
+                    uri.origin == Uri.base.origin &&
+                    uri.path == '/'
+              : uri.scheme == 'com.amenmoa.app' &&
+                    uri.host == 'auth' &&
+                    uri.path == '/callback';
+          if (!matchesDestination || !uri.queryParameters.containsKey('code')) {
+            return false;
+          }
+          oauthCallbackPending = true;
+          return true;
+        },
         localStorage: storage,
       ),
     );
     return SupabaseEmailAuthRepository(
       client: supabase.client,
+      consumeOAuthCallback: () {
+        final pending = oauthCallbackPending;
+        oauthCallbackPending = false;
+        return pending;
+      },
       storage: storage,
       confirmationRedirectUrl:
           verificationMethod != 'code' && confirmationRedirect.isNotEmpty

@@ -63,7 +63,7 @@ class _SpringPasswordDialogState extends State<SpringPasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('로그인 서비스가 전환되면 현재 이메일과 이 비밀번호로 로그인할 수 있어요.'),
+            const Text('다음 이메일 로그인부터 사용할 새 비밀번호를 입력해 주세요.'),
             if (widget.email != null) Text(widget.email!),
             const SizedBox(height: 16),
             TextFormField(

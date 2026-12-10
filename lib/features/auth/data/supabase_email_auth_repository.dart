@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/nickname_availability.dart';
@@ -20,6 +22,7 @@ class SupabaseEmailAuthRepository
     required this.client,
     required this.storage,
     this.emailVerificationMethod = EmailVerificationMethod.code,
+    this.consumeOAuthCallback,
     this.nicknameApi,
     this.confirmationRedirectUrl,
     this.passwordLoginApi,
@@ -36,6 +39,26 @@ class SupabaseEmailAuthRepository
   @override
   final EmailVerificationMethod emailVerificationMethod;
   bool _allowSessionEvents = false;
+  final bool Function()? consumeOAuthCallback;
+  Future<void> openSocial(String provider, {required bool link}) async {
+    final redirect = kIsWeb
+        ? '${Uri.base.origin}/'
+        : 'com.amenmoa.app://auth/callback';
+    final auth = client.auth;
+
+    final opened = link
+        ? await auth.linkIdentity(OAuthProvider(provider), redirectTo: redirect)
+        : await auth.signInWithOAuth(
+            OAuthProvider(provider),
+            redirectTo: redirect,
+          );
+    if (!opened) throw const AuthFailure('로그인 화면을 열 수 없어요.');
+  }
+
+  bool isLinked(String provider) =>
+      client.auth.currentUser?.identities?.any((i) => i.provider == provider) ??
+      false;
+
   int _logoutGeneration = 0;
   int _nicknameRevision = 0;
   ({String userId, String? nickname, String? name})? _serverNickname;
@@ -49,7 +72,7 @@ class SupabaseEmailAuthRepository
       .where(
         (state) =>
             state.event == AuthChangeEvent.signedOut ||
-            (_allowSessionEvents &&
+            ((state.event == AuthChangeEvent.signedIn || _allowSessionEvents) &&
                 state.session != null &&
                 _isVerified(state.session!.user)),
       )
@@ -62,9 +85,15 @@ class SupabaseEmailAuthRepository
         }
         final session = state.session;
         if (session == null || !_isVerified(session.user)) return null;
+        if (state.event == AuthChangeEvent.signedIn &&
+            consumeOAuthCallback?.call() == true) {
+          return restoreSession();
+        }
+        if (!_allowSessionEvents) return null;
         await storage.persistSession(jsonEncode(session.toJson()));
         return _toAppSession(session, session.user);
       })
+      .where((session) => session != null || client.auth.currentSession == null)
       .transform(
         StreamTransformer<AppSession?, AppSession?>.fromHandlers(
           handleError: (error, stack, sink) =>
@@ -394,11 +423,7 @@ class SupabaseEmailAuthRepository
 
   @override
   bool get supportsSpringPassword {
-    final user = client.auth.currentUser;
-    if (registerSpringPassword == null || user == null) return false;
-    final providers = user.appMetadata['providers'];
-    return user.appMetadata['provider'] != 'email' &&
-        !(providers is List && providers.contains('email'));
+    return isLinked('email');
   }
 
   @override
@@ -406,18 +431,14 @@ class SupabaseEmailAuthRepository
     required String userId,
     required String password,
   }) async {
-    final register = registerSpringPassword;
-    final session = client.auth.currentSession;
-    if (register == null || !supportsSpringPassword) {
-      throw const AuthFailure('전환용 비밀번호 설정에 연결할 수 없어요.');
+    if (!supportsSpringPassword || client.auth.currentUser?.id != userId) {
+      throw const AuthFailure('이메일 계정으로 다시 로그인해 주세요.');
     }
-    if (!_allowSessionEvents ||
-        session == null ||
-        session.user.id != userId ||
-        session.isExpired) {
-      throw const AuthFailure('다시 로그인한 뒤 전환용 비밀번호를 설정해 주세요.');
+    try {
+      await client.auth.updateUser(UserAttributes(password: password));
+    } catch (error) {
+      throw _failureFor(error);
     }
-    await register(session.accessToken, password);
   }
 
   @override
@@ -451,7 +472,8 @@ class SupabaseEmailAuthRepository
   }
 
   static bool _isVerified(User user) =>
-      user.email?.isNotEmpty == true && user.emailConfirmedAt != null;
+      (user.email?.isNotEmpty == true && user.emailConfirmedAt != null) ||
+      hasSocialIdentity(user.appMetadata);
 
   AppSession _toAppSession(
     Session session,

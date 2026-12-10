@@ -2232,6 +2232,7 @@ class ProfileScreen extends StatelessWidget {
     this.nickname,
     this.feedRepository,
     this.onEditNickname,
+    this.socialButtons,
     this.onEditSpringPassword,
     this.authenticated = false,
     this.signingOut = false,
@@ -2243,6 +2244,7 @@ class ProfileScreen extends StatelessWidget {
   final String? nickname;
   final PrayerFeedRepository? feedRepository;
   final VoidCallback? onEditNickname;
+  final Widget? socialButtons;
   final VoidCallback? onEditSpringPassword;
   String get _displayName => accountName ?? nickname ?? store.name;
   final bool authenticated;
@@ -2315,6 +2317,7 @@ class ProfileScreen extends StatelessWidget {
         uiHeading('내 기도제목'),
         uiNote('로그인하면 내가 올린 기도제목을 볼 수 있어요.'),
       ],
+      ?socialButtons,
       if (onEditSpringPassword != null)
         ListTile(
           contentPadding: EdgeInsets.zero,

@@ -3,6 +3,13 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+bool hasSocialIdentity(Map<String, dynamic>? metadata) {
+  const social = {'google', 'apple', 'kakao', 'custom:line'};
+  final providers = metadata?['providers'];
+  return social.contains(metadata?['provider']) ||
+      (providers is List && providers.any(social.contains));
+}
+
 const authSecureStorage = FlutterSecureStorage(
   iOptions: IOSOptions(
     accessibility: KeychainAccessibility.first_unlock_this_device,
@@ -60,7 +67,10 @@ class SecureSessionStorage extends LocalStorage {
       final value = jsonDecode(persistSessionString) as Map<String, dynamic>;
       final user = value['user'] as Map<String, dynamic>?;
       // An unverified signup must never become an auto-login session.
-      if (user?['email_confirmed_at'] == null) return;
+      if (user?['email_confirmed_at'] == null &&
+          !hasSocialIdentity(user?['app_metadata'] as Map<String, dynamic>?)) {
+        return;
+      }
       await _storage.write(key: storageKey, value: persistSessionString);
     });
   }

@@ -8,6 +8,8 @@ import '../../../app/theme/app_theme.dart';
 import '../../../shared/widgets/content_frame.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
+import '../data/supabase_email_auth_repository.dart';
+import 'social_buttons.dart';
 import '../domain/email_availability.dart';
 import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
@@ -66,7 +68,12 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       (session) {
         // Signing in and verifying email open the home only after their request
         // completes successfully. Later events renew or invalidate that session.
-        if (!mounted || _loading || _signingOut || _session == null) return;
+        if (!mounted || _signingOut) return;
+        if (_session == null) {
+          if (session != null && session.isValid) _completeSignIn(session);
+          return;
+        }
+        if (_loading) return;
         if (session == null) {
           _showSignedOut('로그인이 해제됐어요. 다시 로그인해 주세요.');
         } else if (session.isValid && !_savingNickname) {
@@ -100,6 +107,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   Future<void> _restore() async {
     _expiryTimer?.cancel();
     if (!_loading) setState(() => _loading = true);
+    final version = _sessionVersion;
     final minimumDisplay = Future<void>.delayed(widget.minimumSplashDuration);
     AppSession? session;
     String? error;
@@ -111,7 +119,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       error = '로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.';
     }
     await minimumDisplay;
-    if (!mounted) return;
+    if (!mounted || version != _sessionVersion) return;
     setState(() {
       _session = session != null && session.isValid ? session : null;
       _guest = false;
@@ -180,6 +188,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
       _session = session;
+      _loading = false;
       _guest = false;
       _error = null;
     });
@@ -393,6 +402,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
                     widget.sessionRepository is NicknameRepository)
             ? _openNicknameEditor
             : null,
+        socialButtons: repository is SupabaseEmailAuthRepository
+            ? SocialButtons(repository: repository, link: true)
+            : null,
         onEditSpringPassword:
             _session != null &&
                 repository is SpringPasswordRepository &&
@@ -407,6 +419,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       error: _error,
       onRetry: _restore,
       onBrowse: () => setState(() => _guest = true),
+      socialRepository: widget.sessionRepository is SupabaseEmailAuthRepository
+          ? widget.sessionRepository as SupabaseEmailAuthRepository
+          : null,
       onEmailLogin: () => _openEmailPage(signUp: false),
       onEmailSignUp: _emailAuth.supportsSignup
           ? () => _openEmailPage(signUp: true)
@@ -498,6 +513,7 @@ class LoginScreen extends StatelessWidget {
     super.key,
     required this.onBrowse,
     required this.onRetry,
+    this.socialRepository,
     required this.onEmailLogin,
     required this.onEmailSignUp,
     this.error,
@@ -505,6 +521,7 @@ class LoginScreen extends StatelessWidget {
 
   final VoidCallback onBrowse;
   final VoidCallback onRetry;
+  final SupabaseEmailAuthRepository? socialRepository;
   final VoidCallback onEmailLogin;
   final VoidCallback? onEmailSignUp;
   final String? error;
@@ -576,20 +593,8 @@ class LoginScreen extends StatelessWidget {
                 style: TextStyle(color: Color(0xFF6C7E74), height: 1.6),
               ),
               const SizedBox(height: 20),
-              if (onEmailSignUp != null) ...[
-                const _LoginOption(
-                  label: '카카오톡으로 계속하기',
-                  icon: Icons.chat_bubble_outline,
-                ),
-                const SizedBox(height: 10),
-                const _LoginOption(
-                  label: 'Google로 계속하기',
-                  icon: Icons.account_circle_outlined,
-                ),
-                const SizedBox(height: 10),
-                const _LoginOption(label: 'Apple로 계속하기', icon: Icons.apple),
-                const SizedBox(height: 10),
-              ],
+              if (socialRepository case final repository?)
+                SocialButtons(repository: repository, link: false),
               _LoginOption(
                 label: '이메일로 로그인',
                 icon: Icons.mail_outline,
