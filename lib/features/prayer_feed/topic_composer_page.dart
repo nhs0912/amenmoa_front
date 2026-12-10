@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
-import 'prayer_feed.dart';
 import 'mention_suggestions.dart';
+import 'prayer_feed.dart';
 
 class TopicComposerPage extends StatefulWidget {
   const TopicComposerPage({
@@ -33,7 +33,21 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   FeedVisibility _visibility = FeedVisibility.private;
   String? _groupId, _error, _groupError;
   List<FeedGroup>? _groups;
+  bool _loadingGroups = false;
   bool _saving = false;
+
+  bool get _canChooseAudience => widget.editing != null || widget.group == null;
+  String? get _selectedGroupId =>
+      _visibility == FeedVisibility.group ? _groupId : null;
+  bool get _audienceChanged => switch (widget.editing) {
+    final topic? =>
+      topic.visibility != _visibility || topic.groupId != _selectedGroupId,
+    null => false,
+  };
+  bool get _needsGroup =>
+      _canChooseAudience &&
+      _visibility == FeedVisibility.group &&
+      (widget.editing == null || _audienceChanged);
 
   @override
   void initState() {
@@ -43,6 +57,8 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
       _body.text = topic.body;
       _tags.text = topic.tags.join(', ');
       _visibility = topic.visibility;
+      _groupId = topic.groupId;
+      if (_visibility == FeedVisibility.group) unawaited(_loadGroups());
     } else if (widget.group case final group?) {
       _visibility = FeedVisibility.group;
       _groupId = group.id;
@@ -78,6 +94,8 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   }
 
   Future<void> _loadGroups() async {
+    if (_loadingGroups) return;
+    _loadingGroups = true;
     setState(() => _groupError = null);
     try {
       final groups = await widget.repository.loadGroups();
@@ -89,11 +107,13 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             ? error.message
             : '모임을 불러오지 못했어요.',
       );
+    } finally {
+      _loadingGroups = false;
     }
   }
 
   Future<void> _publish() async {
-    if (!_form.currentState!.validate()) return;
+    if (_saving || !_form.currentState!.validate()) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -105,6 +125,8 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           title: _title.text.trim(),
           body: _body.text.trim(),
           tags: _tagValues,
+          visibility: _audienceChanged ? _visibility : null,
+          groupId: _audienceChanged ? _selectedGroupId : null,
         );
       } else {
         await widget.repository.publishTopic(
@@ -112,7 +134,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           title: _title.text.trim(),
           body: _body.text.trim(),
           visibility: _visibility,
-          groupId: _visibility == FeedVisibility.group ? _groupId : null,
+          groupId: _selectedGroupId,
           tags: _tagValues,
         );
       }
@@ -127,19 +149,6 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-  }
-
-  String get _audienceSummary {
-    final group =
-        widget.editing?.groupName ??
-        widget.group?.name ??
-        _groups?.where((group) => group.id == _groupId).firstOrNull?.name;
-    return switch (_visibility) {
-      FeedVisibility.private => '나만 보기',
-      FeedVisibility.followers => '나를 팔로우한 사람에게 공개',
-      FeedVisibility.public => '전체 공개',
-      FeedVisibility.group => group == null ? '공유할 모임 선택' : '$group 멤버에게 공개',
-    };
   }
 
   @override
@@ -186,7 +195,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             validator: _validateTags,
           ),
           const SizedBox(height: 8),
-          if (widget.editing == null && widget.group == null)
+          if (_canChooseAudience)
             DropdownButtonFormField<FeedVisibility>(
               initialValue: _visibility,
               decoration: InputDecoration(
@@ -207,16 +216,16 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
                       }
                     },
             ),
-          if (widget.editing == null &&
-              widget.group == null &&
-              _visibility == FeedVisibility.group) ...[
+          if (_canChooseAudience && _visibility == FeedVisibility.group) ...[
             const SizedBox(height: 12),
             if (_groups case final groups?)
               if (groups.isEmpty)
                 uiNote('모임 탭에서 모임에 가입하면 여기에 표시돼요.')
               else
                 DropdownButtonFormField<String>(
-                  initialValue: _groupId,
+                  initialValue: groups.any((group) => group.id == _groupId)
+                      ? _groupId
+                      : null,
                   decoration: InputDecoration(
                     labelText: AppCopy.text(context, '공유할 모임'),
                   ),
@@ -234,7 +243,8 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
                   onChanged: _saving
                       ? null
                       : (value) => setState(() => _groupId = value),
-                  validator: (value) => value == null ? '모임을 선택해 주세요.' : null,
+                  validator: (value) =>
+                      value == null && _needsGroup ? '모임을 선택해 주세요.' : null,
                 )
             else if (_groupError case final message?) ...[
               Text(message),
@@ -245,6 +255,8 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             ] else
               const LinearProgressIndicator(),
           ],
+          if (_audienceChanged && _visibility != FeedVisibility.private)
+            uiNote('기존 댓글과 기도 참여자 목록도 선택한 범위에 표시됩니다.'),
           if (_error case final message?) ...[
             const SizedBox(height: 12),
             Text(
@@ -253,22 +265,21 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             ),
           ],
           const SizedBox(height: 20),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(switch (_visibility) {
-              FeedVisibility.private => Icons.lock_outline,
-              FeedVisibility.public => Icons.public,
-              _ => Icons.people_outline,
-            }),
-            title: const UiText('공개 범위'),
-            subtitle: UiText(_audienceSummary),
-          ),
+          if (widget.group case final group? when !_canChooseAudience)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.people_outline),
+              title: const UiText('공개 범위'),
+              subtitle: UiText(
+                '{group} 멤버에게 공개',
+                values: {'group': group.name},
+              ),
+            ),
           FilledButton(
             onPressed:
                 _saving ||
-                    (widget.editing == null &&
-                        _visibility == FeedVisibility.group &&
-                        _groupId == null)
+                    (_needsGroup &&
+                        _groups?.any((group) => group.id == _groupId) != true)
                 ? null
                 : _publish,
             child: UiText(

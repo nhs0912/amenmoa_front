@@ -825,7 +825,13 @@ class TimerPage extends StatefulWidget {
   State<TimerPage> createState() => _TimerPageState();
 }
 
-class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
+class _TimerPageState extends State<TimerPage>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  static const _autoFinishDelay = Duration(seconds: 5);
+  late final _autoFinishProgress = AnimationController(
+    vsync: this,
+    duration: _autoFinishDelay,
+  );
   late final PrayerTimerClock clock;
   late final Timer ticker;
   late final String id;
@@ -955,10 +961,8 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
       clock.pause();
       ticker.cancel();
       unawaited(_checkpoint(force: true));
-      _autoFinish = Timer(
-        const Duration(seconds: 5),
-        () => unawaited(finish()),
-      );
+      _autoFinish = Timer(_autoFinishDelay, () => unawaited(finish()));
+      _autoFinishProgress.forward();
       liveActivity?.update(clock);
     } else {
       unawaited(_checkpoint());
@@ -1020,6 +1024,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     ticker.cancel();
     _autoFinish?.cancel();
+    _autoFinishProgress.dispose();
     if (_keepScreenOn) unawaited(_releaseScreen());
     widget.store.releaseTimer(id);
     setPrayerPageColor(active: false);
@@ -1032,6 +1037,7 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
     if (finishing) return;
     setState(() => finishing = true);
     _autoFinish?.cancel();
+    _autoFinishProgress.stop();
     final end =
         _goalCompletedAt ?? (clock.goalReached ? clock.goalDeadline : null);
     clock.pause();
@@ -1183,12 +1189,6 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                     style: TextStyle(color: Colors.white70),
                   ),
                   SizedBox(height: sectionGap),
-                  if (clock.goalReached && completed == null)
-                    const UiText(
-                      '목표에 도달했어요. 5초 뒤 자동으로 저장합니다.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white),
-                    ),
                   if (_backupFailed)
                     const UiText(
                       '이 기기에 임시 저장하지 못했어요.',
@@ -1211,20 +1211,67 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                     child: UiText(clock.running ? '일시정지' : '기도 이어가기'),
                   ),
                   const SizedBox(height: 12),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFD9E8AF),
-                      foregroundColor: forest,
-                      minimumSize: const Size(double.infinity, 52),
-                    ),
-                    onPressed: finishing ? null : finish,
-                    child: UiText(
-                      finishing
-                          ? '기록하는 중'
-                          : completed == null
-                          ? '기도 마치기'
-                          : '기록 저장 다시 시도',
-                    ),
+                  AnimatedBuilder(
+                    animation: _autoFinishProgress,
+                    builder: (context, _) {
+                      const fill = Color(0xFFD9E8AF);
+                      final countingDown = _autoFinish?.isActive == true;
+                      final remaining = 1 - _autoFinishProgress.value;
+                      final milliseconds =
+                          (remaining * _autoFinishDelay.inMilliseconds).round();
+                      final seconds = (milliseconds + 999) ~/ 1000;
+                      final width = MediaQuery.disableAnimationsOf(context)
+                          ? seconds / _autoFinishDelay.inSeconds
+                          : remaining;
+                      return Column(
+                        children: [
+                          if (countingDown) ...[
+                            UiText(
+                              '목표에 도달했어요. {seconds}초 뒤 자동으로 저장합니다.',
+                              values: {'seconds': seconds},
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          FilledButton(
+                            clipBehavior: Clip.antiAlias,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: countingDown
+                                  ? const Color(0xFFF0F3E8)
+                                  : fill,
+                              foregroundColor: forest,
+                              minimumSize: const Size(double.infinity, 52),
+                              backgroundBuilder: countingDown
+                                  ? (context, states, child) => Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Positioned.fill(
+                                          child: FractionallySizedBox(
+                                            alignment: Alignment.centerLeft,
+                                            widthFactor: width,
+                                            child: const ColoredBox(
+                                              color: fill,
+                                            ),
+                                          ),
+                                        ),
+                                        ?child,
+                                      ],
+                                    )
+                                  : null,
+                            ),
+                            onPressed: finishing ? null : finish,
+                            child: UiText(
+                              finishing
+                                  ? '기록하는 중'
+                                  : completed == null
+                                  ? '기도 마치기'
+                                  : '기록 저장 다시 시도',
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   if (completed != null && !finishing)
                     Text(

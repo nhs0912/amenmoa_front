@@ -279,11 +279,19 @@ class ApiPrayerTopicRepository
     required String title,
     required String body,
     required List<String> tags,
+    FeedVisibility? visibility,
+    String? groupId,
   }) async {
     await _request(
       'PUT',
       '$_feed/${Uri.encodeComponent(topicId)}',
-      body: {'title': title, 'body': body, 'tags': tags},
+      body: {
+        'title': title,
+        'body': body,
+        'tags': tags,
+        'visibility': ?visibility?.apiValue,
+        'groupId': ?groupId,
+      },
     );
   }
 

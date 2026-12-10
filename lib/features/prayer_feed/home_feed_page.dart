@@ -14,6 +14,24 @@ import 'prayer_participants_page.dart';
 import 'prayer_feed.dart';
 import 'topic_composer_page.dart';
 
+Future<void> openFeedTopic(
+  BuildContext context, {
+  required PrayerStore store,
+  required PrayerFeedRepository repository,
+  required String topicId,
+}) => Navigator.of(context).push<void>(
+  MaterialPageRoute(
+    builder: (_) => DetailScaffold(
+      title: '기도제목 상세',
+      child: HomeFeedPage(
+        store: store,
+        repository: repository,
+        topicId: topicId,
+      ),
+    ),
+  ),
+);
+
 class HomeFeedPage extends StatefulWidget {
   const HomeFeedPage({
     super.key,
@@ -111,17 +129,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   }
 
   Future<void> _openTopic(FeedTopic topic) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => DetailScaffold(
-          title: '기도제목 상세',
-          child: HomeFeedPage(
-            store: widget.store,
-            repository: widget.repository,
-            topicId: topic.id,
-          ),
-        ),
-      ),
+    await openFeedTopic(
+      context,
+      store: widget.store,
+      repository: widget.repository!,
+      topicId: topic.id,
     );
     if (mounted) await _load();
   }

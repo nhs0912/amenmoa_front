@@ -131,8 +131,18 @@ void main() {
     now = now.add(const Duration(minutes: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('5초 뒤 자동으로 저장합니다'), findsOneWidget);
+    final fill = find.descendant(
+      of: find.widgetWithText(FilledButton, '기도 마치기'),
+      matching: find.byType(FractionallySizedBox),
+    );
+    expect(tester.widget<FractionallySizedBox>(fill).widthFactor, 1);
     expect(store.entries, isEmpty);
     await tester.pump(const Duration(seconds: 4));
+    expect(find.textContaining('1초 뒤 자동으로 저장합니다'), findsOneWidget);
+    expect(
+      tester.widget<FractionallySizedBox>(fill).widthFactor,
+      closeTo(.2, .01),
+    );
     expect(store.entries, isEmpty);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();

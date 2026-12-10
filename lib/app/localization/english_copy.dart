@@ -52,8 +52,8 @@ const englishCopy = <String, String>{
   "기록 저장 다시 시도": "Retry saving prayer",
   "화면 유지": "Keep screen on",
   "잠금 화면에 기도 타이머 표시": "Show timer on lock screen",
-  "목표에 도달했어요. 5초 뒤 자동으로 저장합니다.":
-      "Goal reached. Saving automatically in five seconds.",
+  "목표에 도달했어요. {seconds}초 뒤 자동으로 저장합니다.":
+      "Goal reached. Saving automatically in {seconds}s.",
   "기도 중에는 진행 시간을 임시 저장해요. 같은 기기에서 다시 열면 기록을 복구할 수 있어요.": "Your progress is backed up during prayer. Reopen AmenMoa on this device to recover your record.",
   "아직 기도 중인가요? 30분이 지나 타이머를 잠시 멈췄어요.":
       "Still praying? The timer paused after 30 minutes.",
@@ -111,6 +111,7 @@ const englishCopy = <String, String>{
   "나만 보기": "Only me",
   "나를 팔로우한 친구": "My followers",
   "나를 팔로우한 사람에게 공개": "Visible to my followers",
+  "{group} 멤버에게 공개": "Visible to members of {group}",
   "전체 공개": "Public",
   "모임 멤버": "Group members",
   "모임 탭에서 모임에 가입하면 여기에 표시돼요.":

@@ -55,7 +55,7 @@ void main() {
       var hearted = true;
       var commentsEnabled = true;
       var visibility = 'PUBLIC';
-      var title = '내 기도제목';
+      var title = '나의 첫 기도';
       Map<String, Object?> topic() => {
         'id': '31',
         'author': '기도친구',
@@ -94,6 +94,18 @@ void main() {
               return topic();
             }(),
             ('GET', '$feed/31/comments') => {'items': []},
+            ('GET', '$feed/31') => topic(),
+            ('GET', '$feed/members/me') => {
+              'id': '15',
+              'userName': 'my-name',
+              'mine': true,
+              'followed': false,
+              'followers': 0,
+              'following': 0,
+            },
+            ('GET', '$feed/members/15/topics') => {
+              'items': [topic()],
+            },
             ('DELETE', '$feed/31/reaction') => () {
               hearted = false;
               return topic();
@@ -101,6 +113,9 @@ void main() {
             ('PUT', '$feed/31') => () {
               final post = jsonDecode(request.body) as Map;
               expect(post['body'], '함께 기도해요');
+              expect(post['visibility'], 'PUBLIC');
+              expect(post.containsKey('groupId'), isFalse);
+              visibility = post['visibility'] as String;
               title = post['title'] as String;
               return topic();
             }(),
@@ -128,9 +143,18 @@ void main() {
       await tester.pumpAndSettle();
 
       Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
         await tester.tap(target);
         await tester.pumpAndSettle();
       }
+
+      await tap(find.byIcon(Icons.person_outline).hitTestable().last);
+      await tap(find.text(title));
+      expect(find.text('기도제목 상세'), findsOneWidget);
+      expect(find.text('함께 기도해요'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap(find.byIcon(Icons.home_outlined).hitTestable().last);
 
       await tap(find.byType(DropdownButton<FeedSource>));
       await tap(find.text('하트한 글').last);
@@ -157,8 +181,12 @@ void main() {
 
       await tap(find.byTooltip('기도제목 메뉴'));
       await tap(find.text('기도제목 수정'));
+      expect(find.text('나만 보기'), findsOneWidget);
+      await tap(find.byType(DropdownButton<FeedVisibility>));
+      await tap(find.text('전체 공개').last);
       await tester.enterText(find.byType(TextFormField).first, '수정한 기도제목');
       await tap(find.text('수정 저장'));
+      expect(visibility, 'PUBLIC');
       expect(find.text('수정한 기도제목'), findsOneWidget);
       await tap(find.byTooltip('기도제목 메뉴'));
       await tap(find.text('기도제목 삭제'));
@@ -411,7 +439,10 @@ void main() {
 
       await tester.tap(find.text('기도제목 쓰기'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(ListTile, '나만 보기'), findsOneWidget);
+      expect(
+        find.widgetWithText(DropdownButton<FeedVisibility>, '나만 보기'),
+        findsOneWidget,
+      );
       await tester.enterText(find.byType(TextFormField).first, '새 기도');
       await tester.enterText(
         find.byType(TextFormField).at(2),

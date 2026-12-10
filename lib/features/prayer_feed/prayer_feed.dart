@@ -305,6 +305,8 @@ abstract interface class PrayerFeedRepository {
     required String title,
     required String body,
     required List<String> tags,
+    FeedVisibility? visibility,
+    String? groupId,
   });
   Future<FeedTopic> updateTopicSettings(
     String topicId, {

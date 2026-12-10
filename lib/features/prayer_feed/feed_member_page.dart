@@ -4,6 +4,7 @@ import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_presentation.dart';
+import 'home_feed_page.dart';
 import 'prayer_feed.dart';
 import 'profile_photo.dart';
 import 'topic_composer_page.dart';
@@ -494,7 +495,7 @@ class _MemberTopicsState extends State<_MemberTopics> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refresh = false}) async {
     if (_loading) return;
     setState(() {
       _loading = true;
@@ -503,11 +504,11 @@ class _MemberTopicsState extends State<_MemberTopics> {
     try {
       final page = await widget.repository.loadMemberTopics(
         widget.memberId,
-        before: _before,
+        before: refresh ? null : _before,
       );
       if (mounted) {
         setState(() {
-          _posts = [..._posts, ...page.items];
+          _posts = refresh ? page.items : [..._posts, ...page.items];
           _before = page.nextBefore;
         });
       }
@@ -518,6 +519,16 @@ class _MemberTopicsState extends State<_MemberTopics> {
     }
   }
 
+  Future<void> _openTopic(PrayerStore store, FeedTopic post) async {
+    await openFeedTopic(
+      context,
+      store: store,
+      repository: widget.repository,
+      topicId: post.id,
+    );
+    if (mounted) await _load(refresh: true);
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -526,6 +537,9 @@ class _MemberTopicsState extends State<_MemberTopics> {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Paper(
+            onTap: widget.store == null
+                ? null
+                : () => _openTopic(widget.store!, post),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
