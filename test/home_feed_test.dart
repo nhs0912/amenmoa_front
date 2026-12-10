@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:amenmoa_front/app/app_shell.dart';
@@ -6,6 +7,7 @@ import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -362,6 +364,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('전체 공개'), findsOneWidget);
     await tester.tap(find.text('모두의 기도'));
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     expect(find.text('기도제목 상세'), findsOneWidget);
     expect(find.text('자세한 기도 내용'), findsOneWidget);
@@ -492,6 +495,8 @@ void main() {
       'tags': ['감사'],
     };
     final heartMember = {'id': '77', 'nickname': '팔로우하는친구', 'name': '은혜'};
+    final firstHeart = Completer<void>();
+    final heartRequests = <String>[];
     final repository = ApiPrayerTopicRepository(
       baseUri: Uri.parse('https://amenmoa.example'),
       accessToken: () async => 'test-token',
@@ -508,10 +513,17 @@ void main() {
               'items': [if (source != 'SAVED' || topic['saved'] == true) topic],
             };
           case ('PUT', '$feed/31/reaction'):
+            heartRequests.add(request.method);
+            await firstHeart.future;
             expect(jsonDecode(request.body), {'type': 'HEART'});
             topic['myReaction'] = 'HEART';
             topic['reactionCounts'] = {'HEART': 1};
             topic['followedHearts'] = [heartMember];
+          case ('DELETE', '$feed/31/reaction'):
+            heartRequests.add(request.method);
+            topic.remove('myReaction');
+            topic.remove('reactionCounts');
+            topic.remove('followedHearts');
           case ('GET', '$feed/31/hearts'):
             response = {
               'items': [
@@ -575,6 +587,31 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('#감사'), findsOneWidget);
+
+    Future<void> doubleTapTitle() async {
+      final title = find.text('기도제목 예시');
+      await tester.ensureVisible(title);
+      await tester.tap(title);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(title);
+      await tester.pump();
+    }
+
+    await doubleTapTitle();
+    expect(heartRequests, ['PUT']);
+    expect(find.text('기도제목 상세'), findsNothing);
+    final prayerButton = find.ancestor(
+      of: find.text('이 제목으로 기도하기'),
+      matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+    );
+    expect(tester.widget<FilledButton>(prayerButton).onPressed, isNotNull);
+    firstHeart.complete();
+    await tester.pumpAndSettle();
+    expect(topic['reactionCounts'], {'HEART': 1});
+    await doubleTapTitle();
+    await tester.pumpAndSettle();
+    expect(heartRequests, ['PUT', 'DELETE']);
+    expect(topic.containsKey('myReaction'), isFalse);
 
     for (final label in ['좋아요', '리포스트', '기도제목 저장']) {
       await tester.tap(find.byTooltip(label));

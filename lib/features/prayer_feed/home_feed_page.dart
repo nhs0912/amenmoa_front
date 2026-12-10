@@ -744,7 +744,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                               _followingUpdates.contains(authorId)
                           ? null
                           : () => _toggleFollow(topic, authorId),
-                      onPray: disabled ? null : () => _prayForTopic(topic),
+                      onPray: () => _prayForTopic(topic),
                       onParticipants: () => openPage(
                         context,
                         PrayerParticipantsPage(
@@ -959,7 +959,6 @@ class _TopicCard extends StatelessWidget {
     final liked = interactions.myReaction == FeedInteractions.heart;
     final heartCount = interactions.reactionCounts[FeedInteractions.heart] ?? 0;
     return Paper(
-      onTap: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1006,27 +1005,39 @@ class _TopicCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (onOpen != null)
-            Row(
+          InkWell(
+            onTap: onOpen,
+            onDoubleTap: () => onReact?.call(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: heading(topic.title)),
-                const Icon(Icons.chevron_right, size: 20),
+                if (onOpen != null)
+                  Row(
+                    children: [
+                      Expanded(child: heading(topic.title)),
+                      const Icon(Icons.chevron_right, size: 20),
+                    ],
+                  )
+                else
+                  heading(topic.title),
+                if (topic.body.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  if (onOpen == null)
+                    SelectableText(
+                      topic.body,
+                      style: const TextStyle(height: 1.6),
+                    )
+                  else
+                    Text(
+                      topic.body,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(height: 1.6),
+                    ),
+                ],
               ],
-            )
-          else
-            heading(topic.title),
-          if (topic.body.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            if (onOpen == null)
-              SelectableText(topic.body, style: const TextStyle(height: 1.6))
-            else
-              Text(
-                topic.body,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(height: 1.6),
-              ),
-          ],
+            ),
+          ),
           if (topic.tags.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(
