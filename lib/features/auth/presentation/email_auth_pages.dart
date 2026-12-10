@@ -126,8 +126,9 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                   ),
                 ),
               ),
-              validator: (value) =>
-                  value == null || value.isEmpty ? '비밀번호를 입력해 주세요.' : null,
+              validator: (value) => value == null || value.isEmpty
+                  ? AppCopy.text(context, '비밀번호를 입력해 주세요.')
+                  : null,
             ),
             const SizedBox(height: 14),
             const UiText(
@@ -830,7 +831,7 @@ class _AuthPage extends StatelessWidget {
                   child: BrandLogo(size: 56),
                 ),
                 const SizedBox(height: 24),
-                Text(
+                UiText(
                   title,
                   style: const TextStyle(
                     fontSize: 27,
@@ -839,7 +840,7 @@ class _AuthPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Text(
+                UiText(
                   subtitle,
                   style: const TextStyle(color: _muted, height: 1.6),
                 ),
@@ -888,7 +889,7 @@ class _ErrorNotice extends StatelessWidget {
           padding: const EdgeInsets.only(top: 16),
           child: Semantics(
             liveRegion: true,
-            child: Text(
+            child: UiText(
               message!,
               style: const TextStyle(color: Color(0xFF9B342F), height: 1.6),
             ),
@@ -930,7 +931,7 @@ class _SubmitButton extends StatelessWidget {
           ),
           const SizedBox(width: 10),
         ],
-        Flexible(child: Text(busy ? busyLabel : label)),
+        Flexible(child: UiText(busy ? busyLabel : label)),
       ],
     ),
   );

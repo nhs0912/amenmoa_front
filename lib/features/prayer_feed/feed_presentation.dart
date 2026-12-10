@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import '../../app/localization/app_language.dart';
-
 import 'package:flutter/material.dart';
+
+import '../../app/localization/app_language.dart';
 
 import 'prayer_feed.dart';
 

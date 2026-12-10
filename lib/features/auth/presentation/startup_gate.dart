@@ -550,7 +550,7 @@ class LoginScreen extends StatelessWidget {
               if (error != null) ...[
                 Semantics(
                   liveRegion: true,
-                  child: Text(
+                  child: UiText(
                     error!,
                     style: const TextStyle(color: Color(0xFF9B342F)),
                   ),
@@ -564,7 +564,7 @@ class LoginScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-              Text(
+              UiText(
                 onEmailSignUp == null
                     ? '등록된 계정으로 로그인해 주세요.'
                     : '이메일로 가입하거나 로그인해 주세요.',
@@ -614,7 +614,7 @@ class LoginScreen extends StatelessWidget {
                 child: const UiText('기기 저장 모드로 둘러보기'),
               ),
               const SizedBox(height: 14),
-              const Text(
+              const UiText(
                 '기기 저장 모드는 로그인되지 않아요.\n앱을 다시 열면 이 화면에서 시작해요.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -642,7 +642,7 @@ class _LoginOption extends StatelessWidget {
   Widget build(BuildContext context) => OutlinedButton.icon(
     onPressed: onPressed,
     icon: Icon(icon, size: 20),
-    label: Text(label),
+    label: UiText(label),
     style: OutlinedButton.styleFrom(
       minimumSize: const Size(double.infinity, 52),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
