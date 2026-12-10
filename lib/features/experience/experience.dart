@@ -41,6 +41,7 @@ void openTopicPrayer(
     title: topic.title,
     kind: topic.groupName == null ? '개인 기도' : '모임 기도',
     topicId: topic.id,
+    topicAuthor: topic.author,
     onSaved: onSaved,
   ),
 );
@@ -338,6 +339,7 @@ class PrayerStore extends ChangeNotifier {
           entry.date,
           entry.note,
           entry.kind,
+          startedAt: entry.startedAt,
         ),
       );
     }
@@ -726,6 +728,11 @@ class PrayerScreen extends StatelessWidget {
         onPressed: onShareTopic ?? () => addTopic(context, store),
         child: const UiText('기도제목 나누기'),
       ),
+      if (store.entries.isNotEmpty) ...[
+        uiHeading('최근 기도 기록'),
+        for (final entry in store.entries.take(5))
+          _PrayerRecordCard(store: store, entry: entry),
+      ],
     ],
   );
 }
@@ -809,6 +816,7 @@ class TimerPage extends StatefulWidget {
     required this.kind,
     this.now,
     this.topicId,
+    this.topicAuthor,
     this.onSaved,
     this.onViewRecords,
     this.onActivityChanged,
@@ -818,6 +826,7 @@ class TimerPage extends StatefulWidget {
   final String title, kind;
   final DateTime Function()? now;
   final String? topicId;
+  final String? topicAuthor;
   final VoidCallback? onSaved, onViewRecords;
   final ValueChanged<bool>? onActivityChanged;
   final int? roomGoalMinutes;
@@ -835,6 +844,7 @@ class _TimerPageState extends State<TimerPage>
   late final PrayerTimerClock clock;
   late final Timer ticker;
   late final String id;
+  late final DateTime _startedAt;
   PrayerLiveActivity? liveActivity;
   PrayerEntry? completed;
   bool finishing = false;
@@ -855,6 +865,8 @@ class _TimerPageState extends State<TimerPage>
     '',
     widget.kind,
     topicId: widget.topicId,
+    topicAuthor: widget.topicAuthor,
+    startedAt: _startedAt.isAfter(date) ? null : _startedAt,
   );
 
   Future<void> _checkpoint({bool force = false}) async {
@@ -940,7 +952,8 @@ class _TimerPageState extends State<TimerPage>
           : null,
       now: widget.now,
     );
-    id = _newRecordId(clock.now);
+    _startedAt = clock.now;
+    id = _newRecordId(_startedAt);
     clock.resume();
     store.beginTimer(id);
     unawaited(_checkpoint(force: true));
@@ -1896,31 +1909,49 @@ class _RecordsScreenState extends State<RecordsScreen> {
             widget.store.recordError == null)
           const Paper(child: UiText('선택한 날짜에 기도 기록이 없어요.')),
         for (final entry in entries)
-          Paper(
-            onTap: () => openPage(
-              context,
-              _PrayerRecordDetails(store: widget.store, entry: entry),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      heading(entry.title),
-                      note(
-                        '${AppCopy.text(context, entry.kind)} · ${prayerDurationText(context, entry.seconds)}',
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, size: 20),
-              ],
-            ),
-          ),
+          _PrayerRecordCard(store: widget.store, entry: entry),
       ],
     );
   }
+}
+
+class _PrayerRecordCard extends StatelessWidget {
+  const _PrayerRecordCard({required this.store, required this.entry});
+
+  final PrayerStore store;
+  final PrayerEntry entry;
+
+  @override
+  Widget build(BuildContext context) => Paper(
+    onTap: () =>
+        openPage(context, _PrayerRecordDetails(store: store, entry: entry)),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              heading(entry.title),
+              if (entry.topicAuthor case final author?)
+                UiText('작성자 {author}', values: {'author': '@$author'}),
+              note(
+                '${AppCopy.text(context, entry.kind)} · ${prayerDurationText(context, entry.seconds)}',
+              ),
+              if (entry.startedAt case final start?)
+                UiText(
+                  '시작 {time}',
+                  values: {
+                    'time': TimeOfDay.fromDateTime(store.prayerDate(start))
+                        .format(context),
+                  },
+                ),
+            ],
+          ),
+        ),
+        const Icon(Icons.chevron_right, size: 20),
+      ],
+    ),
+  );
 }
 
 class _PrayerRecordDetails extends StatefulWidget {
@@ -1982,6 +2013,7 @@ class _PrayerRecordDetailsState extends State<_PrayerRecordDetails> {
       title: '기도 기록 상세',
       child: PageBody(
         title: entry.title,
+        translateTitle: false,
         children: [
           Paper(
             color: sage,
@@ -1991,6 +2023,23 @@ class _PrayerRecordDetailsState extends State<_PrayerRecordDetails> {
                 uiNote('기도 시간'),
                 heading(prayerDurationText(context, entry.seconds)),
                 const Divider(),
+                if (entry.topicAuthor case final author?)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.person_outline),
+                    title: const UiText('기도제목 작성자'),
+                    subtitle: Text('@$author'),
+                  ),
+                if (entry.startedAt case final start?)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.play_circle_outline),
+                    title: const UiText('기도 시작 시간'),
+                    subtitle: Text(
+                      TimeOfDay.fromDateTime(widget.store.prayerDate(start))
+                          .format(context),
+                    ),
+                  ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.calendar_today_outlined),

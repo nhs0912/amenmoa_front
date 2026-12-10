@@ -6,6 +6,7 @@ import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'mention_suggestions.dart';
+import 'feed_text_input.dart';
 import 'prayer_feed.dart';
 
 class TopicComposerPage extends StatefulWidget {
@@ -25,8 +26,9 @@ class TopicComposerPage extends StatefulWidget {
 
 class _TopicComposerPageState extends State<TopicComposerPage> {
   final _form = GlobalKey<FormState>();
-  final _title = TextEditingController();
-  final _body = TextEditingController();
+  final _title = MentionEditingController();
+  final _titleFocus = FocusNode();
+  final _body = MentionEditingController();
   final _bodyFocus = FocusNode();
   final _tags = TextEditingController();
   final _requestId = newFeedRequestId();
@@ -68,6 +70,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   @override
   void dispose() {
     _title.dispose();
+    _titleFocus.dispose();
     _body.dispose();
     _bodyFocus.dispose();
     _tags.dispose();
@@ -161,19 +164,35 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
         children: [
           TextFormField(
             controller: _title,
+            focusNode: _titleFocus,
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '기도제목'),
+              suffixIcon: FeedEmojiButton(
+                controller: _title,
+                focusNode: _titleFocus,
+                enabled: !_saving,
+              ),
             ),
             maxLength: 120,
             enabled: !_saving,
             validator: (value) =>
                 value == null || value.trim().isEmpty ? '기도제목을 입력해 주세요.' : null,
           ),
+          MentionSuggestions(
+            controller: _title,
+            focusNode: _titleFocus,
+            repository: widget.repository,
+          ),
           TextFormField(
             controller: _body,
             focusNode: _bodyFocus,
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '내용 (선택)'),
+              suffixIcon: FeedEmojiButton(
+                controller: _body,
+                focusNode: _bodyFocus,
+                enabled: !_saving,
+              ),
             ),
             maxLength: 3000,
             minLines: 4,

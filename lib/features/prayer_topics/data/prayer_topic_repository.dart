@@ -369,11 +369,27 @@ class ApiPrayerTopicRepository
   Future<PrayerParticipantPage> loadPrayerParticipants(
     String topicId, {
     String? before,
-  }) async {
+  }) => _loadTopicPeople(topicId, 'prayer-participants', {'before': ?before});
+
+  @override
+  Future<PrayerParticipantPage> loadHeartMembers(
+    String topicId, {
+    String? commentId,
+    String? before,
+  }) => _loadTopicPeople(topicId, 'hearts', {
+    'before': ?before,
+    'comment': ?commentId,
+  });
+
+  Future<PrayerParticipantPage> _loadTopicPeople(
+    String topicId,
+    String resource,
+    Map<String, String> query,
+  ) async {
     final page = await _request(
       'GET',
-      '$_feed/${Uri.encodeComponent(topicId)}/prayer-participants',
-      query: {'before': ?before},
+      '$_feed/${Uri.encodeComponent(topicId)}/$resource',
+      query: query,
     ) as Map<String, dynamic>;
     return (
       items: (page['items'] as List)

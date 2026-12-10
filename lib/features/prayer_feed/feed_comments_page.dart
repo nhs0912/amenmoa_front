@@ -7,6 +7,8 @@ import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_member_page.dart';
 import 'feed_presentation.dart';
+import 'feed_text_input.dart';
+import 'prayer_participants_page.dart';
 import 'prayer_feed.dart';
 import 'mention_suggestions.dart';
 
@@ -31,7 +33,7 @@ class FeedCommentsPage extends StatefulWidget {
 }
 
 class _FeedCommentsPageState extends State<FeedCommentsPage> {
-  final _body = TextEditingController();
+  final _body = MentionEditingController();
   final _bodyFocus = FocusNode();
   FeedComment? _replyTo;
   List<FeedComment> _comments = [];
@@ -198,6 +200,9 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
   Widget _comment(FeedComment comment) {
     final name = widget.nameDisplay.format(comment.author, comment.authorName);
     final id = comment.authorId;
+    final isAuthor = widget.topic.authorId == null
+        ? comment.author == widget.topic.author
+        : id == widget.topic.authorId;
     void openMember() => openPage(
       context,
       FeedMemberPage(
@@ -227,6 +232,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
+                  spacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     InkWell(
@@ -236,12 +242,39 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
+                    if (isAuthor)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          child: UiText(
+                            '작성자',
+                            style: TextStyle(
+                              color: colors.onPrimaryContainer,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
                     FeedTimestamp(comment.createdAt),
                   ],
                 ),
                 if (comment.parentAuthor case final author?)
-                  note('@$author에게 답글'),
-                SelectableText(comment.body),
+                  Text.rich(
+                    replyMention(context, '{mention}에게 답글', author),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                SelectableText.rich(
+                  TextSpan(children: mentionSpans(comment.body)),
+                ),
                 if ((widget.topic.commentsEnabled &&
                         comment.parentId == null) ||
                     comment.mine)
@@ -285,7 +318,25 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   size: 20,
                 ),
               ),
-              if (comment.heartCount > 0) Text('${comment.heartCount}'),
+              if (comment.heartCount > 0)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(38, 34),
+                    padding: EdgeInsets.zero,
+                  ),
+                  onPressed: () => openPage(
+                    context,
+                    PrayerParticipantsPage(
+                      topic: widget.topic,
+                      repository: widget.repository,
+                      hearts: true,
+                      commentId: comment.id,
+                      onFollowChanged: widget.onFollowChanged,
+                      nameDisplay: widget.nameDisplay,
+                    ),
+                  ),
+                  child: Text('${comment.heartCount}'),
+                ),
             ],
           ),
         ],
@@ -319,14 +370,14 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     ))
                       Padding(
                         padding: const EdgeInsets.only(left: 24),
-                        child: _comment(reply),
+                        child: _reply(reply),
                       ),
                   ] else if (!_comments.any(
                     (item) => item.id == comment.parentId,
                   ))
                     Padding(
                       padding: const EdgeInsets.only(left: 24),
-                      child: _comment(comment),
+                      child: _reply(comment),
                     ),
                 if (_loadError case final error?) ...[
                   Text(error),
@@ -363,7 +414,15 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   if (_replyTo case final parent?)
                     Row(
                       children: [
-                        Expanded(child: Text('@${parent.author}에게 답글 작성 중')),
+                        Expanded(
+                          child: Text.rich(
+                            replyMention(
+                              context,
+                              '{mention}에게 답글 작성 중',
+                              parent.author,
+                            ),
+                          ),
+                        ),
                         IconButton(
                           tooltip: '답글 취소',
                           onPressed: _busy
@@ -395,6 +454,11 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                           maxLines: 3,
                         ),
                       ),
+                      FeedEmojiButton(
+                        controller: _body,
+                        focusNode: _bodyFocus,
+                        enabled: !_saving,
+                      ),
                       TextButton(
                         onPressed: _busy ? null : _submit,
                         child: UiText(_saving ? '저장 중' : '댓글 올리기'),
@@ -408,5 +472,15 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
         ],
       ),
     ),
+  );
+
+  Widget _reply(FeedComment comment) => Container(
+    decoration: BoxDecoration(
+      border: Border(
+        left: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+    ),
+    padding: const EdgeInsets.only(left: 10),
+    child: _comment(comment),
   );
 }

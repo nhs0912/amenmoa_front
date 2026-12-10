@@ -144,11 +144,11 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
                     },
                   ),
                 ),
-                trailing: TextButton(
+                trailing: FeedFollowButton(
+                  following: member.followed,
                   onPressed: _updating.contains(member.id)
                       ? null
                       : () => _follow(member),
-                  child: UiText(member.followed ? '팔로잉' : '팔로우'),
                 ),
               );
             },

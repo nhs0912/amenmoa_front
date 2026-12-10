@@ -22,6 +22,8 @@ class PrayerParticipantsPage extends StatefulWidget {
     required this.topic,
     required this.repository,
     this.onFollowChanged,
+    this.hearts = false,
+    this.commentId,
     this.nameDisplay = FeedNameDisplay.userName,
   });
 
@@ -29,6 +31,8 @@ class PrayerParticipantsPage extends StatefulWidget {
   final PrayerFeedRepository repository;
   final ValueChanged<FeedMember>? onFollowChanged;
   final FeedNameDisplay nameDisplay;
+  final bool hearts;
+  final String? commentId;
 
   @override
   State<PrayerParticipantsPage> createState() => _PrayerParticipantsPageState();
@@ -53,10 +57,16 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
       _error = null;
     });
     try {
-      final page = await widget.repository.loadPrayerParticipants(
-        widget.topic.id,
-        before: _before,
-      );
+      final page = widget.hearts
+          ? await widget.repository.loadHeartMembers(
+              widget.topic.id,
+              commentId: widget.commentId,
+              before: _before,
+            )
+          : await widget.repository.loadPrayerParticipants(
+              widget.topic.id,
+              before: _before,
+            );
       if (!mounted) return;
       setState(() {
         _participants.addAll(page.items);
@@ -69,6 +79,8 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
         _loading = false;
         _error = error is PrayerTopicFailure
             ? error.message
+            : widget.hearts
+            ? '하트 목록을 불러오지 못했어요.'
             : '기도 참여자를 불러오지 못했어요.';
       });
     }
@@ -76,7 +88,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
 
   @override
   Widget build(BuildContext context) => DetailScaffold(
-    title: '기도 참여자',
+    title: widget.hearts ? '하트를 누른 사람' : '기도 참여자',
     child: PageBody(
       title: widget.topic.title,
       children: [
@@ -106,10 +118,10 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
         if (_loading)
           const LinearProgressIndicator()
         else if (_error case final message?) ...[
-          Text(message),
+          UiText(message),
           TextButton(onPressed: _load, child: const UiText('다시 불러오기')),
         ] else if (_participants.isEmpty)
-          const UiText('아직 기도 참여 기록이 없어요.')
+          UiText(widget.hearts ? '아직 하트가 없어요.' : '아직 기도 참여 기록이 없어요.')
         else if (_before != null)
           TextButton(onPressed: _load, child: const UiText('더 보기')),
       ],

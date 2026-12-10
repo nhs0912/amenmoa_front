@@ -6,6 +6,78 @@ import '../../app/localization/app_language.dart';
 
 import 'prayer_feed.dart';
 
+class FeedFollowButton extends StatelessWidget {
+  const FeedFollowButton({
+    super.key,
+    required this.following,
+    required this.onPressed,
+  });
+
+  final bool following;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: following
+            ? colors.onSecondaryContainer
+            : colors.onPrimary,
+        backgroundColor: following ? colors.secondaryContainer : colors.primary,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      icon: Icon(
+        following ? Icons.person_outline : Icons.person_add_alt_1,
+        size: 17,
+      ),
+      label: UiText(following ? '팔로우 취소' : '팔로우'),
+    );
+  }
+}
+
+class FeedConnectionButton extends StatelessWidget {
+  const FeedConnectionButton({
+    super.key,
+    required this.list,
+    required this.count,
+    required this.onPressed,
+  });
+
+  final ConnectionList list;
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final followers = list == ConnectionList.followers;
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        backgroundColor: followers
+            ? colors.primaryContainer
+            : colors.secondaryContainer,
+        foregroundColor: followers
+            ? colors.onPrimaryContainer
+            : colors.onSecondaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: Icon(
+        followers ? Icons.people_outline : Icons.person_add_alt_outlined,
+        size: 18,
+      ),
+      label: UiText(
+        followers ? '팔로워 {count}' : '팔로잉 {count}',
+        values: {'count': count},
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
 String relativeFeedTime(DateTime postedAt, DateTime now) {
   final age = now.difference(postedAt);
   if (age.inMinutes < 1) return '방금 전';

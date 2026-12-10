@@ -133,23 +133,19 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: TextButton(
+                    child: FeedConnectionButton(
+                      list: ConnectionList.followers,
+                      count: member.followers,
                       onPressed: () =>
                           _openConnections(member, ConnectionList.followers),
-                      child: UiText(
-                        '팔로워 {count}',
-                        values: {'count': member.followers},
-                      ),
                     ),
                   ),
                   Expanded(
-                    child: TextButton(
+                    child: FeedConnectionButton(
+                      list: ConnectionList.following,
+                      count: member.following,
                       onPressed: () =>
                           _openConnections(member, ConnectionList.following),
-                      child: UiText(
-                        '팔로잉 {count}',
-                        values: {'count': member.following},
-                      ),
                     ),
                   ),
                 ],
@@ -173,14 +169,9 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                 ],
               ),
             if (!member.mine)
-              FilledButton.icon(
+              FeedFollowButton(
+                following: member.followed,
                 onPressed: _saving ? null : () => _follow(member),
-                icon: Icon(
-                  member.followed
-                      ? Icons.person_remove_outlined
-                      : Icons.person_add_alt_1,
-                ),
-                label: UiText(member.followed ? '팔로우 취소' : '팔로우'),
               ),
             uiHeading('올린 기도제목'),
             _MemberTopics(
@@ -344,11 +335,11 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
             ),
             trailing: member.mine
                 ? null
-                : TextButton(
+                : FeedFollowButton(
+                    following: member.followed,
                     onPressed: _updating.contains(member.id)
                         ? null
                         : () => _toggle(member),
-                    child: UiText(member.followed ? '팔로우 취소' : '팔로우'),
                   ),
           ),
         if (_loading)
@@ -421,19 +412,15 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
           Wrap(
             spacing: 8,
             children: [
-              TextButton(
+              FeedConnectionButton(
+                list: ConnectionList.followers,
+                count: member.followers,
                 onPressed: () => _connections(member, ConnectionList.followers),
-                child: UiText(
-                  '팔로워 {count}',
-                  values: {'count': member.followers},
-                ),
               ),
-              TextButton(
+              FeedConnectionButton(
+                list: ConnectionList.following,
+                count: member.following,
                 onPressed: () => _connections(member, ConnectionList.following),
-                child: UiText(
-                  '팔로잉 {count}',
-                  values: {'count': member.following},
-                ),
               ),
             ],
           ),

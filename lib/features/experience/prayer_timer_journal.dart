@@ -43,6 +43,8 @@ class PrayerTimerDraft {
       entry.note,
       entry.kind,
       topicId: entry.topicId,
+      topicAuthor: entry.topicAuthor,
+      startedAt: entry.startedAt,
     );
   }
 

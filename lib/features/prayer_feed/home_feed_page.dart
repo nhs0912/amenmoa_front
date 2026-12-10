@@ -519,7 +519,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
             ),
       ];
     });
-    if (_loading) unawaited(_load());
+    unawaited(_load());
   }
 
   void _openMember(String id) => openPage(
@@ -754,6 +754,16 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                           nameDisplay: widget.store.feedNameDisplay,
                         ),
                       ),
+                      onHearts: () => openPage(
+                        context,
+                        PrayerParticipantsPage(
+                          topic: topic,
+                          repository: widget.repository!,
+                          hearts: true,
+                          onFollowChanged: _followChanged,
+                          nameDisplay: widget.store.feedNameDisplay,
+                        ),
+                      ),
                       onReact: disabled
                           ? null
                           : () => _updateTopic(
@@ -928,6 +938,7 @@ class _TopicCard extends StatelessWidget {
     required this.onFollow,
     required this.onPray,
     required this.onParticipants,
+    required this.onHearts,
     required this.onReact,
     required this.onComments,
     required this.onRepost,
@@ -940,6 +951,7 @@ class _TopicCard extends StatelessWidget {
   final VoidCallback? onAuthor, onFollow, onOpen;
   final VoidCallback? onPray, onReact, onComments, onRepost, onSave, onMenu;
   final VoidCallback onParticipants;
+  final VoidCallback onHearts;
 
   @override
   Widget build(BuildContext context) {
@@ -948,6 +960,7 @@ class _TopicCard extends StatelessWidget {
         topic.groupName ?? AppCopy.text(context, topic.visibility.label);
     final interactions = topic.interactions;
     final liked = interactions.myReaction == FeedInteractions.heart;
+    final heartCount = interactions.reactionCounts[FeedInteractions.heart] ?? 0;
     return Paper(
       onTap: onOpen,
       child: Column(
@@ -984,9 +997,9 @@ class _TopicCard extends StatelessWidget {
                 ),
               ),
               if (!topic.mine && topic.authorId != null)
-                TextButton(
+                FeedFollowButton(
+                  following: topic.authorFollowed,
                   onPressed: onFollow,
-                  child: UiText(topic.authorFollowed ? '팔로우 취소' : '팔로우'),
                 ),
               IconButton(
                 tooltip: AppCopy.text(context, '기도제목 메뉴'),
@@ -1044,11 +1057,21 @@ class _TopicCard extends StatelessWidget {
                     : AppCopy.text(context, '좋아요'),
                 icon: liked ? Icons.favorite : Icons.favorite_border,
                 color: liked ? Theme.of(context).colorScheme.error : null,
-                count: topic.hideLikeCount
-                    ? null
-                    : interactions.reactionCounts[FeedInteractions.heart] ?? 0,
+                count: null,
                 onPressed: onReact,
               ),
+              if (!topic.hideLikeCount)
+                Tooltip(
+                  message: AppCopy.text(context, '하트를 누른 사람'),
+                  child: TextButton(
+                    onPressed: heartCount > 0 ? onHearts : null,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(32, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    child: Text('$heartCount'),
+                  ),
+                ),
               _TopicAction(
                 label: topic.commentsEnabled
                     ? AppCopy.text(context, '댓글')
@@ -1076,6 +1099,40 @@ class _TopicCard extends StatelessWidget {
               ),
             ],
           ),
+          if (!topic.hideLikeCount && interactions.followedHearts.isNotEmpty)
+            TextButton(
+              onPressed: onHearts,
+              child: Row(
+                children: [
+                  for (final person in interactions.followedHearts)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: FeedAvatar(
+                        repository: repository,
+                        memberId: person.id,
+                        version: person.avatarVersion,
+                        size: 23,
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: UiText(
+                      '{names}님이 하트를 눌렀어요',
+                      values: {
+                        'names': interactions.followedHearts
+                            .map(
+                              (person) => store.feedNameDisplay.format(
+                                person.userName,
+                                person.name,
+                              ),
+                            )
+                            .join(', '),
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (interactions.prayerParticipantCount > 0)
             TextButton(
               onPressed: onParticipants,

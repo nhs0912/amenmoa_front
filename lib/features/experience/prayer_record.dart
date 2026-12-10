@@ -7,9 +7,13 @@ class PrayerEntry {
     this.note,
     this.kind, {
     this.topicId,
+    this.topicAuthor,
+    this.startedAt,
   });
   final String id, title, note, kind;
   final String? topicId;
+  final String? topicAuthor;
+  final DateTime? startedAt;
   final int seconds;
   final DateTime date;
   Map<String, dynamic> toJson() => {
@@ -20,6 +24,9 @@ class PrayerEntry {
     'note': note,
     'kind': kind,
     if (topicId != null) 'topicId': topicId,
+    'topicAuthor': ?topicAuthor,
+    if (startedAt case final start?)
+      'startedAt': start.toUtc().toIso8601String(),
   };
   factory PrayerEntry.fromJson(Map<String, dynamic> v) => PrayerEntry(
     v['id'] as String,
@@ -29,6 +36,8 @@ class PrayerEntry {
     v['note'] as String,
     v['kind'] as String,
     topicId: v['topicId']?.toString(),
+    topicAuthor: v['topicAuthor'] as String?,
+    startedAt: DateTime.tryParse(v['startedAt'] as String? ?? ''),
   );
 }
 

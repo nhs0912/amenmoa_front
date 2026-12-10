@@ -367,7 +367,7 @@ void main() {
     expect(find.text('자세한 기도 내용'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '팔로우'));
+    await tester.tap(find.widgetWithText(FeedFollowButton, '팔로우'));
     await tester.pumpAndSettle();
     expect(find.text('팔로우 취소'), findsOneWidget);
     await tester.tap(find.text('prayer-friend'));
@@ -393,6 +393,13 @@ void main() {
         accessToken: () async => 'test-token',
         isSignedIn: () => true,
         httpClient: MockClient((request) async {
+          if (request.url.path == '/api/v1/prayer-feed/following') {
+            return http.Response(
+              '[{"id":"42","nickname":"기도친구"}]',
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
           expect(request.url.path, '/api/v1/prayer-feed');
           expect(request.headers['Authorization'], 'Bearer test-token');
           if (request.method == 'POST') {
@@ -443,7 +450,14 @@ void main() {
         find.widgetWithText(DropdownButton<FeedVisibility>, '나만 보기'),
         findsOneWidget,
       );
-      await tester.enterText(find.byType(TextFormField).first, '새 기도');
+      await tester.enterText(find.byType(TextFormField).first, '새 기도 @기도');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, '@기도친구'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('이모지 추가').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('🙏'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextFormField).at(2),
         '#감사, 이웃 #Grace grace',
@@ -451,7 +465,8 @@ void main() {
       await tester.ensureVisible(find.text('기도제목 올리기'));
       await tester.tap(find.text('기도제목 올리기'));
       await tester.pumpAndSettle();
-      expect(posts.single['title'], '새 기도');
+      expect(posts.single['title'], '새 기도 @기도친구');
+      expect(posts.single['body'], '🙏');
       expect(posts.single['visibility'], 'PRIVATE');
       expect(posts.single['tags'], ['감사', '이웃', 'Grace']);
       expect(posts.single.containsKey('groupId'), isFalse);
@@ -476,6 +491,7 @@ void main() {
       'createdAt': '2026-12-09T00:00:00Z',
       'tags': ['감사'],
     };
+    final heartMember = {'id': '77', 'nickname': '팔로우하는친구'};
     final repository = ApiPrayerTopicRepository(
       baseUri: Uri.parse('https://amenmoa.example'),
       accessToken: () async => 'test-token',
@@ -495,6 +511,11 @@ void main() {
             expect(jsonDecode(request.body), {'type': 'HEART'});
             topic['myReaction'] = 'HEART';
             topic['reactionCounts'] = {'HEART': 1};
+            topic['followedHearts'] = [heartMember];
+          case ('GET', '$feed/31/hearts'):
+            response = {
+              'items': [heartMember],
+            };
           case ('PUT', '$feed/31/repost'):
             topic['reposted'] = true;
             topic['repostCount'] = 1;
@@ -509,7 +530,7 @@ void main() {
             topic['commentCount'] = 1;
             response = {
               'id': '15',
-              'author': '나',
+              'author': '기도친구',
               'mine': true,
               'body': data['body'],
               'createdAt': '2026-12-09T00:00:00Z',
@@ -517,7 +538,7 @@ void main() {
           case ('PUT', '$feed/31/comments/15/heart'):
             response = {
               'id': '15',
-              'author': '나',
+              'author': '기도친구',
               'mine': true,
               'body': '함께 기도합니다',
               'createdAt': '2026-12-09T00:00:00Z',
@@ -555,6 +576,13 @@ void main() {
     expect(find.byTooltip('좋아요 취소'), findsOneWidget);
     expect(find.byTooltip('리포스트 취소'), findsOneWidget);
     expect(find.byTooltip('저장 취소'), findsOneWidget);
+    expect(find.text('팔로우하는친구님이 하트를 눌렀어요'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('하트를 누른 사람'));
+    await tester.tap(find.byTooltip('하트를 누른 사람'));
+    await tester.pumpAndSettle();
+    expect(find.text('팔로우하는친구'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('댓글'));
     await tester.pumpAndSettle();
@@ -562,6 +590,7 @@ void main() {
     await tester.tap(find.text('댓글 올리기'));
     await tester.pumpAndSettle();
     expect(find.text('함께 기도합니다'), findsOneWidget);
+    expect(find.text('작성자'), findsOneWidget);
     expect(topic['commentCount'], 1);
     await tester.tap(find.byTooltip('댓글 하트'));
     await tester.pumpAndSettle();
@@ -640,6 +669,8 @@ void main() {
     await tester.tap(find.text('기도 마치기'));
     await tester.pumpAndSettle();
     expect(records.entries.single.toJson()['topicId'], '31');
+    expect(records.entries.single.topicAuthor, '기도친구');
+    expect(records.entries.single.startedAt, isNotNull);
     expect(refreshed, isTrue);
   });
 }
