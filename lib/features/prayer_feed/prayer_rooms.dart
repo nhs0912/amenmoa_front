@@ -34,6 +34,8 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
   var _rooms = <PrayerRoom>[];
   late final Timer _poll;
   bool _loading = false;
+  int _loadVersion = 0;
+  String? _managing;
   String? _error;
   String? _joining;
 
@@ -50,36 +52,101 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    if (_loading) return;
+  Future<void> _load({bool refresh = false}) async {
+    if (_loading && !refresh) return;
+    final version = ++_loadVersion;
     setState(() => _loading = true);
     try {
       final rooms = await widget.repository.loadRooms();
-      if (mounted) {
+      if (mounted && version == _loadVersion) {
         setState(() {
           _rooms = rooms;
           _error = null;
         });
       }
     } on Object {
-      if (mounted) setState(() => _error = '기도방을 불러오지 못했어요.');
+      if (mounted && version == _loadVersion) {
+        setState(() => _error = '기도방을 불러오지 못했어요.');
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && version == _loadVersion) setState(() => _loading = false);
     }
   }
 
-  Future<void> _create() async {
-    final room = await Navigator.of(context).push<PrayerRoom>(
-      MaterialPageRoute(
-        builder: (_) => _CreateRoomPage(repository: widget.repository),
+  Future<void> _edit([PrayerRoom? current]) async {
+    if (_managing != null) return;
+    final repository = widget.repository;
+    setState(() => _managing = current?.id ?? '');
+    try {
+      final audience = current == null
+          ? null
+          : await repository.loadRoomAudience(current.id);
+      if (!mounted) return;
+      final room = await Navigator.of(context).push<PrayerRoom>(
+        MaterialPageRoute(
+          builder: (_) => _RoomEditorPage(
+            repository: repository,
+            room: current,
+            audience: audience,
+          ),
+        ),
+      );
+      if (!mounted || room == null) return;
+      setState(() {
+        _filter = room.goalMinutes == null
+            ? _RoomFilter.all
+            : _RoomFilter.goals;
+        _rooms = [room, ..._rooms.where((item) => item.id != room.id)];
+      });
+      await _load(refresh: true);
+    } on Object catch (error) {
+      if (mounted) _showRoomError(error, '기도방 정보를 불러오지 못했어요.');
+    } finally {
+      if (mounted) setState(() => _managing = null);
+    }
+  }
+
+  Future<void> _delete(PrayerRoom room) async {
+    if (_managing != null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('기도방을 삭제할까요?'),
+        content: Text('${room.title} 방이 목록에서 사라지고 새로 참여할 수 없어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('삭제'),
+          ),
+        ],
       ),
     );
-    if (!mounted || room == null) return;
-    setState(() {
-      _filter = room.goalMinutes == null ? _RoomFilter.all : _RoomFilter.goals;
-      _rooms = [room, ..._rooms.where((item) => item.id != room.id)];
-    });
-    await _load();
+    if (!mounted || confirmed != true) return;
+    setState(() => _managing = room.id);
+    try {
+      await widget.repository.deleteRoom(room.id);
+      if (!mounted) return;
+      setState(
+        () => _rooms = _rooms.where((item) => item.id != room.id).toList(),
+      );
+      await _load(refresh: true);
+    } on Object catch (error) {
+      if (mounted) _showRoomError(error, '기도방을 삭제하지 못했어요.');
+    } finally {
+      if (mounted) setState(() => _managing = null);
+    }
+  }
+
+  void _showRoomError(Object error, String fallback) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error is PrayerTopicFailure ? error.message : fallback),
+      ),
+    );
   }
 
   Future<void> _join(PrayerRoom room) async {
@@ -137,7 +204,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
           children: [
             Expanded(child: heading('기도방')),
             FilledButton.tonalIcon(
-              onPressed: _create,
+              onPressed: _managing == null ? _edit : null,
               icon: const Icon(Icons.add),
               label: const Text('기도방 만들기'),
             ),
@@ -173,10 +240,34 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  heading(room.title),
+                  Row(
+                    children: [
+                      Expanded(child: heading(room.title)),
+                      if (room.mine)
+                        PopupMenuButton<String>(
+                          tooltip: '기도방 관리',
+                          enabled: _managing == null,
+                          onSelected: (action) =>
+                              action == 'edit' ? _edit(room) : _delete(room),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'edit', child: Text('기도방 수정')),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text('기도방 삭제'),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
                   if (room.goalMinutes case final minutes?)
                     note('목표 $minutes분'),
-                  note(room.open ? '${room.activeCount}명 기도 중' : '시작 예정'),
+                  note(
+                    room.open
+                        ? '${room.activeCount}명 기도 중'
+                        : (room.endsAt?.isAfter(DateTime.now()) == false
+                              ? '종료됨'
+                              : '시작 예정'),
+                  ),
                   if (room.startsAt case final start?)
                     note('시작 ${_timeLabel(context, start)}'),
                   if (room.endsAt case final end?)
@@ -260,24 +351,29 @@ class _RoomTimerState extends State<_RoomTimer> {
   );
 }
 
-class _CreateRoomPage extends StatefulWidget {
-  const _CreateRoomPage({required this.repository});
+class _RoomEditorPage extends StatefulWidget {
+  const _RoomEditorPage({required this.repository, this.room, this.audience});
+  final PrayerRoom? room;
+  final RoomAudience? audience;
   final PrayerFeedRepository repository;
 
   @override
-  State<_CreateRoomPage> createState() => _CreateRoomPageState();
+  State<_RoomEditorPage> createState() => _RoomEditorPageState();
 }
 
-class _CreateRoomPageState extends State<_CreateRoomPage> {
+class _RoomEditorPageState extends State<_RoomEditorPage> {
   final _form = GlobalKey<FormState>();
-  final _title = TextEditingController();
-  final _goal = TextEditingController(text: '30');
+  late final _title = TextEditingController(text: widget.room?.title);
+  late final _goal = TextEditingController(
+    text: (widget.room?.goalMinutes ?? 30).toString(),
+  );
   final _requestId = newFeedRequestId();
-  bool _goalRoom = false;
+  late bool _goalRoom = widget.room?.goalMinutes != null;
   bool _saving = false;
-  DateTime? _start, _end;
-  CommunitySelection _people = {};
-  final _groups = <String>{};
+  late DateTime? _start = widget.room?.startsAt?.toLocal();
+  late DateTime? _end = widget.room?.endsAt?.toLocal();
+  late CommunitySelection _people = {...?widget.audience?.guests};
+  late final _groups = <String>{...?widget.audience?.groupIds};
   late Future<List<FeedGroup>> _availableGroups = widget.repository
       .loadGroups();
   String? _error;
@@ -291,12 +387,19 @@ class _CreateRoomPageState extends State<_CreateRoomPage> {
 
   Future<void> _pickTime({required bool start}) async {
     final now = DateTime.now();
-    final initial = (start ? _start : _end) ?? now;
+    final current = start ? _start : _end;
+    final latest = DateTime(now.year + 1, now.month, now.day);
+    final initial =
+        current == null ||
+            current.isBefore(DateUtils.dateOnly(now)) ||
+            current.isAfter(latest)
+        ? now
+        : current;
     final day = await showDatePicker(
       context: context,
       initialDate: DateUtils.dateOnly(initial),
       firstDate: DateUtils.dateOnly(now),
-      lastDate: DateTime(now.year + 1, now.month, now.day),
+      lastDate: latest,
     );
     if (day == null || !mounted) return;
     final time = await showTimePicker(
@@ -324,8 +427,10 @@ class _CreateRoomPageState extends State<_CreateRoomPage> {
     if (!_form.currentState!.validate()) return;
     final end = _end;
     final start = _start;
+    final originalEnd = widget.room?.endsAt;
     if (end != null &&
-        (!end.isAfter(DateTime.now()) ||
+        ((!end.isAfter(DateTime.now()) &&
+                (originalEnd == null || !end.isAtSameMomentAs(originalEnd))) ||
             (start != null && !end.isAfter(start)))) {
       setState(() => _error = '종료 시간은 지금과 시작 시간보다 뒤로 설정해 주세요.');
       return;
@@ -335,7 +440,8 @@ class _CreateRoomPageState extends State<_CreateRoomPage> {
       _error = null;
     });
     try {
-      final room = await widget.repository.createRoom(
+      final room = await widget.repository.saveRoom(
+        roomId: widget.room?.id,
         requestId: _requestId,
         title: _title.text.trim(),
         goalMinutes: _goalRoom ? int.parse(_goal.text.trim()) : null,
@@ -351,7 +457,7 @@ class _CreateRoomPageState extends State<_CreateRoomPage> {
           _saving = false;
           _error = error is PrayerTopicFailure
               ? error.message
-              : '기도방을 만들지 못했어요.';
+              : '기도방을 저장하지 못했어요.';
         });
       }
     }
@@ -386,7 +492,7 @@ class _CreateRoomPageState extends State<_CreateRoomPage> {
 
   @override
   Widget build(BuildContext context) => DetailScaffold(
-    title: '기도방 만들기',
+    title: widget.room == null ? '기도방 만들기' : '기도방 수정',
     child: Form(
       key: _form,
       child: ListView(
@@ -452,12 +558,24 @@ class _CreateRoomPageState extends State<_CreateRoomPage> {
               }
               final groups = snapshot.data;
               if (groups == null) return const LinearProgressIndicator();
-              if (groups.isEmpty) return const SizedBox.shrink();
+              final missing = _groups.difference(
+                groups.map((group) => group.id).toSet(),
+              );
+              if (groups.isEmpty && missing.isEmpty) {
+                return const SizedBox.shrink();
+              }
               return ExpansionTile(
                 title: Text(
                   _groups.isEmpty ? '모임 추가' : '모임 ${_groups.length}개 선택',
                 ),
                 children: [
+                  if (missing.isNotEmpty)
+                    TextButton(
+                      onPressed: _saving
+                          ? null
+                          : () => setState(() => _groups.removeAll(missing)),
+                      child: const Text('참여 중이 아닌 모임 선택 해제'),
+                    ),
                   for (final group in groups)
                     CheckboxListTile(
                       title: Text(group.name),
@@ -485,7 +603,9 @@ class _CreateRoomPageState extends State<_CreateRoomPage> {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _saving ? null : _save,
-            child: Text(_saving ? '만드는 중' : '기도방 만들기'),
+            child: Text(
+              _saving ? '저장 중' : (widget.room == null ? '기도방 만들기' : '변경사항 저장'),
+            ),
           ),
         ],
       ),

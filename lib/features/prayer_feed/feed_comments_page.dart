@@ -241,20 +241,30 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                 if (comment.parentAuthor case final author?)
                   note('@$author에게 답글'),
                 SelectableText(comment.body),
-                if (widget.topic.commentsEnabled && comment.parentId == null)
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () {
-                            setState(() => _replyTo = comment);
-                            _bodyFocus.requestFocus();
-                          },
-                    child: const Text('답글 달기'),
-                  ),
-                if (comment.mine)
-                  TextButton(
-                    onPressed: _busy ? null : () => _remove(comment),
-                    child: const Text('댓글 삭제'),
+                if ((widget.topic.commentsEnabled &&
+                        comment.parentId == null) ||
+                    comment.mine)
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (widget.topic.commentsEnabled &&
+                          comment.parentId == null)
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  setState(() => _replyTo = comment);
+                                  _bodyFocus.requestFocus();
+                                },
+                          child: const Text('답글 달기'),
+                        ),
+                      if (comment.mine)
+                        IconButton(
+                          tooltip: '댓글 삭제',
+                          onPressed: _busy ? null : () => _remove(comment),
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                        ),
+                    ],
                   ),
               ],
             ),

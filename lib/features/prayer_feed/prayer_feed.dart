@@ -1,7 +1,18 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-enum FeedSource { all, following, groups, mine, saved, reposted, liked }
+enum FeedSource {
+  all('전체'),
+  following('팔로잉'),
+  groups('모임'),
+  mine('나의 글'),
+  saved('저장한 글'),
+  reposted('리포스트'),
+  liked('하트한 글');
+
+  const FeedSource(this.label);
+  final String label;
+}
 
 enum FeedNameDisplay {
   userName('User name'),
@@ -196,14 +207,17 @@ class PrayerRoom {
       startsAt = DateTime.tryParse(json['startsAt'] as String? ?? ''),
       endsAt = DateTime.tryParse(json['endsAt'] as String? ?? ''),
       activeCount = json['activeCount'] as int,
-      open = json['open'] as bool;
+      open = json['open'] as bool,
+      mine = json['mine'] == true;
 
   final String id, title;
   final int? goalMinutes;
   final DateTime? startsAt, endsAt;
   final int activeCount;
-  final bool open;
+  final bool open, mine;
 }
+
+typedef RoomAudience = ({Map<String, String> guests, List<String> groupIds});
 
 class FollowedPerson {
   FollowedPerson.fromJson(Map<String, dynamic> json)
@@ -272,6 +286,7 @@ abstract interface class PrayerFeedRepository {
     ConnectionList list, {
     String? before,
   });
+  Future<FeedTopic> loadTopic(String topicId);
   Future<FeedInteractions> loadTopicInteractions(String topicId);
   Future<PrayerParticipantPage> loadPrayerParticipants(
     String topicId, {
@@ -334,7 +349,10 @@ abstract interface class PrayerFeedRepository {
   Future<List<GroupAnnouncement>> loadAnnouncements(String groupId);
   Future<void> postAnnouncement(String groupId, String requestId, String body);
   Future<List<PrayerRoom>> loadRooms();
-  Future<PrayerRoom> createRoom({
+  Future<RoomAudience> loadRoomAudience(String roomId);
+  Future<void> deleteRoom(String roomId);
+  Future<PrayerRoom> saveRoom({
+    String? roomId,
     required String requestId,
     required String title,
     int? goalMinutes,

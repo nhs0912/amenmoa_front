@@ -27,6 +27,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('기도의 발자취'), findsOneWidget);
     expect(find.text('첫 기도'), findsOneWidget);
+    await tester.ensureVisible(find.text('첫 기도'));
+    await tester.tap(find.text('첫 기도'));
+    await tester.pumpAndSettle();
+    expect(find.text('기도 기록 상세'), findsOneWidget);
+    expect(find.text('기도한 날짜'), findsOneWidget);
+    expect(find.text('기도 방식'), findsOneWidget);
   });
 
   testWidgets('five storyboard tabs navigate on small and enlarged screens', (

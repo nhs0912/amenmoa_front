@@ -345,6 +345,12 @@ class ApiPrayerTopicRepository
       _updateInteraction(topicId, 'bookmark', enabled);
 
   @override
+  Future<FeedTopic> loadTopic(String topicId) async => FeedTopic.fromJson(
+    await _request('GET', '$_feed/${Uri.encodeComponent(topicId)}')
+        as Map<String, dynamic>,
+  );
+
+  @override
   Future<FeedInteractions> loadTopicInteractions(String topicId) async =>
       FeedInteractions.fromJson(
         await _request('GET', '$_feed/${Uri.encodeComponent(topicId)}')
@@ -601,7 +607,24 @@ class ApiPrayerTopicRepository
           .toList();
 
   @override
-  Future<PrayerRoom> createRoom({
+  Future<RoomAudience> loadRoomAudience(String roomId) async {
+    final result = await _request(
+      'GET',
+      '$_feed/rooms/${Uri.encodeComponent(roomId)}/audience',
+    ) as Map<String, dynamic>;
+    return (
+      guests: Map<String, String>.from(result['guests'] as Map),
+      groupIds: List<String>.from(result['groupIds'] as List),
+    );
+  }
+
+  @override
+  Future<void> deleteRoom(String roomId) async =>
+      _request('DELETE', '$_feed/rooms/${Uri.encodeComponent(roomId)}');
+
+  @override
+  Future<PrayerRoom> saveRoom({
+    String? roomId,
     required String requestId,
     required String title,
     int? goalMinutes,
@@ -611,8 +634,10 @@ class ApiPrayerTopicRepository
     List<String> groupIds = const [],
   }) async => PrayerRoom.fromJson(
     await _request(
-      'POST',
-      '$_feed/rooms',
+      roomId == null ? 'POST' : 'PUT',
+      roomId == null
+          ? '$_feed/rooms'
+          : '$_feed/rooms/${Uri.encodeComponent(roomId)}',
       body: {
         'requestId': requestId,
         'title': title,

@@ -132,11 +132,13 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap(find.text('하트한 글'));
+      await tap(find.byType(DropdownButton<FeedSource>));
+      await tap(find.text('하트한 글').last);
       expect(find.text(title), findsOneWidget);
       await tap(find.byTooltip('좋아요 취소'));
       expect(find.text(title), findsNothing);
-      await tap(find.widgetWithText(ChoiceChip, '전체'));
+      await tap(find.byType(DropdownButton<FeedSource>));
+      await tap(find.text('전체').last);
       await tap(find.byTooltip('기도제목 메뉴'));
       await tap(find.text('댓글 끄기'));
       await tap(find.byTooltip('댓글 꺼짐'));
@@ -271,6 +273,17 @@ void main() {
                 },
               ],
             };
+          case ('GET', '$feed/31'):
+            response = {
+              'id': '31',
+              'author': 'prayer-friend',
+              'authorId': '77',
+              'title': '모두의 기도',
+              'body': '자세한 기도 내용',
+              'mine': false,
+              'visibility': 'PUBLIC',
+              'createdAt': '2026-12-09T00:00:00Z',
+            };
           case ('PUT', '$feed/members/77/follow'):
             followed = true;
             response = member();
@@ -320,6 +333,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('전체 공개'), findsOneWidget);
+    await tester.tap(find.text('모두의 기도'));
+    await tester.pumpAndSettle();
+    expect(find.text('기도제목 상세'), findsOneWidget);
+    expect(find.text('자세한 기도 내용'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, '팔로우'));
     await tester.pumpAndSettle();
     expect(find.text('팔로우 취소'), findsOneWidget);
@@ -384,7 +403,9 @@ void main() {
       expect(find.text('목표 20분 · 0%'), findsOneWidget);
       expect(find.text('오늘의 기도제목'), findsOneWidget);
 
-      await tester.tap(find.text('팔로잉'));
+      await tester.tap(find.byType(DropdownButton<FeedSource>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('팔로잉').last);
       await tester.pumpAndSettle();
       expect(find.text('친구의 기도'), findsOneWidget);
 
@@ -495,7 +516,9 @@ void main() {
       await tester.tap(find.byTooltip(label));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text('저장한 글'));
+    await tester.tap(find.byType(DropdownButton<FeedSource>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('저장한 글').last);
     await tester.pumpAndSettle();
     expect(find.text('기도제목 예시'), findsOneWidget);
     expect(find.byTooltip('좋아요 취소'), findsOneWidget);

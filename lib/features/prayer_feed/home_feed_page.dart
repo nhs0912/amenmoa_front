@@ -22,6 +22,7 @@ class HomeFeedPage extends StatefulWidget {
     this.onOpenConnections,
     this.onViewRecords,
     this.group,
+    this.topicId,
   });
 
   final PrayerStore store;
@@ -30,6 +31,7 @@ class HomeFeedPage extends StatefulWidget {
   final VoidCallback? onOpenConnections;
   final VoidCallback? onViewRecords;
   final FeedGroup? group;
+  final String? topicId;
 
   @override
   State<HomeFeedPage> createState() => _HomeFeedPageState();
@@ -81,7 +83,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     try {
       final before = more ? _nextBefore : null;
       final group = widget.group;
-      final result = group == null
+      final topicId = widget.topicId;
+      final result = topicId != null
+          ? (items: [await repository.loadTopic(topicId)], nextBefore: null)
+          : group == null
           ? await repository.loadFeed(_source, before: before)
           : await repository.loadGroupFeed(group.id, before: before);
       if (!mounted || generation != _loadGeneration) return;
@@ -91,16 +96,33 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       });
     } on Object catch (error) {
       if (!mounted || generation != _loadGeneration) return;
-      setState(
-        () => _error = error is PrayerTopicFailure
+      setState(() {
+        if (widget.topicId != null) _topics = [];
+        _error = error is PrayerTopicFailure
             ? error.message
-            : '기도 피드를 불러오지 못했어요.',
-      );
+            : '기도 피드를 불러오지 못했어요.';
+      });
     } finally {
       if (mounted && generation == _loadGeneration) {
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _openTopic(FeedTopic topic) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DetailScaffold(
+          title: '기도제목 상세',
+          child: HomeFeedPage(
+            store: widget.store,
+            repository: widget.repository,
+            topicId: topic.id,
+          ),
+        ),
+      ),
+    );
+    if (mounted) await _load();
   }
 
   void _select(FeedSource source) {
@@ -288,6 +310,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       FeedTopic? updated;
       if (action == _TopicMenuAction.delete) {
         await repository.deleteTopic(topic.id);
+        if (mounted && widget.topicId != null) {
+          Navigator.pop(context);
+          return;
+        }
       } else {
         updated = await repository.updateTopicSettings(
           topic.id,
@@ -545,6 +571,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       final topics = _topics;
       final hasFeed = widget.repository != null;
       final isGroup = widget.group != null;
+      final isDetail = widget.topicId != null;
       return RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
@@ -554,7 +581,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 12),
               sliver: SliverList.list(
                 children: [
-                  if (!isGroup) ...[
+                  if (!isGroup && !isDetail) ...[
                     _PrayerSummary(
                       store: widget.store,
                       nickname: widget.nickname,
@@ -574,53 +601,54 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     ),
                     const SizedBox(height: 16),
                   ],
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        isGroup ? '모임 피드' : '기도 피드',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: forest,
-                            ),
-                      ),
-                      if (hasFeed)
-                        FilledButton.tonalIcon(
-                          onPressed: _compose,
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('기도제목 쓰기'),
-                        ),
-                      if (isGroup)
-                        IconButton(
-                          tooltip: '피드 새로고침',
-                          onPressed: _loading ? null : _load,
-                          icon: const Icon(Icons.refresh),
-                        ),
-                    ],
-                  ),
-                  if (hasFeed && !isGroup) ...[
-                    const SizedBox(height: 8),
+                  if (!isDetail)
                     Wrap(
                       spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        for (final (source, label) in [
-                          (FeedSource.all, '전체'),
-                          (FeedSource.following, '팔로잉'),
-                          (FeedSource.groups, '모임'),
-                          (FeedSource.mine, '나의 글'),
-                          (FeedSource.saved, '저장한 글'),
-                          (FeedSource.reposted, '리포스트'),
-                          (FeedSource.liked, '하트한 글'),
-                        ])
-                          ChoiceChip(
-                            label: Text(label),
-                            selected: _source == source,
-                            onSelected: (_) => _select(source),
+                        Text(
+                          isGroup ? '모임 피드' : '기도 피드',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: forest,
+                              ),
+                        ),
+                        if (hasFeed)
+                          FilledButton.tonalIcon(
+                            onPressed: _compose,
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('기도제목 쓰기'),
                           ),
+                        if (isGroup)
+                          IconButton(
+                            tooltip: '피드 새로고침',
+                            onPressed: _loading ? null : _load,
+                            icon: const Icon(Icons.refresh),
+                          ),
+                      ],
+                    ),
+                  if (hasFeed && !isGroup && !isDetail) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        DropdownButton<FeedSource>(
+                          value: _source,
+                          underline: const SizedBox.shrink(),
+                          items: [
+                            for (final source in FeedSource.values)
+                              DropdownMenuItem(
+                                value: source,
+                                child: Text(source.label),
+                              ),
+                          ],
+                          onChanged: (source) {
+                            if (source != null) _select(source);
+                          },
+                        ),
+                        const Spacer(),
                         IconButton(
                           tooltip: '피드 새로고침',
                           onPressed: _loading ? null : _load,
@@ -634,7 +662,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     const LinearProgressIndicator(),
                   if (!hasFeed)
                     const Paper(child: Text('로그인하면 나와 친구, 모임의 기도제목을 볼 수 있어요.'))
-                  else if (!_loading && topics.isEmpty && _error == null)
+                  else if (!isDetail &&
+                      !_loading &&
+                      topics.isEmpty &&
+                      _error == null)
                     Paper(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -692,6 +723,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     child: _TopicCard(
                       topic: topic,
                       store: widget.store,
+                      onOpen: isDetail ? null : () => _openTopic(topic),
                       repository: widget.repository!,
                       onAuthor: authorId == null
                           ? null
@@ -879,6 +911,7 @@ class _TopicCard extends StatelessWidget {
     required this.store,
     required this.repository,
     required this.onAuthor,
+    required this.onOpen,
     required this.onFollow,
     required this.onPray,
     required this.onParticipants,
@@ -891,7 +924,7 @@ class _TopicCard extends StatelessWidget {
   final FeedTopic topic;
   final PrayerStore store;
   final PrayerFeedRepository repository;
-  final VoidCallback? onAuthor, onFollow;
+  final VoidCallback? onAuthor, onFollow, onOpen;
   final VoidCallback? onPray, onReact, onComments, onRepost, onSave, onMenu;
   final VoidCallback onParticipants;
 
@@ -902,6 +935,7 @@ class _TopicCard extends StatelessWidget {
     final interactions = topic.interactions;
     final liked = interactions.myReaction == FeedInteractions.heart;
     return Paper(
+      onTap: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -948,10 +982,26 @@ class _TopicCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          heading(topic.title),
+          if (onOpen != null)
+            Row(
+              children: [
+                Expanded(child: heading(topic.title)),
+                const Icon(Icons.chevron_right, size: 20),
+              ],
+            )
+          else
+            heading(topic.title),
           if (topic.body.isNotEmpty) ...[
             const SizedBox(height: 6),
-            SelectableText(topic.body, style: const TextStyle(height: 1.6)),
+            if (onOpen == null)
+              SelectableText(topic.body, style: const TextStyle(height: 1.6))
+            else
+              Text(
+                topic.body,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(height: 1.6),
+              ),
           ],
           if (topic.tags.isNotEmpty) ...[
             const SizedBox(height: 8),

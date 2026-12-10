@@ -1066,24 +1066,28 @@ class _TimerPageState extends State<TimerPage> with WidgetsBindingObserver {
                 children: [
                   Align(
                     alignment: Alignment.centerRight,
-                    child: PopupMenuButton<bool>(
-                      tooltip: '기도 타이머 옵션',
-                      enabled: !_changingScreenOption,
-                      icon: Icon(
+                    child: FilterChip(
+                      avatar: Icon(
                         _keepScreenOn
-                            ? Icons.screen_lock_portrait_outlined
-                            : Icons.more_vert,
-                        color: Colors.white,
+                            ? Icons.light_mode
+                            : Icons.light_mode_outlined,
+                        size: 18,
+                        color: _keepScreenOn ? forest : Colors.white,
                       ),
-                      onSelected: (enabled) =>
-                          unawaited(_setKeepScreenOn(enabled)),
-                      itemBuilder: (_) => [
-                        CheckedPopupMenuItem(
-                          value: !_keepScreenOn,
-                          checked: _keepScreenOn,
-                          child: const Text('화면 유지'),
+                      label: Text(
+                        '화면 유지',
+                        style: TextStyle(
+                          color: _keepScreenOn ? forest : Colors.white,
                         ),
-                      ],
+                      ),
+                      selected: _keepScreenOn,
+                      selectedColor: const Color(0xFFD9E8AF),
+                      backgroundColor: forest,
+                      side: const BorderSide(color: Color(0xFF839C72)),
+                      showCheckmark: false,
+                      onSelected: _changingScreenOption
+                          ? null
+                          : (value) => unawaited(_setKeepScreenOn(value)),
                     ),
                   ),
                   Text(
@@ -1787,65 +1791,131 @@ class _RecordsScreenState extends State<RecordsScreen> {
             !widget.store.recordsLoading &&
             widget.store.recordError == null)
           const Paper(child: Text('선택한 날짜에 기도 기록이 없어요.')),
-        ...entries.map(
-          (e) => Paper(
+        for (final entry in entries)
+          Paper(
+            onTap: () => openPage(
+              context,
+              _PrayerRecordDetails(store: widget.store, entry: entry),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      heading(entry.title),
+                      note('${entry.kind} · ${durationLabel(entry.seconds)}'),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, size: 20),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PrayerRecordDetails extends StatefulWidget {
+  const _PrayerRecordDetails({required this.store, required this.entry});
+
+  final PrayerStore store;
+  final PrayerEntry entry;
+
+  @override
+  State<_PrayerRecordDetails> createState() => _PrayerRecordDetailsState();
+}
+
+class _PrayerRecordDetailsState extends State<_PrayerRecordDetails> {
+  bool _deleting = false;
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('이 기록을 삭제할까요?'),
+        content: const Text('삭제하면 누적 기도 시간에도 반영돼요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => _deleting = true);
+    final store = widget.store;
+    final deleted = await store.remove(widget.entry.id);
+    if (!mounted) return;
+    if (deleted) {
+      if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+    } else {
+      setState(() => _deleting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            store.recordError ?? store.error ?? '기도 기록을 삭제하지 못했어요.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final day = widget.store.prayerDate(entry.date);
+    final time = TimeOfDay(hour: day.hour, minute: day.minute).format(context);
+    return DetailScaffold(
+      title: '기도 기록 상세',
+      child: PageBody(
+        title: entry.title,
+        children: [
+          Paper(
+            color: sage,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                heading(e.title),
-                note(
-                  '${widget.store.prayerDate(e.date).month}/${widget.store.prayerDate(e.date).day} · ${e.kind} · ${durationLabel(e.seconds)}',
+                note('기도 시간'),
+                heading(durationLabel(entry.seconds)),
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.calendar_today_outlined),
+                  title: const Text('기도한 날짜'),
+                  subtitle: Text(
+                    '${day.year}년 ${day.month}월 ${day.day}일 · $time',
+                  ),
                 ),
-                if (e.note.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(e.note),
-                  ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () async {
-                      final remove = await showDialog<bool>(
-                        context: context,
-                        builder: (c) => AlertDialog(
-                          title: const Text('이 기록을 삭제할까요?'),
-                          content: const Text('삭제하면 누적 기도 시간에도 반영돼요.'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(c, false),
-                              child: const Text('취소'),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.pop(c, true),
-                              child: const Text('삭제'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (remove == true) {
-                        final store = widget.store;
-                        final deleted = await store.remove(e.id);
-                        if (!deleted && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                store.recordError ??
-                                    store.error ??
-                                    '기도 기록을 삭제하지 못했어요.',
-                              ),
-                            ),
-                          );
-                        }
-                      }
-                    },
-                    child: const Text('기록 삭제'),
-                  ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.volunteer_activism_outlined),
+                  title: const Text('기도 방식'),
+                  subtitle: Text(entry.kind),
                 ),
               ],
             ),
           ),
-        ),
-      ],
+          if (entry.note.isNotEmpty)
+            Paper(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [heading('기도 메모'), SelectableText(entry.note)],
+              ),
+            ),
+          TextButton.icon(
+            onPressed: _deleting ? null : _delete,
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('기록 삭제'),
+          ),
+        ],
+      ),
     );
   }
 }
