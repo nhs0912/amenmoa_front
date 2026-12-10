@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'localization/app_language.dart';
+import 'browser_history.dart';
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/experience/experience.dart';
 import '../features/prayer_feed/feed_connections_page.dart';
@@ -63,6 +64,8 @@ class _AppShellState extends State<AppShell> {
   int _pendingInvites = 0;
   Timer? _invitationPoll;
   final _tabHistory = <int>[];
+  BrowserHistory? _browserHistory;
+  ModalRoute<dynamic>? _shellRoute;
   bool _headerVisible = true;
   bool _menuVisible = true;
   double _scrollTravel = 0;
@@ -85,7 +88,19 @@ class _AppShellState extends State<AppShell> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (kIsWeb) {
+      _shellRoute = ModalRoute.of(context);
+      _browserHistory = Navigator.of(context).widget.observers
+          .whereType<BrowserHistory>()
+          .firstOrNull;
+    }
+  }
+
+  @override
   void dispose() {
+    if (_shellRoute case final route?) _browserHistory?.clearTabs(route);
     _invitationPoll?.cancel();
     store.dispose();
     super.dispose();
@@ -107,7 +122,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _select(int value, {bool remember = true}) {
-    if (kIsWeb && remember && selected != value) _tabHistory.add(selected);
+    if (kIsWeb && remember && selected != value) {
+      _tabHistory.add(selected);
+      if (_shellRoute case final route?) _browserHistory?.pushTab(route);
+    }
     _pendingBars = null;
     _scrollTravel = 0;
     setState(() {
@@ -168,6 +186,7 @@ class _AppShellState extends State<AppShell> {
     canPop: !kIsWeb || _tabHistory.isEmpty,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && _tabHistory.isNotEmpty) {
+        if (_shellRoute case final route?) _browserHistory?.popTab(route);
         _select(_tabHistory.removeLast(), remember: false);
       }
     },

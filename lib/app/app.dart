@@ -10,6 +10,7 @@ import '../features/auth/presentation/startup_gate.dart';
 import 'theme/app_theme.dart';
 import 'localization/app_language.dart';
 import 'web_safe_area.dart';
+import 'browser_history.dart';
 
 class AmenMoaApp extends StatefulWidget {
   const AmenMoaApp({
@@ -33,17 +34,20 @@ class AmenMoaApp extends StatefulWidget {
 
 class _AmenMoaAppState extends State<AmenMoaApp> {
   late final AppLanguage _language;
+  late final BrowserHistory _browserHistory;
 
   @override
   void initState() {
     super.initState();
     _language = AppLanguage();
+    _browserHistory = BrowserHistory();
     unawaited(_language.restore());
   }
 
   @override
   void dispose() {
     _language.dispose();
+    _browserHistory.dispose();
     super.dispose();
   }
 
@@ -56,6 +60,7 @@ class _AmenMoaAppState extends State<AmenMoaApp> {
         title: 'AmenMoa',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
+        navigatorObservers: [_browserHistory],
         locale: locale,
         supportedLocales: AppLanguage.supported,
         localizationsDelegates: const [
