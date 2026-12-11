@@ -2233,6 +2233,7 @@ class ProfileScreen extends StatelessWidget {
     this.feedRepository,
     this.onEditNickname,
     this.socialButtons,
+    this.contactEmailSetting,
     this.onEditSpringPassword,
     this.authenticated = false,
     this.signingOut = false,
@@ -2245,6 +2246,7 @@ class ProfileScreen extends StatelessWidget {
   final PrayerFeedRepository? feedRepository;
   final VoidCallback? onEditNickname;
   final Widget? socialButtons;
+  final Widget? contactEmailSetting;
   final VoidCallback? onEditSpringPassword;
   String get _displayName => accountName ?? nickname ?? store.name;
   final bool authenticated;
@@ -2261,6 +2263,7 @@ class ProfileScreen extends StatelessWidget {
           store: store,
           onSignOut: authenticated ? onExitToLogin : null,
           onEditProfile: authenticated ? onEditNickname : null,
+          contactEmailSetting: contactEmailSetting,
         ),
       ),
     ),
@@ -2285,9 +2288,7 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   heading(_displayName),
                   if (authenticated && nickname != null) note('@$nickname'),
-                  note(
-                    authenticated ? (accountEmail ?? '이메일 계정') : '기기 저장 프로필',
-                  ),
+                  note(authenticated ? (accountEmail ?? '소셜 계정') : '기기 저장 프로필'),
                 ],
               ),
             ),
@@ -2347,11 +2348,13 @@ class _SettingsPage extends StatefulWidget {
     required this.store,
     this.onSignOut,
     this.onEditProfile,
+    this.contactEmailSetting,
   });
 
   final PrayerStore store;
   final Future<void> Function()? onSignOut;
   final VoidCallback? onEditProfile;
+  final Widget? contactEmailSetting;
 
   @override
   State<_SettingsPage> createState() => _SettingsPageState();
@@ -2417,6 +2420,7 @@ class _SettingsPageState extends State<_SettingsPage> {
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
           children: [
             const AppLanguagePicker(),
+            ?widget.contactEmailSetting,
             const SizedBox(height: 12),
             if (widget.onEditProfile != null)
               ListTile(

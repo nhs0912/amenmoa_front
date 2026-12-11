@@ -31,14 +31,8 @@
 
       const implicitSignup =
         fragment.get('type') === 'signup' && Boolean(fragment.get('access_token'));
-      // Signup is the only enabled auth flow that sends a PKCE code to the root.
-      // Any future auth flow must use its own redirect path.
-      const pkceSignup =
-        query.size === 1 &&
-        !location.hash &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-          .test(query.get('code') ?? '');
-      if (!implicitSignup && !pkceSignup) return;
+      // A bare PKCE code can belong to OAuth. Let Supabase exchange it.
+      if (!implicitSignup) return;
 
       history.replaceState(null, '', location.pathname);
       location.replace(new URL('auth/email-confirmed/#email_confirmation=complete', appRoot));

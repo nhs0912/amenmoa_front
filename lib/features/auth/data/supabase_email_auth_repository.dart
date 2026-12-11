@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/email_availability.dart';
 import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
 import 'secure_session_storage.dart';
@@ -41,6 +42,9 @@ class SupabaseEmailAuthRepository
   bool _allowSessionEvents = false;
   final bool Function()? consumeOAuthCallback;
   Future<void> openSocial(String provider, {required bool link}) async {
+    if (link && !isLinked('email')) {
+      throw const AuthFailure('이메일 계정으로 로그인한 뒤 소셜 계정을 연결해 주세요.');
+    }
     final redirect = kIsWeb
         ? '${Uri.base.origin}/'
         : 'com.amenmoa.app://auth/callback';
@@ -72,6 +76,40 @@ class SupabaseEmailAuthRepository
             true ||
         (providers is List && providers.contains(provider)) ||
         user?.appMetadata['provider'] == provider;
+  }
+
+  // Keep contact info separate from the verified email used for authentication.
+  static const _contactEmailKey = 'contact_email';
+
+  String? contactEmail(String userId) {
+    final user = client.auth.currentUser;
+    if (user == null || user.id != userId) return null;
+    final saved = user.userMetadata?[_contactEmailKey];
+    if (saved is String && saved.isNotEmpty) return saved;
+    return user.email?.isNotEmpty == true ? user.email : null;
+  }
+
+  Future<void> saveContactEmail(String userId, String email) async {
+    final normalized = email.trim();
+    final validation = validateEmail(normalized);
+    if (validation != null) throw AuthFailure(validation);
+    final generation = _logoutGeneration;
+    try {
+      final session = await _nicknameSession(generation);
+      if (session.user.id != userId || isLinked('email')) {
+        throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
+      }
+      final response = await client.auth
+          .updateUser(UserAttributes(data: {_contactEmailKey: normalized}))
+          .timeout(_requestTimeout);
+      _requireCurrentGeneration(generation);
+      if (response.user?.id != userId ||
+          response.user?.userMetadata?[_contactEmailKey] != normalized) {
+        throw const AuthFailure('이메일을 저장하지 못했어요. 다시 시도해 주세요.');
+      }
+    } catch (error) {
+      throw _failureFor(error);
+    }
   }
 
   int _logoutGeneration = 0;

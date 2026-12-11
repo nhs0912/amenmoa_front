@@ -9,6 +9,8 @@ import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
 import '../data/supabase_email_auth_repository.dart';
 import 'social_buttons.dart';
+import 'email_auth_route.dart';
+import 'social_contact_email.dart';
 import '../domain/email_availability.dart';
 import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
@@ -337,7 +339,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
 
   void _openEmailPage({required bool signUp}) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      emailAuthRoute(
         builder: (_) => signUp
             ? EmailSignUpPage(
                 repository: _emailAuth,
@@ -420,15 +422,19 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
             ? _openNicknameEditor
             : null,
         socialButtons:
-            _session != null && repository is SupabaseEmailAuthRepository
-            ? AccountConnections(
+            _session != null &&
+                repository is SupabaseEmailAuthRepository &&
+                repository.isLinked('email')
+            ? AccountConnections(repository: repository)
+            : null,
+        contactEmailSetting:
+            _session != null &&
+                repository is SupabaseEmailAuthRepository &&
+                !repository.isLinked('email')
+            ? SocialContactEmailTile(
+                key: ValueKey(_session!.userId),
                 repository: repository,
-                onUseEmailAccount: () async {
-                  await _exitToLogin();
-                  if (mounted && _session == null) {
-                    _openEmailPage(signUp: false);
-                  }
-                },
+                userId: _session!.userId,
               )
             : null,
         onEditSpringPassword:

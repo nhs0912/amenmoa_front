@@ -4,50 +4,15 @@ import '../../../app/localization/app_language.dart';
 import '../data/supabase_email_auth_repository.dart';
 
 class AccountConnections extends StatelessWidget {
-  const AccountConnections({
-    super.key,
-    required this.repository,
-    required this.onUseEmailAccount,
-  });
+  const AccountConnections({super.key, required this.repository});
 
   final SupabaseEmailAuthRepository repository;
-  final Future<void> Function() onUseEmailAccount;
 
   @override
   Widget build(BuildContext context) => ExpansionTile(
     leading: const Icon(Icons.link),
     title: const UiText('로그인 계정 연결'),
-    children: [
-      if (!repository.isLinked('email'))
-        ListTile(
-          leading: const Icon(Icons.mail_outline),
-          title: const UiText('기존 이메일 계정으로 연결 시작'),
-          subtitle: const UiText('이메일로 로그인한 다음 프로필에서 소셜 계정을 연결하세요.'),
-          onTap: () async {
-            final proceed = await showDialog<bool>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: const UiText('기존 이메일 계정으로 로그인'),
-                content: const UiText(
-                  '현재 계정에서 로그아웃해요. 이미 별도로 가입된 두 계정의 기록은 자동으로 합쳐지지 않아요.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext, false),
-                    child: const UiText('취소'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(dialogContext, true),
-                    child: const UiText('이메일로 로그인'),
-                  ),
-                ],
-              ),
-            );
-            if (proceed == true && context.mounted) await onUseEmailAccount();
-          },
-        ),
-      SocialButtons(repository: repository, link: true),
-    ],
+    children: [SocialButtons(repository: repository, link: true)],
   );
 }
 

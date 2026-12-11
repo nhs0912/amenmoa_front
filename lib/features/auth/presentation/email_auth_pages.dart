@@ -10,6 +10,7 @@ import '../domain/email_availability.dart';
 import '../domain/session_repository.dart';
 import 'availability_input_decoration.dart';
 import 'brand_logo.dart';
+import 'email_auth_route.dart';
 import 'email_availability_controller.dart';
 
 const _muted = Color(0xFF6C7E74);
@@ -158,7 +159,7 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
                 onPressed: _busy
                     ? null
                     : () => Navigator.of(context).pushReplacement(
-                        MaterialPageRoute<void>(
+                        emailAuthRoute(
                           builder: (_) => EmailSignUpPage(
                             repository: widget.repository,
                             onAuthenticated: widget.onAuthenticated,
@@ -383,7 +384,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
       TextInput.finishAutofillContext(shouldSave: false);
       unawaited(
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
+          emailAuthRoute(
             builder: (_) => EmailVerificationPage(
               repository: widget.repository,
               email: email,
@@ -538,7 +539,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               onPressed: _busy
                   ? null
                   : () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
+                      emailAuthRoute(
                         builder: (_) => EmailLoginPage(
                           repository: widget.repository,
                           onAuthenticated: widget.onAuthenticated,
@@ -681,7 +682,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
     _pendingPassword = null;
     unawaited(
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
+        emailAuthRoute(
           builder: (_) => EmailLoginPage(
             repository: widget.repository,
             onAuthenticated: widget.onAuthenticated,
@@ -806,7 +807,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
             onPressed: _busy || _resending
                 ? null
                 : () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(
+                    emailAuthRoute(
                       builder: (_) => EmailSignUpPage(
                         repository: widget.repository,
                         initialEmail: widget.email,
