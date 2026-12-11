@@ -41,17 +41,116 @@
   }
 
   window.amenmoaInstallApp = () => {
-    if (standalone()) return;
-    if (installPrompt) {
+    if (standalone() || document.querySelector('.amenmoa-pwa-dialog[open]')) return;
+    let en = false;
+    try {
+      en = JSON.parse(localStorage.getItem('flutter.appLanguage')) === 'en';
+    } catch (_) { /* Use the app default if preferences are unavailable. */ }
+    const t = (ko, english) => en ? english : ko;
+    const steps = ios ? [
+      ['share', 'Safari', t('공유 버튼 누르기', 'Tap Share'),
+        t('Safari에서 아멘모아를 열고 공유 버튼을 누르세요. 공유가 보이지 않으면 더보기(…)를 먼저 열어 주세요.',
+          'Open AmenMoa in Safari and tap Share. If Share is hidden, open More (…) first.')],
+      ['add', t('공유 메뉴', 'Share menu'), t('홈 화면에 추가', 'Add to Home Screen'),
+        t('공유 메뉴를 내려 ‘홈 화면에 추가’를 선택하세요. ‘웹 앱으로 열기’가 보이면 켜고 ‘추가’를 누르세요.',
+          'Scroll the Share menu and select Add to Home Screen. If Open as Web App appears, turn it on, then tap Add.')],
+    ] : [
+      ['menu', 'Chrome', t('Chrome 메뉴 열기', 'Open the Chrome menu'),
+        t('Chrome 주소창 옆의 점 세 개(⋮)를 누르세요.',
+          'Tap the three dots (⋮) next to the Chrome address bar.')],
+      ['add', 'Chrome', t('앱 설치 또는 홈 화면에 추가', 'Install or add to Home Screen'),
+        t('메뉴에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하고 설치를 확인하세요.',
+          'Choose Install app or Add to Home screen from the menu, then confirm.')],
+    ];
+    steps.push(['app', t('홈 화면', 'Home screen'), t('아멘모아 아이콘 열기', 'Open AmenMoa'),
+      t('홈 화면에서 아멘모아를 여세요. 로그인한 뒤 홈 상단의 종 아이콘을 누르면 모임 초대 알림을 켤 수 있어요.',
+        'Open AmenMoa from your home screen. After signing in, tap the bell on Home to enable group invitation alerts.')]);
+
+    const guide = document.createElement('dialog');
+    guide.className = 'amenmoa-pwa-dialog amenmoa-install-guide';
+    guide.lang = en ? 'en' : 'ko';
+    guide.setAttribute('aria-labelledby', 'amenmoa-install-heading');
+    guide.innerHTML = `
+      <header><h2 id="amenmoa-install-heading"></h2><button type="button" class="guide-close">×</button></header>
+      <div class="guide-step" aria-live="polite">
+        <small class="guide-count"></small>
+        <div class="guide-preview" aria-hidden="true">
+          <span class="guide-surface"></span>
+          <div class="guide-target"><span class="guide-symbol"></span><span class="guide-target-label"></span></div>
+          <span class="guide-arrow">➜</span>
+        </div>
+        <h3></h3><p></p>
+      </div>
+      <footer><button type="button" class="guide-previous"></button><button type="button" class="primary guide-next"></button></footer>
+      <button type="button" class="guide-native"></button>`;
+    let step = 0;
+    const previous = guide.querySelector('.guide-previous');
+    const next = guide.querySelector('.guide-next');
+    const native = guide.querySelector('.guide-native');
+    const close = guide.querySelector('.guide-close');
+    guide.querySelector('h2').textContent = t('아멘모아 앱 설치', 'Install AmenMoa');
+    close.setAttribute('aria-label', t('설치 안내 닫기', 'Close installation guide'));
+    close.onclick = () => guide.close();
+    previous.textContent = t('이전', 'Back');
+    native.textContent = t('Chrome에서 바로 설치', 'Install directly in Chrome');
+
+    function renderStep() {
+      const [illustration, surface, title, description] = steps[step];
+      guide.dataset.illustration = illustration;
+      guide.querySelector('.guide-count').textContent = `${step + 1} / ${steps.length}`;
+      guide.querySelector('.guide-surface').textContent = surface;
+      const symbol = guide.querySelector('.guide-symbol');
+      symbol.textContent = '';
+      if (illustration === 'app') {
+        const icon = document.createElement('img');
+        icon.src = new URL('icons/Icon-192.png', document.baseURI);
+        icon.alt = '';
+        symbol.append(icon);
+      } else {
+        symbol.textContent = {share: '↑', menu: '⋮', add: '+'}[illustration];
+      }
+      guide.querySelector('.guide-target-label').textContent = {
+        share: t('공유', 'Share'), menu: t('메뉴', 'Menu'),
+        add: t('홈 화면에 추가', 'Add to Home Screen'), app: 'AmenMoa',
+      }[illustration];
+      guide.querySelector('h3').textContent = title;
+      guide.querySelector('p').textContent = description;
+      previous.hidden = step === 0;
+      next.textContent = step === steps.length - 1 ? t('완료', 'Done') : t('다음', 'Next');
+      native.hidden = !installPrompt || ios || step === steps.length - 1;
+    }
+
+    previous.onclick = () => {
+      step--;
+      renderStep();
+      if (previous.hidden) next.focus();
+    };
+    next.onclick = () => {
+      if (step === steps.length - 1) {
+        guide.close();
+      } else {
+        step++;
+        renderStep();
+      }
+    };
+    native.onclick = async () => {
       const prompt = installPrompt;
       installPrompt = undefined;
-      prompt.prompt().catch(() => window.amenmoaInstallApp());
-      return;
-    }
-    dialog('홈 화면에 추가', ios
-      ? 'Safari에서 공유 버튼을 누르고 ‘홈 화면에 추가’를 선택하세요. 추가한 아멘모아 아이콘을 열면 알림을 켤 수 있어요.'
-      : 'Chrome 메뉴(⋮)에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요. 설치한 아멘모아를 열면 알림을 켤 수 있어요.',
-      [['닫기', () => {}, true]]);
+      if (!prompt) return;
+      next.focus();
+      renderStep();
+      try {
+        const {outcome} = await prompt.prompt();
+        if (outcome === 'accepted' && guide.open) {
+          step = steps.length - 1;
+          renderStep();
+        }
+      } catch (_) { /* The manual steps are still available. */ }
+    };
+    guide.addEventListener('close', () => guide.remove(), {once: true});
+    renderStep();
+    document.body.append(guide);
+    guide.showModal();
   };
   window.amenmoaInstallAvailable = () => !standalone();
 

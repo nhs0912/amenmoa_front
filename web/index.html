@@ -56,6 +56,68 @@
     html[data-prayer-timer] .amenmoa-install-hint { display: none; }
     .amenmoa-pwa-dialog button, .amenmoa-install-hint button { font: inherit; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 10px; color: #163f34; background: #edf4ef; cursor: pointer; }
     .amenmoa-pwa-dialog button.primary, .amenmoa-install-hint button.primary { color: white; background: #163f34; }
+    .amenmoa-install-guide {
+      box-sizing: border-box;
+      width: min(420px, calc(100vw - 32px));
+      max-width: none;
+      max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+      padding: 20px;
+    }
+    .amenmoa-install-guide[open] { animation: guide-enter 220ms ease-out; }
+    .amenmoa-install-guide::backdrop {
+      background: #102b246b;
+      -webkit-backdrop-filter: blur(7px);
+      backdrop-filter: blur(7px);
+    }
+    .amenmoa-install-guide header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .amenmoa-install-guide .guide-close { flex: 0 0 44px; padding: 0; font-size: 24px; }
+    .guide-step { margin-block: 12px 18px; }
+    .guide-count { display: block; margin-bottom: 8px; color: #49645a; font-weight: 700; }
+    .guide-preview {
+      position: relative;
+      min-height: 120px;
+      display: grid;
+      align-items: center;
+      grid-template-columns: minmax(40px, 1fr) auto minmax(34px, .42fr);
+      gap: 7px;
+      padding: 0 12px;
+      border: 1px solid #d5e6da;
+      border-radius: 14px;
+      background: linear-gradient(148deg, #f3f8ef, #dcece1);
+    }
+    .guide-surface { color: #436354; font-size: 12px; letter-spacing: .03em; overflow-wrap: anywhere; }
+    .guide-target {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      max-width: 200px;
+      padding: 8px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 0 0 2px #277659, 0 4px 14px #204e4320;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .guide-symbol { flex: 0 0 26px; font-size: 22px; line-height: 26px; text-align: center; }
+    [data-illustration="share"] .guide-symbol { border: 1px solid currentColor; border-radius: 5px; }
+    .guide-symbol img { width: 32px; height: 32px; display: block; border-radius: 8px; }
+    .guide-arrow { justify-self: start; color: #19714c; font-size: 30px; line-height: 1; animation: guide-point 1.2s ease-in-out infinite alternate; }
+    .guide-step h3 { margin: 14px 0 0; font-size: 17px; }
+    .guide-step p { margin: 6px 0 0; color: #39544b; }
+    .amenmoa-install-guide .guide-native { margin-top: 8px; width: 100%; }
+    @keyframes guide-enter {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes guide-point {
+      from { transform: translateX(5px) rotate(180deg); }
+      to { transform: translateX(0) rotate(180deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .amenmoa-install-guide[open], .guide-arrow { animation: none; }
+      .guide-arrow { transform: rotate(180deg); }
+    }
     html[data-prayer-timer], html[data-prayer-timer] body { background-color: #163F34; }
   </style>
   <script>
