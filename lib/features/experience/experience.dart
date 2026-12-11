@@ -3021,7 +3021,8 @@ class _SettingsPageState extends State<_SettingsPage> {
             _SettingsSection(
               title: '알림',
               children: [
-                if (widget.notificationRepository case final repository?)
+                if (widget.notificationRepository case final repository?
+                    when kIsWeb)
                   WebPushSetting(repository: repository),
                 const ListTile(
                   contentPadding: EdgeInsets.zero,

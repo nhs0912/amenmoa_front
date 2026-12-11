@@ -221,7 +221,12 @@
       root.toggleAttribute('data-prayer-timer', active);
       root.toggleAttribute('data-prayer-dimmed', dark);
       root.style.setProperty('--amenmoa-page-background', color);
-      document.querySelector('meta[name="theme-color"]').content = color;
+      const currentTheme = document.querySelector('meta[name="theme-color"]');
+      if (currentTheme.content !== color) {
+        const nextTheme = currentTheme.cloneNode();
+        nextTheme.content = color;
+        currentTheme.replaceWith(nextTheme);
+      }
     };
   </script>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
