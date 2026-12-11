@@ -2437,8 +2437,9 @@ class _SettingsPageState extends State<_SettingsPage> {
         ],
       ),
     );
-    if (!mounted || confirmed != true || _signingOut || _requestingWithdrawal)
+    if (!mounted || confirmed != true || _signingOut || _requestingWithdrawal) {
       return;
+    }
     setState(() => _requestingWithdrawal = true);
     try {
       await withdraw();
