@@ -160,7 +160,7 @@
         symbol.textContent = '';
         if (illustration === 'app') {
           const icon = document.createElement('img');
-          icon.src = new URL('icons/Icon-192.png', document.baseURI);
+          icon.src = new URL('icons/amenmoa-192.png', document.baseURI);
           icon.alt = '';
           symbol.append(icon);
         } else {
