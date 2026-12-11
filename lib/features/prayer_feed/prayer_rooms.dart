@@ -75,7 +75,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
   }
 
   Future<void> _edit([PrayerRoom? current]) async {
-    if (_managing != null) return;
+    if (_managing != null || (current != null && !current.mine)) return;
     final repository = widget.repository;
     setState(() => _managing = current?.id ?? '');
     try {
@@ -108,27 +108,27 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
   }
 
   Future<void> _delete(PrayerRoom room) async {
-    if (_managing != null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const UiText('기도방을 삭제할까요?'),
-        content: Text('${room.title} 방이 목록에서 사라지고 새로 참여할 수 없어요.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const UiText('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const UiText('삭제'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || confirmed != true) return;
+    if (!room.mine || _managing != null) return;
     setState(() => _managing = room.id);
     try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const UiText('기도방을 삭제할까요?'),
+          content: Text('${room.title} 방이 목록에서 사라지고 새로 참여할 수 없어요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const UiText('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const UiText('삭제'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
       await widget.repository.deleteRoom(room.id);
       if (!mounted) return;
       setState(

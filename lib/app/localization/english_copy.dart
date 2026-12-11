@@ -26,6 +26,10 @@ const englishCopy = <String, String>{
   "탈퇴 요청을 완료하지 못했어요. 다시 시도해 주세요.":
       "Couldn’t submit the deletion request. Try again.",
   "프로필 편집": "Edit profile",
+  "내 기도문": "My prayers",
+  "계정과 공개 범위": "Account and privacy",
+  "화면과 언어": "Display and language",
+  "계정 관리": "Manage account",
   "기도문": "Prayers",
   "비공개 계정": "Private account",
   "공개 계정": "Public account",

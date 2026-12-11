@@ -925,6 +925,100 @@ enum _TopicMenuAction {
   delete,
 }
 
+class _HeartTap extends StatefulWidget {
+  const _HeartTap({
+    required this.liked,
+    required this.onOpen,
+    required this.onReact,
+    required this.child,
+  });
+
+  final bool liked;
+  final VoidCallback? onOpen;
+  final VoidCallback? onReact;
+  final Widget child;
+
+  @override
+  State<_HeartTap> createState() => _HeartTapState();
+}
+
+class _HeartTapState extends State<_HeartTap>
+    with SingleTickerProviderStateMixin {
+  late final _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 560),
+    value: 1,
+  );
+  bool _addingHeart = true;
+
+  void _toggleHeart() {
+    final react = widget.onReact;
+    if (react == null) return;
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _addingHeart = !widget.liked;
+      _animation.forward(from: 0);
+    }
+    react();
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      InkWell(
+        onTap: widget.onOpen,
+        onDoubleTap: widget.onReact == null ? null : _toggleHeart,
+        child: widget.child,
+      ),
+      Positioned.fill(
+        child: IgnorePointer(
+          child: ExcludeSemantics(
+            child: AnimatedBuilder(
+              animation: _animation,
+              builder: (context, _) {
+                final time = _animation.value;
+                if (time == 1) return const SizedBox.shrink();
+                final scale = _addingHeart
+                    ? 0.60 +
+                          0.40 *
+                              Curves.easeOutBack.transform(
+                                (time * 3).clamp(0.0, 1.0),
+                              )
+                    : 1.12 - 0.58 * Curves.easeIn.transform(time);
+                final opacity = time < 0.15
+                    ? time / 0.15
+                    : 1 - ((time - 0.45) / 0.55).clamp(0.0, 1.0);
+                return Center(
+                  child: Opacity(
+                    opacity: opacity,
+                    child: Transform.scale(
+                      scale: scale,
+                      child: Icon(
+                        _addingHeart ? Icons.favorite : Icons.favorite_border,
+                        color: const Color(0xFFE05275),
+                        size: 64,
+                        shadows: const [
+                          Shadow(color: Colors.white, blurRadius: 10),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 class _TopicCard extends StatelessWidget {
   const _TopicCard({
     required this.topic,
@@ -1005,9 +1099,10 @@ class _TopicCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          InkWell(
-            onTap: onOpen,
-            onDoubleTap: () => onReact?.call(),
+          _HeartTap(
+            liked: liked,
+            onOpen: onOpen,
+            onReact: onReact,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

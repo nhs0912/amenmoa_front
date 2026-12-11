@@ -395,6 +395,31 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
     if (mounted) setState(() => _member = widget.repository.loadMember(null));
   }
 
+  Future<void> _openMyTopics(FeedMember member) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DetailScaffold(
+          title: '내 기도문',
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            children: [
+              _MemberTopics(
+                repository: widget.repository,
+                memberId: member.id,
+                store: widget.store,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _postsRevision++;
+      _member = widget.repository.loadMember(null);
+    });
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<FeedMember>(
     future: _member,
@@ -459,6 +484,7 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
                           child: _ProfileStat(
                             label: '기도문',
                             count: member.topicCount,
+                            onTap: () => _openMyTopics(member),
                           ),
                         ),
                         Expanded(

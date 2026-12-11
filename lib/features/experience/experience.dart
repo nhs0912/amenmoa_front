@@ -1106,6 +1106,16 @@ class _TimerPageState extends State<TimerPage>
       },
       child: Scaffold(
         backgroundColor: forest,
+        appBar: AppBar(
+          backgroundColor: forest,
+          foregroundColor: Colors.white,
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: const BackButtonIcon(),
+            onPressed: finishing ? null : finish,
+          ),
+        ),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -2534,190 +2544,243 @@ class _SettingsPageState extends State<_SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
           children: [
-            const AppLanguagePicker(),
-            ?widget.contactEmailSetting,
-            const SizedBox(height: 12),
-            ?widget.privacySetting,
-            DropdownButtonFormField<FeedNameDisplay>(
-              initialValue: widget.store.feedNameDisplay,
-              decoration: InputDecoration(
-                labelText: AppCopy.text(context, '피드에 표시할 이름'),
+            if (widget.privacySetting != null ||
+                widget.contactEmailSetting != null)
+              _SettingsSection(
+                title: '계정과 공개 범위',
+                children: [?widget.privacySetting, ?widget.contactEmailSetting],
               ),
-              items: [
-                for (final display in FeedNameDisplay.values)
-                  DropdownMenuItem(
-                    value: display,
-                    child: UiText(display.label),
+            _SettingsSection(
+              title: '화면과 언어',
+              children: [
+                const AppLanguagePicker(),
+                DropdownButtonFormField<FeedNameDisplay>(
+                  initialValue: widget.store.feedNameDisplay,
+                  decoration: InputDecoration(
+                    labelText: AppCopy.text(context, '피드에 표시할 이름'),
                   ),
-              ],
-              onChanged: (display) {
-                if (display == null) return;
-                widget.store.feedNameDisplay = display;
-                unawaited(widget.store.save());
-              },
-            ),
-            const SizedBox(height: 12),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const UiText('모임 알림 수신 선호'),
-              subtitle: const UiText('기기에 선호만 저장 · 알림 전송 연결 전'),
-              value: widget.store.reminders,
-              onChanged: (v) {
-                widget.store.reminders = v;
-                unawaited(widget.store.save());
-              },
-            ),
-            uiHeading('글씨 크기'),
-            SegmentedButton<double>(
-              segments: const [
-                ButtonSegment(value: 1, label: UiText('기본')),
-                ButtonSegment(value: 1.2, label: UiText('크게')),
-                ButtonSegment(value: 1.4, label: UiText('더 크게')),
-              ],
-              selected: {widget.store.textScale},
-              onSelectionChanged: (v) {
-                widget.store.textScale = v.first;
-                unawaited(widget.store.save());
-              },
-            ),
-            const SizedBox(height: 24),
-            uiHeading('지역과 하루 집계'),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<PrayerDayBasis>(
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: AppCopy.text(context, '지역 기준'),
-              ),
-              initialValue: widget.store.prayerDayBasis,
-              items: [
-                for (final basis in PrayerDayBasis.values)
-                  DropdownMenuItem(value: basis, child: UiText(basis.label)),
-              ],
-              onChanged: (basis) {
-                if (basis == null) return;
-                widget.store.prayerDayBasis = basis;
-                unawaited(widget.store.save());
-              },
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const UiText('현재 지역'),
-              subtitle: Text(
-                widget.store.currentRegion.isEmpty
-                    ? '직접 입력 · 이 기기에만 저장'
-                    : widget.store.currentRegion,
-              ),
-              trailing: const Icon(Icons.edit_location_alt_outlined),
-              onTap: _editRegion,
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: AppCopy.text(context, '하루 기도 목표'),
-              ),
-              initialValue: widget.store.dailyPrayerGoalMinutes,
-              items: [
-                for (final minutes in dailyPrayerGoals)
-                  DropdownMenuItem(
-                    value: minutes,
-                    child: UiText(
-                      minutes == 0 ? '설정 안 함' : '{minutes}분',
-                      values: {'minutes': minutes},
-                    ),
-                  ),
-              ],
-              onChanged: (minutes) {
-                if (minutes == null) return;
-                widget.store.dailyPrayerGoalMinutes = minutes;
-                unawaited(widget.store.save());
-              },
-            ),
-            const SizedBox(height: 24),
-            uiHeading('기도 타이머'),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SegmentedButton<PrayerTimerMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: PrayerTimerMode.countUp,
-                    label: UiText('경과 시간'),
-                  ),
-                  ButtonSegment(
-                    value: PrayerTimerMode.countDown,
-                    label: UiText('남은 시간'),
-                  ),
-                ],
-                selected: {widget.store.prayerTimerMode},
-                onSelectionChanged: (value) {
-                  widget.store.prayerTimerMode = value.first;
-                  unawaited(widget.store.save());
-                },
-              ),
-            ),
-            if (widget.store.prayerTimerMode == PrayerTimerMode.countDown) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<int>(
-                decoration: InputDecoration(
-                  labelText: AppCopy.text(context, '목표 시간'),
+                  items: [
+                    for (final display in FeedNameDisplay.values)
+                      DropdownMenuItem(
+                        value: display,
+                        child: UiText(display.label),
+                      ),
+                  ],
+                  onChanged: (display) {
+                    if (display == null) return;
+                    widget.store.feedNameDisplay = display;
+                    unawaited(widget.store.save());
+                  },
                 ),
-                initialValue: widget.store.prayerTimerGoalMinutes,
-                items: prayerTimerGoals
-                    .map(
-                      (minutes) => DropdownMenuItem(
+                uiHeading('글씨 크기'),
+                SegmentedButton<double>(
+                  segments: const [
+                    ButtonSegment(value: 1, label: UiText('기본')),
+                    ButtonSegment(value: 1.2, label: UiText('크게')),
+                    ButtonSegment(value: 1.4, label: UiText('더 크게')),
+                  ],
+                  selected: {widget.store.textScale},
+                  onSelectionChanged: (v) {
+                    widget.store.textScale = v.first;
+                    unawaited(widget.store.save());
+                  },
+                ),
+              ],
+            ),
+            _SettingsSection(
+              title: '알림',
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const UiText('모임 알림 수신 선호'),
+                  subtitle: const UiText('기기에 선호만 저장 · 알림 전송 연결 전'),
+                  value: widget.store.reminders,
+                  onChanged: (v) {
+                    widget.store.reminders = v;
+                    unawaited(widget.store.save());
+                  },
+                ),
+              ],
+            ),
+            _SettingsSection(
+              title: '지역과 하루 집계',
+              children: [
+                DropdownButtonFormField<PrayerDayBasis>(
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: AppCopy.text(context, '지역 기준'),
+                  ),
+                  initialValue: widget.store.prayerDayBasis,
+                  items: [
+                    for (final basis in PrayerDayBasis.values)
+                      DropdownMenuItem(
+                        value: basis,
+                        child: UiText(basis.label),
+                      ),
+                  ],
+                  onChanged: (basis) {
+                    if (basis == null) return;
+                    widget.store.prayerDayBasis = basis;
+                    unawaited(widget.store.save());
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const UiText('현재 지역'),
+                  subtitle: Text(
+                    widget.store.currentRegion.isEmpty
+                        ? '직접 입력 · 이 기기에만 저장'
+                        : widget.store.currentRegion,
+                  ),
+                  trailing: const Icon(Icons.edit_location_alt_outlined),
+                  onTap: _editRegion,
+                ),
+                DropdownButtonFormField<int>(
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: AppCopy.text(context, '하루 기도 목표'),
+                  ),
+                  initialValue: widget.store.dailyPrayerGoalMinutes,
+                  items: [
+                    for (final minutes in dailyPrayerGoals)
+                      DropdownMenuItem(
                         value: minutes,
                         child: UiText(
-                          '{minutes}분',
+                          minutes == 0 ? '설정 안 함' : '{minutes}분',
                           values: {'minutes': minutes},
                         ),
                       ),
-                    )
-                    .toList(),
-                onChanged: (minutes) {
-                  if (minutes == null) return;
-                  widget.store.prayerTimerGoalMinutes = minutes;
-                  unawaited(widget.store.save());
-                },
-              ),
-            ],
-            if (PrayerLiveActivity.supportsPlatform)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const UiText('잠금 화면에 기도 타이머 표시'),
-                subtitle: Text(
-                  PrayerLiveActivity.supportsActions
-                      ? '알림을 허용하면 잠금 화면과 알림창에서 사용할 수 있어요.'
-                      : 'iOS 16.2 이상에서 사용할 수 있어요.',
+                  ],
+                  onChanged: (minutes) {
+                    if (minutes == null) return;
+                    widget.store.dailyPrayerGoalMinutes = minutes;
+                    unawaited(widget.store.save());
+                  },
                 ),
-                value: widget.store.prayerLiveActivity,
-                onChanged: (enabled) {
-                  widget.store.prayerLiveActivity = enabled;
-                  unawaited(widget.store.save());
-                },
-              ),
-            if (widget.onSignOut != null) ...[
-              const SizedBox(height: 24),
-              OutlinedButton.icon(
-                onPressed: _signingOut || _requestingWithdrawal
-                    ? null
-                    : _signOut,
-                icon: const Icon(Icons.logout),
-                label: UiText(_signingOut ? '로그아웃 중' : '로그아웃'),
-              ),
-              if (widget.onRequestWithdrawal != null)
-                TextButton(
-                  onPressed: _signingOut || _requestingWithdrawal
-                      ? null
-                      : _confirmWithdrawal,
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
+              ],
+            ),
+            _SettingsSection(
+              title: '기도 타이머',
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SegmentedButton<PrayerTimerMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: PrayerTimerMode.countUp,
+                        label: UiText('경과 시간'),
+                      ),
+                      ButtonSegment(
+                        value: PrayerTimerMode.countDown,
+                        label: UiText('남은 시간'),
+                      ),
+                    ],
+                    selected: {widget.store.prayerTimerMode},
+                    onSelectionChanged: (value) {
+                      widget.store.prayerTimerMode = value.first;
+                      unawaited(widget.store.save());
+                    },
                   ),
-                  child: UiText(_requestingWithdrawal ? '처리 중' : '회원 탈퇴'),
                 ),
-            ],
+                if (widget.store.prayerTimerMode ==
+                    PrayerTimerMode.countDown) ...[
+                  DropdownButtonFormField<int>(
+                    decoration: InputDecoration(
+                      labelText: AppCopy.text(context, '목표 시간'),
+                    ),
+                    initialValue: widget.store.prayerTimerGoalMinutes,
+                    items: prayerTimerGoals
+                        .map(
+                          (minutes) => DropdownMenuItem(
+                            value: minutes,
+                            child: UiText(
+                              '{minutes}분',
+                              values: {'minutes': minutes},
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (minutes) {
+                      if (minutes == null) return;
+                      widget.store.prayerTimerGoalMinutes = minutes;
+                      unawaited(widget.store.save());
+                    },
+                  ),
+                ],
+                if (PrayerLiveActivity.supportsPlatform)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const UiText('잠금 화면에 기도 타이머 표시'),
+                    subtitle: Text(
+                      PrayerLiveActivity.supportsActions
+                          ? '알림을 허용하면 잠금 화면과 알림창에서 사용할 수 있어요.'
+                          : 'iOS 16.2 이상에서 사용할 수 있어요.',
+                    ),
+                    value: widget.store.prayerLiveActivity,
+                    onChanged: (enabled) {
+                      widget.store.prayerLiveActivity = enabled;
+                      unawaited(widget.store.save());
+                    },
+                  ),
+              ],
+            ),
+            if (widget.onSignOut != null)
+              _SettingsSection(
+                title: '계정 관리',
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _signingOut || _requestingWithdrawal
+                        ? null
+                        : _signOut,
+                    icon: const Icon(Icons.logout),
+                    label: UiText(_signingOut ? '로그아웃 중' : '로그아웃'),
+                  ),
+                  if (widget.onRequestWithdrawal != null)
+                    TextButton(
+                      onPressed: _signingOut || _requestingWithdrawal
+                          ? null
+                          : _confirmWithdrawal,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      child: UiText(_requestingWithdrawal ? '처리 중' : '회원 탈퇴'),
+                    ),
+                ],
+              ),
           ],
         ),
       ),
+    ),
+  );
+}
+
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 10),
+          child: uiHeading(title),
+        ),
+        Paper(
+          child: ListTileTheme(
+            data: const ListTileThemeData(contentPadding: EdgeInsets.zero),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: children,
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }

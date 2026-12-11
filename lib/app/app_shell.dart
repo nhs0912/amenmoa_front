@@ -128,7 +128,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _select(int value, {bool remember = true}) {
-    if (kIsWeb && remember && selected != value) {
+    if (remember && selected != value) {
       _tabHistory.add(selected);
       if (_shellRoute case final route?) _browserHistory?.pushTab(route);
     }
@@ -187,14 +187,17 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  void _backToPreviousTab() {
+    if (_tabHistory.isEmpty) return;
+    if (_shellRoute case final route?) _browserHistory?.popTab(route);
+    _select(_tabHistory.removeLast(), remember: false);
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !kIsWeb || _tabHistory.isEmpty,
+    canPop: _tabHistory.isEmpty,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && _tabHistory.isNotEmpty) {
-        if (_shellRoute case final route?) _browserHistory?.popTab(route);
-        _select(_tabHistory.removeLast(), remember: false);
-      }
+      if (!didPop) _backToPreviousTab();
     },
     child: ListenableBuilder(
       listenable: store,
@@ -278,6 +281,10 @@ class _AppShellState extends State<AppShell> {
         bottom: false,
         child: AppBar(
           primary: false,
+          automaticallyImplyLeading: false,
+          leading: _tabHistory.isEmpty
+              ? null
+              : BackButton(onPressed: _backToPreviousTab),
           surfaceTintColor: Colors.transparent,
           title: const Row(
             children: [

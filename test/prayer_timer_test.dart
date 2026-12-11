@@ -99,6 +99,40 @@ void main() {
     store.dispose();
   });
 
+  testWidgets('timer toolbar back saves the completed prayer', (tester) async {
+    final store = PrayerStore();
+    var now = DateTime.utc(2026, 12, 9);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => openPage(
+                context,
+                TimerPage(
+                  store: store,
+                  title: '기도',
+                  kind: '개인 기도',
+                  now: () => now,
+                ),
+              ),
+              child: const Text('시작'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('시작'));
+    await tester.pumpAndSettle();
+    now = now.add(const Duration(seconds: 45));
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TimerPage), findsNothing);
+    expect(store.entries.single.seconds, 45);
+    store.dispose();
+  });
+
   testWidgets('five seconds after the goal the timer saves and closes once', (
     tester,
   ) async {
