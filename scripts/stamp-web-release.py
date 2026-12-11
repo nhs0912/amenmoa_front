@@ -17,4 +17,6 @@ source = bootstrap.read_text()
 if '"mainJsPath":"main.dart.js"' not in source:
     raise SystemExit("Flutter entry point missing")
 bootstrap.write_text(source.replace('"mainJsPath":"main.dart.js"', f'"mainJsPath":"main.dart.js?release={release}"'))
+# Cached bootstraps still request this path. Keep it safe during upgrades.
+(web / "flutter_service_worker.js").write_bytes((web / "amenmoa-worker.js").read_bytes())
 (web / "amenmoa-release.json").write_text(json.dumps({"release": release}))
