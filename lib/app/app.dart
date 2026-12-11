@@ -20,6 +20,7 @@ class AmenMoaApp extends StatefulWidget {
         const UnconfiguredEmailAvailabilityChecker(),
     this.nicknameAvailabilityChecker =
         const UnconfiguredNicknameAvailabilityChecker(),
+    this.showGuestBrowsing = false,
     this.minimumSplashDuration = const Duration(milliseconds: 1600),
   });
 
@@ -27,6 +28,7 @@ class AmenMoaApp extends StatefulWidget {
   final EmailAvailabilityChecker emailAvailabilityChecker;
   final NicknameAvailabilityChecker nicknameAvailabilityChecker;
   final Duration minimumSplashDuration;
+  final bool showGuestBrowsing;
 
   @override
   State<AmenMoaApp> createState() => _AmenMoaAppState();
@@ -72,6 +74,7 @@ class _AmenMoaAppState extends State<AmenMoaApp> {
           sessionRepository: widget.sessionRepository,
           emailAvailabilityChecker: widget.emailAvailabilityChecker,
           nicknameAvailabilityChecker: widget.nicknameAvailabilityChecker,
+          showGuestBrowsing: widget.showGuestBrowsing,
           minimumSplashDuration: widget.minimumSplashDuration,
         ),
       ),

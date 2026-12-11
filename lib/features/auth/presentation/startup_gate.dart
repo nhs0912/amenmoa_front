@@ -25,6 +25,7 @@ class StartupGate extends StatefulWidget {
         const UnconfiguredEmailAvailabilityChecker(),
     this.nicknameAvailabilityChecker =
         const UnconfiguredNicknameAvailabilityChecker(),
+    this.showGuestBrowsing = false,
     this.minimumSplashDuration = const Duration(milliseconds: 1600),
   });
 
@@ -32,6 +33,7 @@ class StartupGate extends StatefulWidget {
   final EmailAvailabilityChecker emailAvailabilityChecker;
   final NicknameAvailabilityChecker nicknameAvailabilityChecker;
   final Duration minimumSplashDuration;
+  final bool showGuestBrowsing;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -442,7 +444,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     return LoginScreen(
       error: _error,
       onRetry: _restore,
-      onBrowse: () => setState(() => _guest = true),
+      onBrowse: widget.showGuestBrowsing
+          ? () => setState(() => _guest = true)
+          : null,
       socialRepository: widget.sessionRepository is SupabaseEmailAuthRepository
           ? widget.sessionRepository as SupabaseEmailAuthRepository
           : null,
@@ -535,7 +539,7 @@ class StartupSplash extends StatelessWidget {
 class LoginScreen extends StatelessWidget {
   const LoginScreen({
     super.key,
-    required this.onBrowse,
+    this.onBrowse,
     required this.onRetry,
     this.socialRepository,
     required this.onEmailLogin,
@@ -543,7 +547,7 @@ class LoginScreen extends StatelessWidget {
     this.error,
   });
 
-  final VoidCallback onBrowse;
+  final VoidCallback? onBrowse;
   final VoidCallback onRetry;
   final SupabaseEmailAuthRepository? socialRepository;
   final VoidCallback onEmailLogin;
@@ -649,11 +653,13 @@ class LoginScreen extends StatelessWidget {
                     onPressed: onEmailSignUp,
                     child: const UiText('이메일로 가입'),
                   ),
-                const SizedBox(height: 6),
-                TextButton(
-                  onPressed: onBrowse,
-                  child: const UiText('기기 저장 모드로 둘러보기'),
-                ),
+                if (onBrowse case final browse?) ...[
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: browse,
+                    child: const UiText('기기 저장 모드로 둘러보기'),
+                  ),
+                ],
               ],
             ),
           ),

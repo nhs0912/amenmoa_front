@@ -45,21 +45,22 @@ class SupabaseEmailAuthRepository
         ? '${Uri.base.origin}/'
         : 'com.amenmoa.app://auth/callback';
     final auth = client.auth;
-    // Kakao login uses the Supabase ID and does not request Kakao email.
-    final scopes = provider == 'kakao'
-        ? 'profile_nickname,profile_image'
+    // Supabase appends 'scopes' to Kakao defaults. The OAuth 'scope'
+    // parameter replaces them, excluding the unconfigured email consent.
+    final queryParams = provider == 'kakao'
+        ? const {'scope': 'profile_nickname,profile_image'}
         : null;
 
     final opened = link
         ? await auth.linkIdentity(
             OAuthProvider(provider),
             redirectTo: redirect,
-            scopes: scopes,
+            queryParams: queryParams,
           )
         : await auth.signInWithOAuth(
             OAuthProvider(provider),
             redirectTo: redirect,
-            scopes: scopes,
+            queryParams: queryParams,
           );
     if (!opened) throw const AuthFailure('로그인 화면을 열 수 없어요.');
   }

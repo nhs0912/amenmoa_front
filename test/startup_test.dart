@@ -52,6 +52,7 @@ void main() {
     expect(find.byKey(splashKey), findsNothing);
     expect(find.byKey(loginKey), findsOneWidget);
     expect(find.text('아멘모아 시작하기'), findsOneWidget);
+    expect(find.text('기기 저장 모드로 둘러보기'), findsNothing);
     expect(find.byType(AppShell), findsNothing);
   });
 
@@ -134,7 +135,7 @@ void main() {
   testWidgets('browsing local data does not create a persistent login', (
     tester,
   ) async {
-    await tester.pumpWidget(const AmenMoaApp());
+    await tester.pumpWidget(const AmenMoaApp(showGuestBrowsing: true));
     await finishStartup(tester);
     await tester.scrollUntilVisible(
       find.text('기기 저장 모드로 둘러보기'),
@@ -147,7 +148,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
-    await tester.pumpWidget(const AmenMoaApp());
+    await tester.pumpWidget(const AmenMoaApp(showGuestBrowsing: true));
     await finishStartup(tester);
     expect(find.byKey(loginKey), findsOneWidget);
     expect(find.byType(AppShell), findsNothing);
@@ -162,7 +163,7 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      await tester.pumpWidget(const AmenMoaApp());
+      await tester.pumpWidget(const AmenMoaApp(showGuestBrowsing: true));
       await finishStartup(tester);
       expect(find.byKey(loginKey), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -214,7 +215,7 @@ void main() {
         },
       ]),
     });
-    await tester.pumpWidget(const AmenMoaApp());
+    await tester.pumpWidget(const AmenMoaApp(showGuestBrowsing: true));
     await finishStartup(tester);
     await tester.scrollUntilVisible(
       find.text('기기 저장 모드로 둘러보기'),

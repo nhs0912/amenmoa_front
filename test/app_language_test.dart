@@ -11,7 +11,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 820);
     addTearDown(tester.view.reset);
-    const app = AmenMoaApp(minimumSplashDuration: Duration.zero);
+    const app = AmenMoaApp(
+      showGuestBrowsing: true,
+      minimumSplashDuration: Duration.zero,
+    );
 
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();

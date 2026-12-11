@@ -89,29 +89,17 @@ class _SocialButtonsState extends State<SocialButtons> {
   }
 
   static const options = [
-    (
-      'kakao',
-      '카카오톡',
-      Icons.chat_bubble_rounded,
-      Color(0xFFFEE500),
-      Color(0xFF191919),
-    ),
-    ('google', 'Google', Icons.g_mobiledata, Color(0xFF174EA6), Colors.white),
-    (
-      'custom:line',
-      'LINE',
-      Icons.chat_outlined,
-      Color(0xFF087C42),
-      Colors.white,
-    ),
-    ('apple', 'Apple', Icons.apple, Colors.black, Colors.white),
+    ('kakao', '카카오톡', 'kakaotalk', Color(0xFFFEE500), Color(0xFF191919)),
+    ('google', 'Google', 'google', Colors.white, Color(0xFF1F1F1F)),
+    ('custom:line', 'LINE', 'line', Color(0xFF008445), Colors.white),
+    ('apple', 'Apple', 'apple', Colors.black, Colors.white),
   ];
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (final (id, name, icon, background, foreground) in options)
+      for (final (id, name, logo, background, foreground) in options)
         if ((!widget.kakaoOnly || id == 'kakao') &&
             (!widget.hideKakao || id != 'kakao'))
           Padding(
@@ -119,6 +107,9 @@ class _SocialButtonsState extends State<SocialButtons> {
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: background,
+                side: id == 'google'
+                    ? const BorderSide(color: Color(0xFFDADCE0))
+                    : null,
                 foregroundColor: foreground,
                 minimumSize: const Size(0, 54),
                 shape: RoundedRectangleBorder(
@@ -126,7 +117,12 @@ class _SocialButtonsState extends State<SocialButtons> {
                 ),
                 textStyle: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              icon: Icon(icon, size: 20),
+              icon: Image.asset(
+                'assets/brand/social/$logo.png',
+                width: 20,
+                height: 20,
+                excludeFromSemantics: true,
+              ),
               label: id == 'kakao' && !widget.link
                   ? const UiText('카카오톡으로 계속하기')
                   : UiText(
