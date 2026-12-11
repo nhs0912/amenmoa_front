@@ -153,7 +153,7 @@ Future<void> disposeApp(
 }
 
 void main() {
-  testWidgets('profile edit sends Name and unique User name separately', (
+  testWidgets('profile edit sends Name and unique userName separately', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;

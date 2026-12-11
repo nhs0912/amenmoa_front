@@ -252,7 +252,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         try {
           await _feedRepository!.updateIdentity(nickname.trim(), name);
         } on PrayerTopicFailure catch (error) {
-          throw AuthFailure(error.message.replaceAll('닉네임', 'User name'));
+          throw AuthFailure(error.message.replaceAll('닉네임', 'userName'));
         }
         updated = await repository.restoreSession();
       }

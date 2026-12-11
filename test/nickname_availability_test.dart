@@ -331,7 +331,7 @@ void main() {
       );
       await tester.enterText(input, '기쁨');
       await tester.pump(const Duration(seconds: 1));
-      expect(find.textContaining('사용할 수 있는 User name'), findsNothing);
+      expect(find.textContaining('사용할 수 있는 userName'), findsNothing);
       expect(find.text('중복 확인 연결을 준비 중이에요.'), findsOneWidget);
       expect(tester.widget<FilledButton>(submit).onPressed, isNull);
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -359,7 +359,7 @@ void main() {
     expect(checker.names, ['중복이름']);
     checker.responses.single.complete(NicknameAvailability.taken);
     await tester.pump();
-    expect(find.text('이미 사용 중인 User name이에요.'), findsOneWidget);
+    expect(find.text('이미 사용 중인 userName이에요.'), findsOneWidget);
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();

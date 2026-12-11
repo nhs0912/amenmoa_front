@@ -100,7 +100,7 @@ class _CommunityPickerState extends State<_CommunityPicker> {
             onChanged: _search,
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
-              labelText: 'User name 검색',
+              labelText: 'userName 검색',
             ),
           ),
         ),
@@ -110,7 +110,7 @@ class _CommunityPickerState extends State<_CommunityPicker> {
           child: ListView(
             children: [
               if (!_loading && _matches.isEmpty && _error == null)
-                const ListTile(title: UiText('User name을 입력해 친구를 찾아보세요.')),
+                const ListTile(title: UiText('userName을 입력해 친구를 찾아보세요.')),
               for (final member in {..._selected, ..._matches}.entries)
                 CheckboxListTile(
                   title: Text('@${member.value}'),

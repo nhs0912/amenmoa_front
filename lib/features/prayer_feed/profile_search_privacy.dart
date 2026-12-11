@@ -54,8 +54,8 @@ class _ProfileSearchPrivacyState extends State<ProfileSearchPrivacy> {
         title: UiText(member.privateProfile ? '비공개 계정' : '공개 계정'),
         subtitle: UiText(
           member.privateProfile
-              ? '정확한 @User name으로만 검색할 수 있어요.'
-              : '이름 또는 User name으로 검색할 수 있어요.',
+              ? '정확한 @userName으로만 검색할 수 있어요.'
+              : '이름 또는 userName으로 검색할 수 있어요.',
         ),
         value: member.privateProfile,
         onChanged: _saving ? null : _update,

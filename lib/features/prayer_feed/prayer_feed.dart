@@ -15,9 +15,9 @@ enum FeedSource {
 }
 
 enum FeedNameDisplay {
-  userName('User name'),
+  userName('userName'),
   name('Name'),
-  both('Name과 User name');
+  both('Name과 userName');
 
   const FeedNameDisplay(this.label);
   final String label;

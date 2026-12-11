@@ -284,7 +284,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                 onChanged: _search,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  labelText: AppCopy.text(context, 'User name 또는 Name 검색'),
+                  labelText: AppCopy.text(context, 'userName 또는 Name 검색'),
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
                   border: OutlineInputBorder(

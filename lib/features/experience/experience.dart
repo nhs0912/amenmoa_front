@@ -195,8 +195,8 @@ class PrayerStore extends ChangeNotifier {
           ? PrayerTimerMode.countDown
           : PrayerTimerMode.countUp;
       final goal = p.getInt(_key('prayerTimerGoalMinutes'));
-      prayerTimerGoalMinutes = prayerTimerGoals.contains(goal)
-          ? goal!
+      prayerTimerGoalMinutes = goal != null && goal >= 1 && goal <= 180
+          ? goal
           : defaultPrayerTimerGoal;
       prayerLiveActivity = p.getBool(_key('prayerLiveActivity')) ?? false;
       prayerDayBasis =
@@ -2465,6 +2465,17 @@ class _SettingsPageState extends State<_SettingsPage> {
   bool _signingOut = false;
   bool _requestingWithdrawal = false;
 
+  void _savePrayerTimerGoal(String value) {
+    final minutes = int.tryParse(value);
+    if (minutes == null || minutes < 1 || minutes > 180) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: UiText('1분부터 180분까지 입력해 주세요.')));
+      return;
+    }
+    widget.store.prayerTimerGoalMinutes = minutes;
+    unawaited(widget.store.save());
+  }
+
   Future<void> _editRegion() async {
     var region = widget.store.currentRegion;
     final saved = await showDialog<String>(
@@ -2740,6 +2751,21 @@ class _SettingsPageState extends State<_SettingsPage> {
                       widget.store.prayerTimerGoalMinutes = minutes;
                       unawaited(widget.store.save());
                     },
+                  ),
+                  TextFormField(
+                    key: ValueKey(widget.store.prayerTimerGoalMinutes),
+                    initialValue: '${widget.store.prayerTimerGoalMinutes}',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: AppCopy.text(context, '직접 목표 시간 입력'),
+                      suffixText: AppCopy.text(context, '분'),
+                      helperText: AppCopy.text(
+                        context,
+                        '1분부터 180분까지 입력할 수 있어요.',
+                      ),
+                    ),
+                    onFieldSubmitted: _savePrayerTimerGoal,
                   ),
                 ],
                 if (PrayerLiveActivity.supportsPlatform)

@@ -66,8 +66,8 @@ class _NicknamePageState extends State<NicknamePage> {
           widget.availabilityChecker.isConfigured);
 
   InputDecoration _nicknameDecoration() => availabilityInputDecoration(
-    labelText: 'User name (ID)',
-    hintText: '고유한 User name',
+    labelText: 'userName (ID)',
+    hintText: '고유한 userName',
     helperText: '2~20자로 입력해 주세요.',
     state: _availability.status == NicknameCheckStatus.checking
         ? AvailabilityInputState.checking
@@ -76,11 +76,11 @@ class _NicknamePageState extends State<NicknamePage> {
         : _checkFailed
         ? AvailabilityInputState.invalid
         : AvailabilityInputState.neutral,
-    checkingSemanticLabel: 'User name 중복 확인 중',
+    checkingSemanticLabel: 'userName 중복 확인 중',
     successSemanticLabel: _availability.status == NicknameCheckStatus.unchanged
-        ? '현재 사용 중인 User name'
-        : '사용 가능한 User name',
-    failureSemanticLabel: 'User name 확인 필요',
+        ? '현재 사용 중인 userName'
+        : '사용 가능한 userName',
+    failureSemanticLabel: 'userName 확인 필요',
   );
 
   @override
@@ -161,7 +161,7 @@ class _NicknamePageState extends State<NicknamePage> {
       setState(() {
         _error = error is AuthFailure
             ? error.message
-            : 'User name을 저장하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.';
+            : 'userName을 저장하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.';
       });
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -194,11 +194,11 @@ class _NicknamePageState extends State<NicknamePage> {
       case NicknameCheckStatus.available:
         color = _successColor;
         icon = Icons.check_circle_outline;
-        message = '사용할 수 있는 User name이에요.';
+        message = '사용할 수 있는 userName이에요.';
       case NicknameCheckStatus.taken:
         color = _failureColor;
         icon = Icons.error_outline;
-        message = '이미 사용 중인 User name이에요.';
+        message = '이미 사용 중인 userName이에요.';
       case NicknameCheckStatus.unavailable:
         color = configured ? _failureColor : _neutralColor;
         icon = configured ? Icons.error_outline : Icons.info_outline;
@@ -212,7 +212,7 @@ class _NicknamePageState extends State<NicknamePage> {
       case NicknameCheckStatus.unchanged:
         color = _successColor;
         icon = Icons.check_circle_outline;
-        message = '현재 사용 중인 User name이에요.';
+        message = '현재 사용 중인 userName이에요.';
     }
     if (message == null) return const SizedBox.shrink();
     return Padding(
@@ -349,7 +349,7 @@ class _NicknamePageState extends State<NicknamePage> {
                                     .length;
                                 return Text(
                                   '$length/20',
-                                  semanticsLabel: 'User name $length자, 최대 20자',
+                                  semanticsLabel: 'userName $length자, 최대 20자',
                                   style: TextStyle(
                                     color: length > 20
                                         ? _failureColor

@@ -100,7 +100,7 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
             onChanged: _query,
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
-              labelText: '이름 또는 User name',
+              labelText: '이름 또는 userName',
             ),
           ),
         ),
