@@ -1099,8 +1099,6 @@ class _TimerPageState extends State<TimerPage>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final compactHeight = size.height < 620;
-    final sectionGap = compactHeight ? 16.0 : 32.0;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -1119,243 +1117,261 @@ class _TimerPageState extends State<TimerPage>
           ),
         ),
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: ListView(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compactHeight = constraints.maxHeight < 660;
+              final sectionGap = compactHeight ? 8.0 : 18.0;
+              final timerSize = (constraints.maxHeight * 0.38)
+                  .clamp(150.0, 270.0)
+                  .clamp(0.0, constraints.maxWidth - 24)
+                  .toDouble();
+              return Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: size.width < 400 ? 18 : 28,
-                  vertical: compactHeight ? 16 : 28,
+                  vertical: compactHeight ? 4 : 12,
                 ),
-                children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilterChip(
-                      avatar: Icon(
-                        _keepScreenOn
-                            ? Icons.light_mode
-                            : Icons.light_mode_outlined,
-                        size: 18,
-                        color: _keepScreenOn ? forest : Colors.white,
-                      ),
-                      label: UiText(
-                        '화면 유지',
-                        style: TextStyle(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilterChip(
+                        avatar: Icon(
+                          _keepScreenOn
+                              ? Icons.light_mode
+                              : Icons.light_mode_outlined,
+                          size: 18,
                           color: _keepScreenOn ? forest : Colors.white,
                         ),
-                      ),
-                      selected: _keepScreenOn,
-                      selectedColor: const Color(0xFFD9E8AF),
-                      backgroundColor: forest,
-                      side: const BorderSide(color: Color(0xFF839C72)),
-                      showCheckmark: false,
-                      onSelected: _changingScreenOption
-                          ? null
-                          : (value) => unawaited(_setKeepScreenOn(value)),
-                    ),
-                  ),
-                  UiText(
-                    widget.kind,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                  SizedBox(height: sectionGap),
-                  Text(
-                    widget.title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 26,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: sectionGap),
-                  Center(
-                    child: SizedBox.square(
-                      dimension: compactHeight ? 236 : 270,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CircularProgressIndicator(
-                            value: clock.goal != null
-                                ? (clock.elapsed.inMilliseconds /
-                                          clock.goal!.inMilliseconds)
-                                      .clamp(0.0, 1.0)
-                                : 0.0,
-                            backgroundColor: const Color(0xFF517660),
-                            color: const Color(0xFFD9E8AF),
-                            strokeWidth: 6,
-                            strokeCap: StrokeCap.round,
-                            semanticsLabel: AppCopy.text(context, '목표 기도 진행률'),
+                        label: UiText(
+                          '화면 유지',
+                          style: TextStyle(
+                            color: _keepScreenOn ? forest : Colors.white,
                           ),
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
+                        ),
+                        selected: _keepScreenOn,
+                        selectedColor: const Color(0xFFD9E8AF),
+                        backgroundColor: forest,
+                        side: const BorderSide(color: Color(0xFF839C72)),
+                        showCheckmark: false,
+                        onSelected: _changingScreenOption
+                            ? null
+                            : (value) => unawaited(_setKeepScreenOn(value)),
+                      ),
+                    ),
+                    UiText(
+                      widget.kind,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                    SizedBox(height: sectionGap),
+                    Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: sectionGap),
+                    Center(
+                      child: SizedBox.square(
+                        dimension: timerSize,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            CircularProgressIndicator(
+                              value: clock.goal != null
+                                  ? (clock.elapsed.inMilliseconds /
+                                            clock.goal!.inMilliseconds)
+                                        .clamp(0.0, 1.0)
+                                  : 0.0,
+                              backgroundColor: const Color(0xFF517660),
+                              color: const Color(0xFFD9E8AF),
+                              strokeWidth: 6,
+                              strokeCap: StrokeCap.round,
+                              semanticsLabel: AppCopy.text(
+                                context,
+                                '목표 기도 진행률',
                               ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  UiText(
-                                    clock.goal == null
-                                        ? '나의 기도 시간'
-                                        : '남은 기도 시간',
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  FittedBox(
-                                    child: Text(
-                                      clockLabel(clock.displaySeconds),
-                                      style: TextStyle(
-                                        fontSize: compactHeight ? 54 : 64,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
+                            ),
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    UiText(
+                                      clock.goal == null
+                                          ? '나의 기도 시간'
+                                          : '남은 기도 시간',
+                                      style: const TextStyle(
+                                        color: Colors.white70,
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  UiText(
-                                    clock.goalReached
-                                        ? '목표 시간 완료'
-                                        : (clock.running ? '기도 중' : '잠시 쉬는 중'),
-                                    style: const TextStyle(
-                                      color: Color(0xFFD9E8AF),
+                                    SizedBox(height: compactHeight ? 8 : 20),
+                                    FittedBox(
+                                      child: Text(
+                                        clockLabel(clock.displaySeconds),
+                                        style: TextStyle(
+                                          fontSize: compactHeight ? 54 : 64,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    SizedBox(height: compactHeight ? 6 : 14),
+                                    UiText(
+                                      clock.goalReached
+                                          ? '목표 시간 완료'
+                                          : (clock.running
+                                                ? '기도 중'
+                                                : '잠시 쉬는 중'),
+                                      style: const TextStyle(
+                                        color: Color(0xFFD9E8AF),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(height: sectionGap),
-                  const UiText(
-                    '오늘의 기도에 마음을 모아요.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                  SizedBox(height: sectionGap),
-                  if (_backupFailed)
-                    const UiText(
-                      '이 기기에 임시 저장하지 못했어요.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  if (awaitingConfirmation)
-                    const UiText(
-                      '아직 기도 중인가요? 30분이 지나 타이머를 잠시 멈췄어요.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: completed != null || clock.goalReached
-                        ? null
-                        : _togglePause,
-                    child: UiText(clock.running ? '일시정지' : '기도 이어가기'),
-                  ),
-                  const SizedBox(height: 12),
-                  AnimatedBuilder(
-                    animation: _autoFinishProgress,
-                    builder: (context, _) {
-                      const fill = Color(0xFFD9E8AF);
-                      final countingDown = _autoFinish?.isActive == true;
-                      final remaining = 1 - _autoFinishProgress.value;
-                      final milliseconds =
-                          (remaining * _autoFinishDelay.inMilliseconds).round();
-                      final seconds = (milliseconds + 999) ~/ 1000;
-                      final width = MediaQuery.disableAnimationsOf(context)
-                          ? seconds / _autoFinishDelay.inSeconds
-                          : remaining;
-                      return Column(
-                        children: [
-                          if (countingDown) ...[
-                            UiText(
-                              '목표에 도달했어요. {seconds}초 뒤 자동으로 저장합니다.',
-                              values: {'seconds': seconds},
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          FilledButton(
-                            clipBehavior: Clip.antiAlias,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: countingDown
-                                  ? const Color(0xFFF0F3E8)
-                                  : fill,
-                              foregroundColor: forest,
-                              minimumSize: const Size(double.infinity, 52),
-                              backgroundBuilder: countingDown
-                                  ? (context, states, child) => Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        Positioned.fill(
-                                          child: FractionallySizedBox(
-                                            alignment: Alignment.centerLeft,
-                                            widthFactor: width,
-                                            child: const ColoredBox(
-                                              color: fill,
-                                            ),
-                                          ),
-                                        ),
-                                        ?child,
-                                      ],
-                                    )
-                                  : null,
-                            ),
-                            onPressed: finishing ? null : finish,
-                            child: UiText(
-                              finishing
-                                  ? '기록하는 중'
-                                  : completed == null
-                                  ? '기도 마치기'
-                                  : '기록 저장 다시 시도',
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  if (completed != null && !finishing)
-                    Text(
-                      widget.store.recordError ??
-                          widget.store.error ??
-                          '기도 기록을 저장하지 못했어요.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  if (completed != null &&
-                      !finishing &&
-                      widget.store.recordError != null)
-                    TextButton(
-                      style: TextButton.styleFrom(
+                    SizedBox(height: sectionGap),
+                    if (!compactHeight) ...[
+                      const UiText(
+                        '오늘의 기도에 마음을 모아요.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                      SizedBox(height: sectionGap),
+                    ],
+                    if (_backupFailed)
+                      const UiText(
+                        '이 기기에 임시 저장하지 못했어요.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    if (awaitingConfirmation)
+                      const UiText(
+                        '아직 기도 중인가요?\n30분이 지나 타이머를 잠시 멈췄어요.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
                       ),
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('나중에 기록 탭에서 다시 시도'),
+                      onPressed: completed != null || clock.goalReached
+                          ? null
+                          : _togglePause,
+                      child: UiText(clock.running ? '일시정지' : '기도 이어가기'),
                     ),
-                  const SizedBox(height: 16),
-                  if (widget.topicId != null)
-                    const UiText(
-                      '기도를 마치면 참여자 목록과 총 기도 시간에 반영돼요.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white70),
+                    const SizedBox(height: 12),
+                    AnimatedBuilder(
+                      animation: _autoFinishProgress,
+                      builder: (context, _) {
+                        const fill = Color(0xFFD9E8AF);
+                        final countingDown = _autoFinish?.isActive == true;
+                        final remaining = 1 - _autoFinishProgress.value;
+                        final milliseconds =
+                            (remaining * _autoFinishDelay.inMilliseconds)
+                                .round();
+                        final seconds = (milliseconds + 999) ~/ 1000;
+                        final width = MediaQuery.disableAnimationsOf(context)
+                            ? seconds / _autoFinishDelay.inSeconds
+                            : remaining;
+                        return Column(
+                          children: [
+                            if (countingDown) ...[
+                              UiText(
+                                '목표에 도달했어요.\n{seconds}초 뒤 자동으로 저장합니다.',
+                                values: {'seconds': seconds},
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                            FilledButton(
+                              clipBehavior: Clip.antiAlias,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: countingDown
+                                    ? const Color(0xFFF0F3E8)
+                                    : fill,
+                                foregroundColor: forest,
+                                minimumSize: const Size(double.infinity, 52),
+                                backgroundBuilder: countingDown
+                                    ? (context, states, child) => Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          Positioned.fill(
+                                            child: FractionallySizedBox(
+                                              alignment: Alignment.centerLeft,
+                                              widthFactor: width,
+                                              child: const ColoredBox(
+                                                color: fill,
+                                              ),
+                                            ),
+                                          ),
+                                          ?child,
+                                        ],
+                                      )
+                                    : null,
+                              ),
+                              onPressed: finishing ? null : finish,
+                              child: UiText(
+                                finishing
+                                    ? '기록하는 중'
+                                    : completed == null
+                                    ? '기도 마치기'
+                                    : '기록 저장 다시 시도',
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                  const UiText(
-                    '기도 중에는 진행 시간을 임시 저장해요. 같은 기기에서 다시 열면 기록을 복구할 수 있어요.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white60, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
+                    if (completed != null && !finishing)
+                      Text(
+                        widget.store.recordError ??
+                            widget.store.error ??
+                            '기도 기록을 저장하지 못했어요.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    if (completed != null &&
+                        !finishing &&
+                        widget.store.recordError != null)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('나중에 기록 탭에서 다시 시도'),
+                      ),
+                    if (!compactHeight) const SizedBox(height: 12),
+                    if (!compactHeight && widget.topicId != null)
+                      const UiText(
+                        '기도를 마치면 참여자 목록과 총 기도 시간에 반영돼요.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    if (!compactHeight)
+                      const UiText(
+                        '기도 중에는 진행 시간을 임시 저장해요.\n같은 기기에서 다시 열면 기록을 복구할 수 있어요.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white60, fontSize: 12),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
