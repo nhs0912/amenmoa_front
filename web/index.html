@@ -100,9 +100,64 @@
       font-size: 13px;
     }
     .guide-symbol { flex: 0 0 26px; font-size: 22px; line-height: 26px; text-align: center; }
-    [data-illustration="share"] .guide-symbol { border: 1px solid currentColor; border-radius: 5px; }
     .guide-symbol img { width: 32px; height: 32px; display: block; border-radius: 8px; }
     .guide-arrow { justify-self: start; color: #19714c; font-size: 30px; line-height: 1; animation: guide-point 1.2s ease-in-out infinite alternate; }
+    .guide-preview[hidden], .guide-safari-preview[hidden] { display: none; }
+    .guide-safari-preview {
+      padding: 10px;
+      border: 1px solid #d5e6da;
+      border-radius: 14px;
+      background: #eaf3ec;
+    }
+    .guide-safari-header {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      margin: 0 2px 7px;
+      font-size: 13px;
+    }
+    .guide-safari-header span { color: #49645a; }
+    .guide-safari-rows {
+      list-style: none;
+      margin: 0;
+      padding: 4px;
+      border-radius: 12px;
+      background: #fff;
+    }
+    .guide-safari-rows li {
+      display: grid;
+      grid-template-columns: 23px minmax(0, 1fr) auto;
+      gap: 7px;
+      align-items: center;
+      min-height: 31px;
+      padding: 2px 7px;
+      color: #4c6057;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+    .guide-safari-rows li + li { border-top: 1px solid #e7efea; }
+    .guide-safari-rows li.guide-safari-target {
+      margin: 2px 0;
+      padding: 6px;
+      min-height: 41px;
+      border: 2px solid #277659;
+      border-radius: 9px;
+      background: #e7f5eb;
+      color: #163f34;
+      font-size: 16px;
+      font-weight: 750;
+    }
+    .guide-safari-target + li { border-top-color: transparent; }
+    .guide-safari-icon {
+      text-align: center;
+      font-size: 18px;
+      line-height: 22px;
+    }
+    .guide-safari-target .guide-safari-icon { border: 1px solid currentColor; border-radius: 5px; }
+    .guide-safari-label { overflow-wrap: anywhere; }
+    .guide-safari-label small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
+    .guide-safari-target .guide-arrow { font-size: 26px; margin-right: 4px; }
     .guide-step h3 { margin: 14px 0 0; font-size: 17px; }
     .guide-step p { margin: 6px 0 0; color: #39544b; }
     .amenmoa-install-guide .guide-native { margin-top: 8px; width: 100%; }

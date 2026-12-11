@@ -49,10 +49,10 @@
     const t = (ko, english) => en ? english : ko;
     const steps = ios ? [
       ['share', 'Safari', t('공유 버튼 누르기', 'Tap Share'),
-        t('Safari에서 아멘모아를 열고 공유 버튼을 누르세요. 공유가 보이지 않으면 더보기(…)를 먼저 열어 주세요.',
+        t('Safari에서 공유 버튼을 누르세요. 버튼이 안 보이면 더보기(…)를 열고 ‘공유’를 선택하세요.',
           'Open AmenMoa in Safari and tap Share. If Share is hidden, open More (…) first.')],
       ['add', t('공유 메뉴', 'Share menu'), t('홈 화면에 추가', 'Add to Home Screen'),
-        t('공유 메뉴를 내려 ‘홈 화면에 추가’를 선택하세요. ‘웹 앱으로 열기’가 보이면 켜고 ‘추가’를 누르세요.',
+        t('공유 메뉴에서 ‘홈 화면에 추가’를 누르세요. 다음 화면에서 ‘웹 앱으로 열기’가 보이면 켜고 ‘추가’를 누르세요.',
           'Scroll the Share menu and select Add to Home Screen. If Open as Web App appears, turn it on, then tap Add.')],
     ] : [
       ['menu', 'Chrome', t('Chrome 메뉴 열기', 'Open the Chrome menu'),
@@ -79,6 +79,12 @@
           <div class="guide-target"><span class="guide-symbol"></span><span class="guide-target-label"></span></div>
           <span class="guide-arrow">➜</span>
         </div>
+        <div class="guide-safari-preview" aria-hidden="true" hidden>
+          <div class="guide-safari-header">
+            <strong></strong><span>amenmoa.com</span>
+          </div>
+          <ul class="guide-safari-rows"></ul>
+        </div>
         <h3></h3><p></p>
       </div>
       <footer><button type="button" class="guide-previous"></button><button type="button" class="primary guide-next"></button></footer>
@@ -94,25 +100,76 @@
     previous.textContent = t('이전', 'Back');
     native.textContent = t('Chrome에서 바로 설치', 'Install directly in Chrome');
 
+    const preview = guide.querySelector('.guide-preview');
+    const safariPreview = guide.querySelector('.guide-safari-preview');
+    const safariRows = guide.querySelector('.guide-safari-rows');
+    // These menu labels match the English Safari examples in the guide.
+    const safariMenus = {
+      share: [
+        ['文', 'Translate to English'],
+        ['↑', 'Share', t('공유', 'Share')],
+        ['⚐', 'Add Bookmark to…'],
+        ['⌕', 'Find on Page'],
+      ],
+      add: [
+        ['⚐', 'Add Bookmark to…'],
+        ['▤', 'Add to Quick Note'],
+        ['⌕', 'Find on Page'],
+        ['+', 'Add to Home Screen', t('홈 화면에 추가', 'Add to Home Screen')],
+      ],
+    };
+
     function renderStep() {
       const [illustration, surface, title, description] = steps[step];
       guide.dataset.illustration = illustration;
       guide.querySelector('.guide-count').textContent = `${step + 1} / ${steps.length}`;
-      guide.querySelector('.guide-surface').textContent = surface;
-      const symbol = guide.querySelector('.guide-symbol');
-      symbol.textContent = '';
-      if (illustration === 'app') {
-        const icon = document.createElement('img');
-        icon.src = new URL('icons/Icon-192.png', document.baseURI);
-        icon.alt = '';
-        symbol.append(icon);
+      const menuRows = ios && safariMenus[illustration];
+      preview.hidden = Boolean(menuRows);
+      safariPreview.hidden = !menuRows;
+      if (menuRows) {
+        safariPreview.querySelector('strong').textContent = illustration === 'share'
+          ? t('Safari 더보기(…)', 'Safari More (…)') : t('Safari 공유 메뉴', 'Safari Share menu');
+        safariRows.replaceChildren();
+        for (const [icon, label, target] of menuRows) {
+          const row = document.createElement('li');
+          row.classList.toggle('guide-safari-target', Boolean(target));
+          const symbol = document.createElement('span');
+          symbol.className = 'guide-safari-icon';
+          symbol.textContent = icon;
+          const name = document.createElement('span');
+          name.className = 'guide-safari-label';
+          name.textContent = target || label;
+          row.append(symbol, name);
+          if (target) {
+            if (!en) {
+              const english = document.createElement('small');
+              english.lang = 'en';
+              english.textContent = label;
+              name.append(english);
+            }
+            const arrow = document.createElement('span');
+            arrow.className = 'guide-arrow';
+            arrow.textContent = '➜';
+            row.append(arrow);
+          }
+          safariRows.append(row);
+        }
       } else {
-        symbol.textContent = {share: '↑', menu: '⋮', add: '+'}[illustration];
+        preview.querySelector('.guide-surface').textContent = surface;
+        const symbol = preview.querySelector('.guide-symbol');
+        symbol.textContent = '';
+        if (illustration === 'app') {
+          const icon = document.createElement('img');
+          icon.src = new URL('icons/Icon-192.png', document.baseURI);
+          icon.alt = '';
+          symbol.append(icon);
+        } else {
+          symbol.textContent = {menu: '⋮', add: '+'}[illustration];
+        }
+        preview.querySelector('.guide-target-label').textContent = {
+          menu: t('메뉴', 'Menu'), add: t('홈 화면에 추가', 'Add to Home Screen'), app: 'AmenMoa',
+        }[illustration];
       }
-      guide.querySelector('.guide-target-label').textContent = {
-        share: t('공유', 'Share'), menu: t('메뉴', 'Menu'),
-        add: t('홈 화면에 추가', 'Add to Home Screen'), app: 'AmenMoa',
-      }[illustration];
       guide.querySelector('h3').textContent = title;
       guide.querySelector('p').textContent = description;
       previous.hidden = step === 0;
