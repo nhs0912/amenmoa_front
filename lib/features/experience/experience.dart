@@ -54,6 +54,8 @@ void openTopicPrayer(
   ),
 );
 
+typedef BasketTopic = ({String id, String title, String body, String author});
+
 const dailyPrayerGoals = [0, 5, 10, 15, 20, 30, 45, 60, 90];
 
 enum PrayerDayBasis {
@@ -153,6 +155,7 @@ class PrayerStore extends ChangeNotifier {
 
   List<PrayerEntry> entries = [];
   List<String> groups = ['새봄 셀', '가족 기도방', '우리 교회'];
+  final prayerBasket = <String, BasketTopic>{};
   List<String> topics = ['하루를 시작하는 감사', '가족의 평안', '이웃의 회복을 위해'];
   List<String> schedules = [];
   String name;
@@ -186,6 +189,16 @@ class PrayerStore extends ChangeNotifier {
       if (_recordRepository == null) entries = _readDeviceEntries(p);
       groups = p.getStringList(_key('groups')) ?? groups;
       topics = p.getStringList(_key('topics')) ?? topics;
+      for (final raw in p.getStringList(_key('prayerBasket')) ?? <String>[]) {
+        final row = jsonDecode(raw) as Map<String, dynamic>;
+        final id = row['id'] as String;
+        prayerBasket[id] = (
+          id: id,
+          title: row['title'] as String,
+          body: row['body'] as String,
+          author: row['author'] as String,
+        );
+      }
       schedules = p.getStringList(_key('schedules')) ?? schedules;
       name = p.getString(_key('name')) ?? name;
       textScale = p.getDouble(_key('textScale')) ?? 1;
@@ -245,6 +258,15 @@ class PrayerStore extends ChangeNotifier {
         : null;
     final savedGroups = List<String>.of(groups);
     final savedTopics = List<String>.of(topics);
+    final savedBasket = [
+      for (final topic in prayerBasket.values)
+        jsonEncode({
+          'id': topic.id,
+          'title': topic.title,
+          'body': topic.body,
+          'author': topic.author,
+        }),
+    ];
     final savedSchedules = List<String>.of(schedules);
     final savedName = name;
     final savedScale = textScale;
@@ -263,6 +285,7 @@ class PrayerStore extends ChangeNotifier {
           if (snapshot != null) p.setString(_key('entries'), snapshot),
           p.setStringList(_key('groups'), savedGroups),
           p.setStringList(_key('topics'), savedTopics),
+          p.setStringList(_key('prayerBasket'), savedBasket),
           p.setStringList(_key('schedules'), savedSchedules),
           p.setString(_key('name'), savedName),
           p.setDouble(_key('textScale'), savedScale),
@@ -795,6 +818,7 @@ class SetupPage extends StatefulWidget {
 
 class _SetupPageState extends State<SetupPage> {
   String? selected;
+  final basketOrder = <BasketTopic>[];
   @override
   Widget build(BuildContext context) => DetailScaffold(
     title: '지금 기도하기',
@@ -802,6 +826,49 @@ class _SetupPageState extends State<SetupPage> {
       title: '오늘의 기도를 시작해 보세요',
       subtitle: '마음에 담을 기도제목을 골라 주세요.',
       children: [
+        if (widget.store.prayerBasket.isNotEmpty) ...[
+          uiHeading('기도바구니'),
+          for (final topic in widget.store.prayerBasket.values)
+            CheckboxListTile(
+              title: Text(topic.title),
+              subtitle: basketOrder.contains(topic)
+                  ? Text('${basketOrder.indexOf(topic) + 1}')
+                  : null,
+              value: basketOrder.contains(topic),
+              secondary: IconButton(
+                tooltip: '기도바구니에서 빼기',
+                icon: const Icon(Icons.remove_circle_outline),
+                onPressed: () {
+                  setState(() {
+                    widget.store.prayerBasket.remove(topic.id);
+                    basketOrder.remove(topic);
+                  });
+                  unawaited(widget.store.save());
+                },
+              ),
+              onChanged: (checked) => setState(() {
+                if (checked == true) {
+                  basketOrder.add(topic);
+                } else {
+                  basketOrder.remove(topic);
+                }
+              }),
+            ),
+          FilledButton(
+            onPressed: basketOrder.isEmpty
+                ? null
+                : () => openPage(
+                    context,
+                    TimerPage(
+                      store: widget.store,
+                      title: basketOrder.first.title,
+                      kind: '기도바구니',
+                      basket: List.of(basketOrder),
+                    ),
+                  ),
+            child: const UiText('바구니 기도 시작'),
+          ),
+        ],
         ...widget.store.topics.map(
           (t) => CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -849,6 +916,7 @@ class TimerPage extends StatefulWidget {
     this.onActivityChanged,
     this.roomGoalMinutes,
     this.restoredTimer,
+    this.basket = const [],
   });
   final PrayerStore store;
   final String title, kind, body;
@@ -859,6 +927,7 @@ class TimerPage extends StatefulWidget {
   final ValueChanged<bool>? onActivityChanged;
   final int? roomGoalMinutes;
   final PrayerTimerDraft? restoredTimer;
+  final List<BasketTopic> basket;
   @override
   State<TimerPage> createState() => _TimerPageState();
 }
@@ -888,7 +957,34 @@ class _TimerPageState extends State<TimerPage>
   DateTime? _goalCompletedAt;
   Timer? _autoFinish;
 
-  bool get _canResumeInBrowser => kIsWeb && widget.onActivityChanged == null;
+  int _basketIndex = 0;
+  Duration _basketSwitchedAt = Duration.zero;
+  late final _basketElapsed = List.filled(widget.basket.length, Duration.zero);
+  final _savedBasketTopics = <String>{};
+  double _basketDrag = 0;
+  bool get _inBasket => widget.basket.isNotEmpty;
+
+  Duration get _topicElapsed =>
+      _basketElapsed[_basketIndex] + (clock.elapsed - _basketSwitchedAt);
+
+  void _moveBasket(int direction) {
+    final next = _basketIndex + direction;
+    if (finishing ||
+        completed != null ||
+        next < 0 ||
+        next >= widget.basket.length)
+      return;
+    final elapsed = clock.elapsed;
+    setState(() {
+      _basketElapsed[_basketIndex] += elapsed - _basketSwitchedAt;
+      _basketSwitchedAt = elapsed;
+      _basketIndex = next;
+      _readingTopic = false;
+    });
+  }
+
+  bool get _canResumeInBrowser =>
+      !_inBasket && kIsWeb && widget.onActivityChanged == null;
 
   PrayerEntry _entry(DateTime date) => PrayerEntry(
     id,
@@ -903,7 +999,7 @@ class _TimerPageState extends State<TimerPage>
   );
 
   Future<void> _checkpoint({bool force = false}) async {
-    if (finishing || completed != null) return;
+    if (_inBasket || finishing || completed != null) return;
     final now = clock.now;
     if (!force &&
         _lastCheckpoint != null &&
@@ -976,16 +1072,19 @@ class _TimerPageState extends State<TimerPage>
     setPrayerPageColor(active: true);
     final store = widget.store;
     final restored = widget.restoredTimer;
-    final goal = switch ((restored, widget.roomGoalMinutes)) {
-      (PrayerTimerDraft(:final goalSeconds?), _) => Duration(
-        seconds: goalSeconds,
-      ),
-      (PrayerTimerDraft(), _) => null,
-      (null, final minutes?) => Duration(minutes: minutes),
-      (null, null) when store.prayerTimerMode == PrayerTimerMode.countDown =>
-        Duration(minutes: store.prayerTimerGoalMinutes),
-      _ => null,
-    };
+    final goal = _inBasket
+        ? null
+        : switch ((restored, widget.roomGoalMinutes)) {
+            (PrayerTimerDraft(:final goalSeconds?), _) => Duration(
+              seconds: goalSeconds,
+            ),
+            (PrayerTimerDraft(), _) => null,
+            (null, final minutes?) => Duration(minutes: minutes),
+            (null, null)
+                when store.prayerTimerMode == PrayerTimerMode.countDown =>
+              Duration(minutes: store.prayerTimerGoalMinutes),
+            _ => null,
+          };
     clock = PrayerTimerClock(
       goal: goal,
       idleLimit:
@@ -1107,10 +1206,43 @@ class _TimerPageState extends State<TimerPage>
     liveActivity?.end();
     final entry = completed ??= _entry(end ?? clock.now);
     final store = widget.store;
-    final backedUp = await store.checkpointTimer(
-      PrayerTimerDraft(entry: entry, finished: true),
-    );
-    final saved = await store.add(entry);
+    var backedUp = true;
+    var saved = true;
+    if (_inBasket) {
+      final activeElapsed = _topicElapsed;
+      for (final (index, topic) in widget.basket.indexed) {
+        final seconds =
+            (index == _basketIndex ? activeElapsed : _basketElapsed[index])
+                .inSeconds;
+        if (seconds == 0 || _savedBasketTopics.contains(topic.id)) continue;
+        final record = PrayerEntry(
+          '$id-$index',
+          topic.title,
+          seconds,
+          entry.date,
+          '',
+          widget.kind,
+          topicId: topic.id,
+          topicAuthor: topic.author,
+          startedAt: _startedAt,
+        );
+        final checkpointed = await store.checkpointTimer(
+          PrayerTimerDraft(entry: record, finished: true),
+        );
+        if (await store.add(record)) {
+          _savedBasketTopics.add(topic.id);
+          await store.clearTimer(record.id);
+        } else {
+          saved = false;
+          backedUp = backedUp && checkpointed;
+        }
+      }
+    } else {
+      backedUp = await store.checkpointTimer(
+        PrayerTimerDraft(entry: entry, finished: true),
+      );
+      saved = await store.add(entry);
+    }
     if (saved) {
       if (_canResumeInBrowser && browserPrayerTimerId == id) {
         browserPrayerTimerId = null;
@@ -1161,7 +1293,9 @@ class _TimerPageState extends State<TimerPage>
     final accent = _dimScreen
         ? const Color(0xFF789483)
         : const Color(0xFFD9E8AF);
-    final body = widget.body.trim();
+    final title = _inBasket ? widget.basket[_basketIndex].title : widget.title;
+    final body = (_inBasket ? widget.basket[_basketIndex].body : widget.body)
+        .trim();
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -1230,6 +1364,7 @@ class _TimerPageState extends State<TimerPage>
                         Expanded(
                           child: _buildTimerToggle(
                             label: '화면 유지',
+                            emoji: '☀️',
                             selected: _keepScreenOn,
                             changing: _changingScreenOption,
                             foreground: foreground,
@@ -1242,6 +1377,7 @@ class _TimerPageState extends State<TimerPage>
                         Expanded(
                           child: _buildTimerToggle(
                             label: '어두운 모드',
+                            emoji: '🌙',
                             selected: _dimScreen,
                             foreground: foreground,
                             accent: accent,
@@ -1257,54 +1393,91 @@ class _TimerPageState extends State<TimerPage>
                       ],
                     ),
                     const SizedBox(height: 4),
+                    if (_inBasket)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          IconButton(
+                            tooltip: '이전 기도제목',
+                            color: foreground,
+                            onPressed: _basketIndex == 0
+                                ? null
+                                : () => _moveBasket(-1),
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          Text(
+                            '${_basketIndex + 1} / ${widget.basket.length} · 총 ${clockLabel(clock.displaySeconds)}',
+                            style: TextStyle(color: foreground),
+                          ),
+                          IconButton(
+                            tooltip: '다음 기도제목',
+                            color: foreground,
+                            onPressed: _basketIndex + 1 == widget.basket.length
+                                ? null
+                                : () => _moveBasket(1),
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
+                      ),
                     Expanded(
-                      child: _readingTopic
-                          ? PrayerTimerTopicReader(
-                              title: widget.title,
-                              body: body,
-                            )
-                          : LayoutBuilder(
-                              builder: (context, constraints) {
-                                final sideBySide =
-                                    !_dimScreen &&
-                                    constraints.maxWidth >= 500 &&
-                                    constraints.maxHeight < 425;
-                                final topic = PrayerTimerTopic(
-                                  title: widget.title,
-                                  body: body,
-                                  onRead: () =>
-                                      setState(() => _readingTopic = true),
-                                );
-                                final dial = _buildDial(foreground, accent);
-                                if (sideBySide) {
-                                  return Row(
+                      child: GestureDetector(
+                        onHorizontalDragStart: _inBasket
+                            ? (_) => _basketDrag = 0
+                            : null,
+                        onHorizontalDragUpdate: _inBasket
+                            ? (details) => _basketDrag += details.delta.dx
+                            : null,
+                        onHorizontalDragEnd: _inBasket
+                            ? (_) {
+                                if (_basketDrag.abs() >= 42)
+                                  _moveBasket(_basketDrag < 0 ? 1 : -1);
+                              }
+                            : null,
+                        child: _readingTopic
+                            ? PrayerTimerTopicReader(title: title, body: body)
+                            : LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final sideBySide =
+                                      !_dimScreen &&
+                                      constraints.maxWidth >= 500 &&
+                                      constraints.maxHeight < 425;
+                                  final topic = PrayerTimerTopic(
+                                    title: title,
+                                    body: body,
+                                    onRead: () =>
+                                        setState(() => _readingTopic = true),
+                                  );
+                                  final dial = _buildDial(foreground, accent);
+                                  if (sideBySide) {
+                                    return Row(
+                                      children: [
+                                        Expanded(child: Center(child: topic)),
+                                        const SizedBox(width: 20),
+                                        Expanded(child: dial),
+                                      ],
+                                    );
+                                  }
+                                  if (_dimScreen) return dial;
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: [
-                                      Expanded(child: Center(child: topic)),
-                                      const SizedBox(width: 20),
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxHeight: min(
+                                            235,
+                                            constraints.maxHeight * .57,
+                                          ),
+                                        ),
+                                        child: topic,
+                                      ),
+                                      const SizedBox(height: 6),
                                       Expanded(child: dial),
                                     ],
                                   );
-                                }
-                                if (_dimScreen) return dial;
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxHeight: min(
-                                          235,
-                                          constraints.maxHeight * .57,
-                                        ),
-                                      ),
-                                      child: topic,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Expanded(child: dial),
-                                  ],
-                                );
-                              },
-                            ),
+                                },
+                              ),
+                      ),
                     ),
                     _buildControls(foreground, accent),
                   ],
@@ -1319,6 +1492,7 @@ class _TimerPageState extends State<TimerPage>
 
   Widget _buildTimerToggle({
     required String label,
+    required String emoji,
     required bool selected,
     required Color foreground,
     required Color accent,
@@ -1348,9 +1522,8 @@ class _TimerPageState extends State<TimerPage>
         onPressed: changing ? null : () => onSelected(!selected),
         child: Row(
           children: [
-            Icon(
-              selected ? Icons.toggle_on : Icons.toggle_off_outlined,
-              size: 22,
+            ExcludeSemantics(
+              child: Text(emoji, style: const TextStyle(fontSize: 17)),
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -1418,7 +1591,11 @@ class _TimerPageState extends State<TimerPage>
                         style: TextStyle(color: foreground),
                       ),
                       Text(
-                        clockLabel(clock.displaySeconds),
+                        clockLabel(
+                          _inBasket
+                              ? _topicElapsed.inSeconds
+                              : clock.displaySeconds,
+                        ),
                         style: TextStyle(
                           fontFeatures: const [FontFeature.tabularFigures()],
                           fontSize: 54,
@@ -1427,7 +1604,11 @@ class _TimerPageState extends State<TimerPage>
                         ),
                       ),
                       UiText(
-                        clock.goalReached
+                        finishing
+                            ? '기도 기록 중'
+                            : completed != null
+                            ? '기록 저장 실패'
+                            : clock.goalReached
                             ? '목표 시간 완료'
                             : clock.running
                             ? '기도 중'
@@ -2509,6 +2690,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       MaterialPageRoute(
         builder: (_) => _SettingsPage(
           store: widget.store,
+          notificationRepository: repository is ApiPrayerTopicRepository
+              ? repository
+              : null,
           onSignOut: widget.authenticated ? widget.onExitToLogin : null,
           contactEmailSetting: widget.contactEmailSetting,
           onRequestWithdrawal: widget.onRequestWithdrawal,
@@ -2636,12 +2820,14 @@ class _SettingsPage extends StatefulWidget {
   const _SettingsPage({
     required this.store,
     this.onSignOut,
+    this.notificationRepository,
     this.privacySetting,
     this.contactEmailSetting,
     this.onRequestWithdrawal,
   });
 
   final PrayerStore store;
+  final ApiPrayerTopicRepository? notificationRepository;
   final Future<void> Function()? onSignOut;
   final Widget? privacySetting;
   final Widget? contactEmailSetting;
@@ -2822,18 +3008,30 @@ class _SettingsPageState extends State<_SettingsPage> {
                 ),
               ],
             ),
+            if (webAppRelease().isNotEmpty)
+              _SettingsSection(
+                title: '앱 버전',
+                children: [Text(webAppRelease())],
+              ),
             _SettingsSection(
               title: '알림',
               children: [
-                SwitchListTile(
+                if (widget.notificationRepository case final repository?)
+                  WebPushSetting(repository: repository),
+                const ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const UiText('모임 알림 수신 선호'),
-                  subtitle: const UiText('기기에 선호만 저장 · 알림 전송 연결 전'),
-                  value: widget.store.reminders,
-                  onChanged: (v) {
-                    widget.store.reminders = v;
-                    unawaited(widget.store.save());
-                  },
+                  title: UiText('모임 초대'),
+                  subtitle: UiText('새 모임에 초대받았을 때 알려드려요.'),
+                ),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: UiText('기도방 알림'),
+                  subtitle: UiText('기도방 시작과 참여 소식 · 준비 중'),
+                ),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: UiText('댓글 알림'),
+                  subtitle: UiText('내 기도제목의 댓글과 내 댓글의 답글 · 준비 중'),
                 ),
               ],
             ),

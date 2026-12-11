@@ -4,6 +4,7 @@
   let deferredRelease;
   let checkingRelease = false;
   const currentRelease = document.documentElement.dataset.release;
+  window.amenmoaRelease = () => currentRelease === 'local' ? '' : currentRelease.slice(0, 7);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches ||

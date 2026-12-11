@@ -8,6 +8,7 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamilyFallback: const ['AmenMoaHangul'],
       colorScheme: colorScheme,
       scaffoldBackgroundColor: const Color(0xFFFAFBF6),
       appBarTheme: AppBarTheme(

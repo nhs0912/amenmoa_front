@@ -25,3 +25,9 @@ Future<String> subscribeBrowserPush(String key) async =>
 Future<void> stopBrowserPush() async {
   if (globalContext.has('amenmoaDisablePush')) await _stop().toDart;
 }
+
+@JS('amenmoaRelease')
+external JSString _release();
+
+String webAppRelease() =>
+    globalContext.has('amenmoaRelease') ? _release().toDart : '';

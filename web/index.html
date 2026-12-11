@@ -42,8 +42,11 @@
   <meta charset="UTF-8">
   <script src="amenmoa-pwa.js?release=local" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="preload" as="script" href="main.dart.js?release=local">
   <meta name="theme-color" content="#FAFBF6">
   <style>
+    #amenmoa-startup { position: fixed; inset: 0; z-index: 20000; display: grid; place-content: center; text-align: center; gap: 14px; background: #FAFBF6; color: #163F34; font: 16px system-ui, sans-serif; }
+    #amenmoa-startup progress { width: 170px; accent-color: #287A58; }
     html, body { background-color: var(--amenmoa-page-background, #FAFBF6); }
     .amenmoa-pwa-dialog, .amenmoa-install-hint { font: 15px system-ui, sans-serif; color: #163f34; background: #fff; border: 1px solid #dae4db; border-radius: 18px; padding: 20px; box-shadow: 0 12px 32px #142d2129; }
     .amenmoa-pwa-dialog { max-width: min(360px, calc(100vw - 80px)); }
@@ -173,7 +176,7 @@
       .amenmoa-install-guide[open], .guide-arrow { animation: none; }
       .guide-arrow { transform: rotate(180deg); }
     }
-    html[data-prayer-dimmed] { color-scheme: dark; }
+    html[data-prayer-timer] { color-scheme: dark; }
   </style>
   <script>
     // Flutter replaces the viewport tag when it mounts the web view.
@@ -239,6 +242,32 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <div id="amenmoa-startup" role="status">
+    <strong>아멘모아</strong>
+    <span id="amenmoa-startup-label">아멘모아를 여는 중…</span>
+    <progress aria-label="처리 중"></progress>
+    <button id="amenmoa-startup-retry" type="button" hidden>다시 불러오기</button>
+  </div>
+  <script>
+    const pendingUpdate = new URL(location.href).searchParams.get('amenmoaVersion');
+    if (pendingUpdate) {
+      document.getElementById('amenmoa-startup-label').textContent = '업데이트 적용 중…';
+    }
+    document.getElementById('amenmoa-startup-retry').onclick = () => location.reload();
+    const delayedStartup = setTimeout(() => {
+      document.getElementById('amenmoa-startup-label').textContent = '불러오는 데 시간이 걸리고 있어요.';
+      document.getElementById('amenmoa-startup-retry').hidden = false;
+    }, 15000);
+    window.addEventListener('flutter-first-frame', () => {
+      clearTimeout(delayedStartup);
+      document.getElementById('amenmoa-startup').remove();
+      if (pendingUpdate && pendingUpdate === document.documentElement.dataset.release) {
+        const url = new URL(location.href);
+        url.searchParams.delete('amenmoaVersion');
+        history.replaceState(history.state, '', url);
+      }
+    }, {once: true});
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

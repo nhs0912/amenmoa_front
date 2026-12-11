@@ -33,3 +33,7 @@ flutter:
   assets:
     - assets/brand/amenmoa-logo.png
     - assets/brand/social/
+  fonts:
+    - family: AmenMoaHangul
+      fonts:
+        - asset: assets/fonts/AmenMoaHangul.otf

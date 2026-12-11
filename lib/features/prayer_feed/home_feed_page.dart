@@ -243,6 +243,13 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                   saved ? Icons.bookmark : Icons.bookmark_border,
                   saved ? '저장 취소' : '기도제목 저장',
                 ),
+                item(
+                  _TopicMenuAction.basket,
+                  Icons.shopping_basket_outlined,
+                  widget.store.prayerBasket.containsKey(topic.id)
+                      ? '기도바구니에서 빼기'
+                      : '기도바구니에 담기',
+                ),
                 if (topic.mine) ...[
                   const Divider(height: 12),
                   item(
@@ -282,6 +289,17 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     if (!mounted || action == null) return;
     ({FeedVisibility visibility, String? groupId})? audience;
     switch (action) {
+      case _TopicMenuAction.basket:
+        if (widget.store.prayerBasket.remove(topic.id) == null) {
+          widget.store.prayerBasket[topic.id] = (
+            id: topic.id,
+            title: topic.title,
+            body: topic.body,
+            author: topic.author,
+          );
+        }
+        await widget.store.save();
+        return;
       case _TopicMenuAction.save:
         onSave?.call();
         return;
@@ -916,6 +934,7 @@ class _PrayerSummary extends StatelessWidget {
 }
 
 enum _TopicMenuAction {
+  basket,
   save,
   likes,
   shares,
