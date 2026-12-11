@@ -84,6 +84,18 @@ class _AppShellState extends State<AppShell> {
       recordRepository: widget.recordRepository,
     );
     unawaited(store.load());
+    if (kIsWeb &&
+        Uri.base.queryParameters['notifications'] == '1' &&
+        widget.feedRepository != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          openPage(
+            context,
+            NotificationsPage(repository: widget.feedRepository),
+          );
+        }
+      });
+    }
     if (widget.feedRepository != null) {
       unawaited(_refreshInvites());
       _invitationPoll = Timer.periodic(

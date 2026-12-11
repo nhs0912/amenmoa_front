@@ -407,6 +407,27 @@ class ApiPrayerTopicRepository
         as Map<String, dynamic>,
   );
 
+  Future<String> loadPushKey() async {
+    final data = await _request('GET', '$_feed/notifications/push-key') as Map;
+    return data['publicKey'] as String;
+  }
+
+  Future<void> savePushSubscription(String endpoint) async {
+    await _request(
+      'PUT',
+      '$_feed/notifications/subscription',
+      body: {'endpoint': endpoint},
+    );
+  }
+
+  Future<void> removePushSubscription(String endpoint) async {
+    await _request(
+      'DELETE',
+      '$_feed/notifications/subscription',
+      body: {'endpoint': endpoint},
+    );
+  }
+
   Future<FeedMember> setProfilePrivacy(bool privateProfile) async =>
       FeedMember.fromJson(
         await _request(

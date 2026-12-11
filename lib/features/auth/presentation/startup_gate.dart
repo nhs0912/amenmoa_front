@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../app/web_app_features.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
 import '../data/supabase_email_auth_repository.dart';
@@ -328,7 +329,15 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     setState(() => _signingOut = true);
     _sessionVersion++;
     try {
-      if (_session != null) await widget.sessionRepository.signOut();
+      if (_session != null) {
+        // A shared browser should stop showing this account’s notifications on logout.
+        try {
+          await stopBrowserPush().timeout(const Duration(seconds: 2));
+        } on Object {
+          // The server removes subscriptions the push service reports as expired.
+        }
+        await widget.sessionRepository.signOut();
+      }
       if (!mounted) return;
       _showSignedOut(null);
     } catch (_) {

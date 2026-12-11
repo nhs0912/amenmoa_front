@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-release="local">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -40,10 +40,22 @@
   </script>
 
   <meta charset="UTF-8">
+  <script src="amenmoa-pwa.js?release=local" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#FAFBF6">
   <style>
     html, body { background-color: #FAFBF6; }
+    .amenmoa-pwa-dialog, .amenmoa-install-hint { font: 15px system-ui, sans-serif; color: #163f34; background: #fff; border: 1px solid #dae4db; border-radius: 18px; padding: 20px; box-shadow: 0 12px 32px #142d2129; }
+    .amenmoa-pwa-dialog { max-width: min(360px, calc(100vw - 80px)); }
+    .amenmoa-pwa-dialog::backdrop { background: #132e2459; }
+    .amenmoa-pwa-dialog h2 { font-size: 20px; margin: 0; }
+    .amenmoa-pwa-dialog p { line-height: 1.6; }
+    .amenmoa-pwa-dialog footer, .amenmoa-install-hint { display: flex; justify-content: flex-end; gap: 8px; }
+    .amenmoa-pwa-dialog:not([open]) footer { display: none; }
+    .amenmoa-install-hint { position: fixed; right: max(14px, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 65px); z-index: 10000; padding: 8px; }
+    html[data-prayer-timer] .amenmoa-install-hint { display: none; }
+    .amenmoa-pwa-dialog button, .amenmoa-install-hint button { font: inherit; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 10px; color: #163f34; background: #edf4ef; cursor: pointer; }
+    .amenmoa-pwa-dialog button.primary, .amenmoa-install-hint button.primary { color: white; background: #163f34; }
     html[data-prayer-timer], html[data-prayer-timer] body { background-color: #163F34; }
   </style>
   <script>
@@ -111,6 +123,6 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="flutter_bootstrap.js?release=local" async></script>
 </body>
 </html>

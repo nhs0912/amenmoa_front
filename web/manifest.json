@@ -1,7 +1,9 @@
 {
   "name": "아멘모아 · AmenMoa",
   "short_name": "아멘모아",
-  "start_url": ".",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#F7FAF7",
   "theme_color": "#287A58",

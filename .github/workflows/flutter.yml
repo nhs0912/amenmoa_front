@@ -52,6 +52,7 @@ jobs:
       - run: flutter analyze --fatal-infos
       - run: flutter test
       - run: flutter build web --release --dart-define-from-file=config/auth.dev.json
+      - run: python3 scripts/stamp-web-release.py "$GITHUB_SHA"
 
       - name: Upload Flutter web build
         if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

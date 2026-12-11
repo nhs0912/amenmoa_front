@@ -9,12 +9,14 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../auth/domain/session_repository.dart';
 import '../../app/localization/app_language.dart';
+import '../../app/web_app_features.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../prayer_feed/feed_member_page.dart';
 import '../prayer_feed/group_invitation_list.dart';
 import '../prayer_feed/prayer_feed.dart';
 import '../prayer_feed/prayer_rooms.dart';
 import '../prayer_feed/profile_search_privacy.dart';
+import '../prayer_feed/web_push_setting.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 
 import 'prayer_page_color.dart';
@@ -2544,6 +2546,17 @@ class _SettingsPageState extends State<_SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
           children: [
+            if (canInstallWebApp())
+              _SettingsSection(
+                title: '홈 화면에 추가',
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: installWebApp,
+                    icon: const Icon(Icons.add_to_home_screen),
+                    label: const UiText('아멘모아 앱 설치'),
+                  ),
+                ],
+              ),
             if (widget.privacySetting != null ||
                 widget.contactEmailSetting != null)
               _SettingsSection(
@@ -2802,6 +2815,8 @@ class NotificationsPage extends StatelessWidget {
     child: PageBody(
       title: '모임 초대',
       children: [
+        if (repository case final ApiPrayerTopicRepository api when kIsWeb)
+          WebPushSetting(repository: api),
         if (repository case final feed?)
           GroupInvitationList(repository: feed, onChanged: onChanged)
         else
