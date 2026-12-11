@@ -10,6 +10,9 @@ class PrayerTimerDraft {
     this.goalAt,
     this.goalSeconds,
     this.finished = false,
+    this.accumulatedMilliseconds,
+    this.runningSince,
+    this.body = '',
   });
 
   factory PrayerTimerDraft.fromJson(Map<String, dynamic> json) =>
@@ -18,18 +21,34 @@ class PrayerTimerDraft {
         goalAt: DateTime.tryParse(json['goalAt'] as String? ?? ''),
         goalSeconds: json['goalSeconds'] as int?,
         finished: json['finished'] as bool? ?? false,
+        accumulatedMilliseconds: json['accumulatedMilliseconds'] as int?,
+        runningSince: DateTime.tryParse(json['runningSince'] as String? ?? ''),
+        body: json['body'] as String? ?? '',
       );
 
   final PrayerEntry entry;
   final DateTime? goalAt;
   final int? goalSeconds;
   final bool finished;
+  final int? accumulatedMilliseconds;
+  final DateTime? runningSince;
+  final String body;
+
+  bool canResumeAt(DateTime now) =>
+      !finished &&
+      accumulatedMilliseconds != null &&
+      now.isBefore(readyAt) &&
+      (goalAt == null || now.isBefore(goalAt!));
 
   // A fresh heartbeat can belong to another active tab.
   DateTime get readyAt => finished
       ? entry.date
       : goalAt?.add(const Duration(seconds: 5)) ??
-            entry.date.add(const Duration(seconds: 25));
+            entry.date.add(
+              accumulatedMilliseconds == null
+                  ? const Duration(seconds: 25)
+                  : const Duration(minutes: 30),
+            );
 
   PrayerEntry get recoveredEntry {
     final end = goalAt;
@@ -53,6 +72,10 @@ class PrayerTimerDraft {
     if (goalAt case final end?) 'goalAt': end.toUtc().toIso8601String(),
     'goalSeconds': ?goalSeconds,
     'finished': finished,
+    'accumulatedMilliseconds': ?accumulatedMilliseconds,
+    if (runningSince case final start?)
+      'runningSince': start.toUtc().toIso8601String(),
+    if (body.isNotEmpty) 'body': body,
   };
 }
 

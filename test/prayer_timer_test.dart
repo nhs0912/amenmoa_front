@@ -282,6 +282,58 @@ void main() {
     store.dispose();
   });
 
+  testWidgets(
+    'a restored timer uses its original ID and includes locked time',
+    (tester) async {
+      final store = PrayerStore();
+      final startedAt = DateTime.utc(2026, 12, 11);
+      final now = startedAt.add(const Duration(minutes: 2));
+      final draft = PrayerTimerDraft(
+        entry: PrayerEntry(
+          'restored',
+          '감사',
+          5,
+          startedAt.add(const Duration(seconds: 5)),
+          '',
+          '개인 기도',
+          startedAt: startedAt,
+        ),
+        runningSince: startedAt,
+        accumulatedMilliseconds: 0,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => openPage(
+                context,
+                TimerPage(
+                  store: store,
+                  title: '감사',
+                  kind: '개인 기도',
+                  restoredTimer: draft,
+                  now: () => now,
+                ),
+              ),
+              child: const Text('복원'),
+            ),
+          ),
+        ),
+      );
+      expect(draft.canResumeAt(now), isTrue);
+      await tester.tap(find.text('복원'));
+      await tester.pumpAndSettle();
+      expect(find.text('02:00'), findsOneWidget);
+      await tester.tap(find.text('기도 마치기'));
+      await tester.pumpAndSettle();
+      expect(store.entries.single.id, 'restored');
+      expect(store.entries.single.seconds, 120);
+      expect(store.entries.single.startedAt, startedAt);
+      await tester.pumpWidget(const SizedBox());
+      store.dispose();
+    },
+  );
+
   testWidgets('countdown completes at zero after the device resumes', (
     tester,
   ) async {

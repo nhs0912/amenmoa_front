@@ -83,10 +83,35 @@ class _AppShellState extends State<AppShell> {
       userId: widget.userId,
       recordRepository: widget.recordRepository,
     );
-    unawaited(store.load());
-    if (kIsWeb &&
+    final showNotifications =
+        kIsWeb &&
         Uri.base.queryParameters['notifications'] == '1' &&
-        widget.feedRepository != null) {
+        widget.feedRepository != null;
+    unawaited(
+      store.load(
+        onResumeTimer: showNotifications
+            ? null
+            : (draft) {
+                if (!mounted || ModalRoute.of(context)?.isCurrent != true)
+                  return;
+                final entry = draft.entry;
+                store.beginTimer(entry.id);
+                openPage(
+                  context,
+                  TimerPage(
+                    store: store,
+                    title: entry.title,
+                    kind: entry.kind,
+                    body: draft.body,
+                    topicId: entry.topicId,
+                    topicAuthor: entry.topicAuthor,
+                    restoredTimer: draft,
+                  ),
+                );
+              },
+      ),
+    );
+    if (showNotifications) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           openPage(

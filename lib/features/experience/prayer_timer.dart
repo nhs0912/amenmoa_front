@@ -8,14 +8,24 @@ const defaultPrayerTimerGoal = 10;
 
 /// Calculates elapsed time even when the browser or app stops delivering ticks.
 class PrayerTimerClock {
-  PrayerTimerClock({this.goal, this.idleLimit, DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  PrayerTimerClock({
+    this.goal,
+    this.idleLimit,
+    DateTime Function()? now,
+    Duration accumulated = Duration.zero,
+    DateTime? runningSince,
+  }) : _now = now ?? DateTime.now,
+       _accumulated = accumulated,
+       _startedAt = runningSince;
 
   final Duration? goal;
   final Duration? idleLimit;
   final DateTime Function() _now;
   DateTime? _startedAt;
-  Duration _accumulated = Duration.zero;
+  Duration _accumulated;
+
+  DateTime? get runningSince => _startedAt;
+  Duration get accumulated => _accumulated;
 
   DateTime get now => _now();
   bool get running => _startedAt != null && !goalReached && !needsConfirmation;
@@ -79,6 +89,9 @@ class PrayerLiveActivity {
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.android);
+
+  static bool get enabledByDefault =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   static bool get supportsActions =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;

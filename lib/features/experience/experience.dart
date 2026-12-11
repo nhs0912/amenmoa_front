@@ -24,6 +24,7 @@ import 'prayer_page_color.dart';
 import 'prayer_record.dart';
 import 'prayer_timer.dart';
 import 'prayer_timer_journal.dart';
+import 'prayer_timer_session.dart';
 import 'prayer_timer_topic.dart';
 
 export 'prayer_record.dart';
@@ -160,7 +161,7 @@ class PrayerStore extends ChangeNotifier {
   FeedNameDisplay feedNameDisplay = FeedNameDisplay.userName;
   PrayerTimerMode prayerTimerMode = PrayerTimerMode.countUp;
   int prayerTimerGoalMinutes = defaultPrayerTimerGoal;
-  bool prayerLiveActivity = false;
+  bool prayerLiveActivity = PrayerLiveActivity.enabledByDefault;
   PrayerDayBasis prayerDayBasis = PrayerDayBasis.device;
   String currentRegion = '';
   int dailyPrayerGoalMinutes = 0;
@@ -179,7 +180,7 @@ class PrayerStore extends ChangeNotifier {
           .map((row) => PrayerEntry.fromJson(row as Map<String, dynamic>))
           .toList();
 
-  Future<void> load() async {
+  Future<void> load({void Function(PrayerTimerDraft)? onResumeTimer}) async {
     try {
       final p = await SharedPreferences.getInstance();
       if (_recordRepository == null) entries = _readDeviceEntries(p);
@@ -201,7 +202,9 @@ class PrayerStore extends ChangeNotifier {
       prayerTimerGoalMinutes = goal != null && goal >= 1 && goal <= 180
           ? goal
           : defaultPrayerTimerGoal;
-      prayerLiveActivity = p.getBool(_key('prayerLiveActivity')) ?? false;
+      prayerLiveActivity =
+          p.getBool(_key('prayerLiveActivity')) ??
+          PrayerLiveActivity.enabledByDefault;
       prayerDayBasis =
           p.getString(_key('prayerDayBasis')) == PrayerDayBasis.korea.name
           ? PrayerDayBasis.korea
@@ -213,6 +216,22 @@ class PrayerStore extends ChangeNotifier {
           : 0;
     } catch (_) {
       error = '저장한 정보를 불러오지 못했어요. 다시 실행해 주세요.';
+    }
+    if (browserPrayerTimerId case final id? when onResumeTimer != null) {
+      try {
+        final drafts = await _timerJournal.load();
+        final now = DateTime.now();
+        final draft = drafts
+            .where((draft) => draft.entry.id == id && draft.canResumeAt(now))
+            .firstOrNull;
+        if (!_disposed && draft != null) {
+          onResumeTimer(draft);
+        } else if (!_disposed) {
+          browserPrayerTimerId = null;
+        }
+      } on Object {
+        // The next launch can retry a temporarily unavailable device store.
+      }
     }
     loaded = true;
     _notify();
@@ -829,6 +848,7 @@ class TimerPage extends StatefulWidget {
     this.onViewRecords,
     this.onActivityChanged,
     this.roomGoalMinutes,
+    this.restoredTimer,
   });
   final PrayerStore store;
   final String title, kind, body;
@@ -838,6 +858,7 @@ class TimerPage extends StatefulWidget {
   final VoidCallback? onSaved, onViewRecords;
   final ValueChanged<bool>? onActivityChanged;
   final int? roomGoalMinutes;
+  final PrayerTimerDraft? restoredTimer;
   @override
   State<TimerPage> createState() => _TimerPageState();
 }
@@ -867,6 +888,8 @@ class _TimerPageState extends State<TimerPage>
   DateTime? _goalCompletedAt;
   Timer? _autoFinish;
 
+  bool get _canResumeInBrowser => kIsWeb && widget.onActivityChanged == null;
+
   PrayerEntry _entry(DateTime date) => PrayerEntry(
     id,
     widget.title,
@@ -893,7 +916,12 @@ class _TimerPageState extends State<TimerPage>
       PrayerTimerDraft(
         entry: _entry(now),
         goalAt: end,
-        goalSeconds: end == null ? null : clock.goal?.inSeconds,
+        goalSeconds: clock.goal?.inSeconds,
+        accumulatedMilliseconds: _canResumeInBrowser
+            ? clock.accumulated.inMilliseconds
+            : null,
+        runningSince: _canResumeInBrowser ? clock.runningSince : null,
+        body: _canResumeInBrowser ? widget.body : '',
       ),
     );
     final backupFailed = !stored;
@@ -947,24 +975,35 @@ class _TimerPageState extends State<TimerPage>
     super.initState();
     setPrayerPageColor(active: true);
     final store = widget.store;
+    final restored = widget.restoredTimer;
+    final goal = switch ((restored, widget.roomGoalMinutes)) {
+      (PrayerTimerDraft(:final goalSeconds?), _) => Duration(
+        seconds: goalSeconds,
+      ),
+      (PrayerTimerDraft(), _) => null,
+      (null, final minutes?) => Duration(minutes: minutes),
+      (null, null) when store.prayerTimerMode == PrayerTimerMode.countDown =>
+        Duration(minutes: store.prayerTimerGoalMinutes),
+      _ => null,
+    };
     clock = PrayerTimerClock(
-      goal: switch (widget.roomGoalMinutes) {
-        final minutes? => Duration(minutes: minutes),
-        null when store.prayerTimerMode == PrayerTimerMode.countDown =>
-          Duration(minutes: store.prayerTimerGoalMinutes),
-        _ => null,
-      },
+      goal: goal,
       idleLimit:
           widget.roomGoalMinutes == null &&
-              store.prayerTimerMode == PrayerTimerMode.countUp &&
+              goal == null &&
               (kIsWeb || PrayerLiveActivity.supportsActions)
           ? const Duration(minutes: 30)
           : null,
       now: widget.now,
+      accumulated: Duration(
+        milliseconds: restored?.accumulatedMilliseconds ?? 0,
+      ),
+      runningSince: restored?.runningSince,
     );
-    _startedAt = clock.now;
-    id = _newRecordId(_startedAt);
-    clock.resume();
+    _startedAt = restored?.entry.startedAt ?? clock.now;
+    id = restored?.entry.id ?? _newRecordId(_startedAt);
+    if (restored == null) clock.resume();
+    if (_canResumeInBrowser) browserPrayerTimerId = id;
     store.beginTimer(id);
     unawaited(_checkpoint(force: true));
     if (store.prayerLiveActivity && PrayerLiveActivity.supportsPlatform) {
@@ -1072,7 +1111,12 @@ class _TimerPageState extends State<TimerPage>
       PrayerTimerDraft(entry: entry, finished: true),
     );
     final saved = await store.add(entry);
-    if (saved) await store.clearTimer(id);
+    if (saved) {
+      if (_canResumeInBrowser && browserPrayerTimerId == id) {
+        browserPrayerTimerId = null;
+      }
+      await store.clearTimer(id);
+    }
     if (!mounted) return;
     if (!saved) {
       setState(() {
