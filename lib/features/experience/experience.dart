@@ -2368,6 +2368,7 @@ class _SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<_SettingsPage> {
   bool _signingOut = false;
+  bool _requestingWithdrawal = false;
 
   Future<void> _editRegion() async {
     var region = widget.store.currentRegion;
@@ -2413,7 +2414,7 @@ class _SettingsPageState extends State<_SettingsPage> {
 
   Future<void> _confirmWithdrawal() async {
     final withdraw = widget.onRequestWithdrawal;
-    if (_signingOut || withdraw == null) return;
+    if (_signingOut || _requestingWithdrawal || withdraw == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -2436,8 +2437,9 @@ class _SettingsPageState extends State<_SettingsPage> {
         ],
       ),
     );
-    if (!mounted || confirmed != true || _signingOut) return;
-    setState(() => _signingOut = true);
+    if (!mounted || confirmed != true || _signingOut || _requestingWithdrawal)
+      return;
+    setState(() => _requestingWithdrawal = true);
     try {
       await withdraw();
     } on AuthFailure catch (error) {
@@ -2446,7 +2448,7 @@ class _SettingsPageState extends State<_SettingsPage> {
             .showSnackBar(SnackBar(content: UiText(error.message)));
       }
     } finally {
-      if (mounted) setState(() => _signingOut = false);
+      if (mounted) setState(() => _requestingWithdrawal = false);
     }
   }
 
@@ -2633,17 +2635,21 @@ class _SettingsPageState extends State<_SettingsPage> {
             if (widget.onSignOut != null) ...[
               const SizedBox(height: 24),
               OutlinedButton.icon(
-                onPressed: _signingOut ? null : _signOut,
+                onPressed: _signingOut || _requestingWithdrawal
+                    ? null
+                    : _signOut,
                 icon: const Icon(Icons.logout),
-                label: UiText(_signingOut ? '처리 중' : '로그아웃'),
+                label: UiText(_signingOut ? '로그아웃 중' : '로그아웃'),
               ),
               if (widget.onRequestWithdrawal != null)
                 TextButton(
-                  onPressed: _signingOut ? null : _confirmWithdrawal,
+                  onPressed: _signingOut || _requestingWithdrawal
+                      ? null
+                      : _confirmWithdrawal,
                   style: TextButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.error,
                   ),
-                  child: const UiText('회원 탈퇴'),
+                  child: UiText(_requestingWithdrawal ? '처리 중' : '회원 탈퇴'),
                 ),
             ],
           ],
