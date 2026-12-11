@@ -64,6 +64,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(320, 460));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final store = PrayerStore();
+    var now = DateTime.utc(2026, 12, 11);
     final body = List.filled(20, '오늘도 가족과 이웃이 평안하기를 기도합니다.').join('\n');
     const lastLine = '마지막 기도 문장입니다.';
     await tester.pumpWidget(
@@ -72,6 +73,7 @@ void main() {
           store: store,
           title: '오늘의 기도',
           body: '$body\n$lastLine',
+          now: () => now,
           kind: '개인 기도',
         ),
       ),
@@ -79,15 +81,20 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(Scrollable), findsNothing);
     expect(find.text('기도 마치기').hitTestable(), findsOneWidget);
+    expect(find.text('화면 유지').hitTestable(), findsOneWidget);
+    expect(find.text('어두운 모드').hitTestable(), findsOneWidget);
+    expect(find.text('꺼짐'), findsNWidgets(2));
     await tester.tap(find.text('전체 보기'));
     await tester.pump();
 
     final nextPage = find.byWidgetPredicate(
       (widget) => widget is IconButton && widget.tooltip == '다음 페이지',
     );
-    final dimMode = find.byWidgetPredicate(
-      (widget) => widget is IconButton && widget.tooltip == '어두운 모드',
-    );
+    expect(find.text('기도 상세'), findsOneWidget);
+    now = now.add(const Duration(seconds: 7));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('00:07').hitTestable(), findsOneWidget);
+    final dimMode = find.widgetWithText(FilterChip, '어두운 모드');
     var pageTurns = 0;
     while (tester.widget<IconButton>(nextPage).onPressed != null &&
         pageTurns < 20) {
@@ -104,7 +111,8 @@ void main() {
     await tester.pump();
     expect(find.textContaining(lastLine), findsNothing);
     expect(find.text('기도 중'), findsOneWidget);
-    expect(tester.widget<IconButton>(dimMode).isSelected, isTrue);
+    expect(tester.widget<FilterChip>(dimMode).selected, isTrue);
+    expect(find.text('켜짐'), findsOneWidget);
     await tester.tap(dimMode);
     await tester.pump();
     expect(find.text('오늘의 기도'), findsOneWidget);

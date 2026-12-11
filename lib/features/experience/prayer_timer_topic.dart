@@ -19,101 +19,139 @@ class PrayerTimerTopic extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final compact = constraints.maxHeight < 182;
+      final compact = constraints.maxHeight < 170;
       final titleStyle = DefaultTextStyle.of(context).style.copyWith(
         color: const Color(0xFFF6FAEC),
-        fontSize: compact ? 18 : 23,
+        fontSize: compact ? 18 : 22,
         fontWeight: FontWeight.w700,
-        height: 1.22,
+        height: 1.25,
       );
       const bodyStyle = TextStyle(
         color: Color(0xFFD1DED5),
         fontSize: 14,
         height: 1.38,
       );
+      const horizontalInset = 14.0;
+      final verticalInset = compact ? 8.0 : 12.0;
       final scaler = MediaQuery.textScalerOf(context);
+      final titleLineHeight = scaler.scale(titleStyle.fontSize!) * 1.25;
+      final actionHeight = scaler.scale(13) * 1.3 + 8;
+      final maxWidth = max(1.0, constraints.maxWidth - 2 * horizontalInset);
       final titleLines =
-          constraints.maxHeight <
-              max(84.0, scaler.scale(compact ? 18 : 23) * 2.44 + 20)
-          ? 1
-          : 2;
-      const inset = 14.0;
-      const readButtonWidth = 78.0;
-      final direction = Directionality.of(context);
-      final titlePainter =
-          TextPainter(
-            text: TextSpan(text: title, style: titleStyle),
-            textDirection: direction,
-            textScaler: scaler,
-            maxLines: titleLines,
-          )..layout(
-            maxWidth: max(
-              1.0,
-              constraints.maxWidth - 2 * inset - readButtonWidth,
-            ),
-          );
-      final canRead = body.isNotEmpty || titlePainter.didExceedMaxLines;
-      final titleHeight = titlePainter.height;
-      titlePainter.dispose();
+          ((constraints.maxHeight - 2 * verticalInset - actionHeight) /
+                  titleLineHeight)
+              .floor()
+              .clamp(1, compact ? 2 : 3);
+      final painter = TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        locale: Localizations.maybeLocaleOf(context),
+        maxLines: 1,
+      );
+      // Keep Korean words together when they fit on a fresh line.
+      final lines = <String>[];
+      var line = '';
+      for (final word in title.trim().split(RegExp(r'\s+'))) {
+        final next = line.isEmpty ? word : '$line $word';
+        painter.text = TextSpan(text: next, style: titleStyle);
+        painter.layout(maxWidth: maxWidth);
+        if (line.isNotEmpty && painter.didExceedMaxLines) {
+          lines.add(line);
+          line = word;
+        } else {
+          line = next;
+        }
+      }
+      lines.add(line);
+      final wrappedTitle = lines.join('\n');
+      painter
+        ..maxLines = titleLines
+        ..text = TextSpan(text: wrappedTitle, style: titleStyle)
+        ..layout(maxWidth: maxWidth);
+      final canRead = body.isNotEmpty || painter.didExceedMaxLines;
       final remaining =
-          constraints.maxHeight - 2 * inset - max(48.0, titleHeight);
+          constraints.maxHeight -
+          2 * verticalInset -
+          painter.height -
+          (canRead ? actionHeight : 0);
+      painter.dispose();
       final previewLines = min(
         4,
-        ((remaining - 6) / (scaler.scale(14) * 1.38)).floor(),
+        ((remaining - 5) / (scaler.scale(14) * 1.38)).floor(),
+      );
+      final border = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFF426756)),
       );
 
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xFF214D40),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFF426756)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: inset, vertical: 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: titleStyle,
-                        maxLines: titleLines,
-                        overflow: TextOverflow.ellipsis,
+      return Material(
+        color: const Color(0xFF214D40),
+        shape: border,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canRead ? onRead : null,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalInset,
+              vertical: verticalInset,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      wrappedTitle,
+                      semanticsLabel: title,
+                      style: titleStyle,
+                      maxLines: titleLines,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                if (body.isNotEmpty && previewLines > 0) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    body,
+                    style: bodyStyle,
+                    maxLines: previewLines,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                if (canRead)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            UiText(
+                              '전체 보기',
+                              style: TextStyle(
+                                color: Color(0xFFD9E8AF),
+                                fontSize: 13,
+                                height: 1.3,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(width: 3),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 16,
+                              color: Color(0xFFD9E8AF),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  if (canRead)
-                    SizedBox(
-                      width: readButtonWidth,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFFD9E8AF),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                        onPressed: onRead,
-                        child: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: UiText('전체 보기'),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              if (body.isNotEmpty && previewLines > 0) ...[
-                const SizedBox(height: 6),
-                Text(
-                  body,
-                  style: bodyStyle,
-                  maxLines: previewLines,
-                  overflow: TextOverflow.ellipsis,
-                ),
               ],
-            ],
+            ),
           ),
         ),
       );

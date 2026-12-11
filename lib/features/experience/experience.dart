@@ -1134,35 +1134,41 @@ class _TimerPageState extends State<TimerPage>
             icon: const BackButtonIcon(),
             onPressed: finishing ? null : _back,
           ),
-          title: _readingTopic
-              ? Text(clockLabel(clock.displaySeconds))
-              : _dimScreen
-              ? null
-              : UiText(
-                  widget.kind,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          surfaceTintColor: Colors.transparent,
+          title: UiText(
+            _readingTopic ? '기도 상세' : widget.kind,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           actions: [
-            IconButton(
-              tooltip: AppCopy.text(context, '화면 유지'),
-              isSelected: _keepScreenOn,
-              selectedIcon: Icon(Icons.light_mode, color: accent),
-              icon: const Icon(Icons.light_mode_outlined),
-              onPressed: _changingScreenOption
-                  ? null
-                  : () => unawaited(_setKeepScreenOn(!_keepScreenOn)),
-            ),
-            IconButton(
-              tooltip: AppCopy.text(context, '어두운 모드'),
-              isSelected: _dimScreen,
-              selectedIcon: Icon(Icons.dark_mode, color: accent),
-              icon: const Icon(Icons.dark_mode_outlined),
-              onPressed: () => setState(() {
-                _dimScreen = !_dimScreen;
-                _readingTopic = false;
-              }),
-            ),
+            if (_readingTopic)
+              Container(
+                margin: const EdgeInsetsDirectional.only(end: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF214D40),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF527763)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.timer_outlined, size: 17),
+                    const SizedBox(width: 6),
+                    Text(
+                      clockLabel(clock.displaySeconds),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
         body: SafeArea(
@@ -1175,6 +1181,38 @@ class _TimerPageState extends State<TimerPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildTimerToggle(
+                            label: '화면 유지',
+                            selected: _keepScreenOn,
+                            changing: _changingScreenOption,
+                            foreground: foreground,
+                            accent: accent,
+                            onSelected: (enabled) =>
+                                unawaited(_setKeepScreenOn(enabled)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildTimerToggle(
+                            label: '어두운 모드',
+                            selected: _dimScreen,
+                            foreground: foreground,
+                            accent: accent,
+                            onSelected: (enabled) {
+                              setState(() {
+                                _dimScreen = enabled;
+                                _readingTopic = false;
+                              });
+                              setPrayerPageColor(active: true, dimmed: enabled);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
                     Expanded(
                       child: _readingTopic
                           ? PrayerTimerTopicReader(
@@ -1232,6 +1270,65 @@ class _TimerPageState extends State<TimerPage>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildTimerToggle({
+    required String label,
+    required bool selected,
+    required Color foreground,
+    required Color accent,
+    required ValueChanged<bool> onSelected,
+    bool changing = false,
+  }) {
+    final labelColor = selected
+        ? (_dimScreen ? const Color(0xFF070E0B) : forest)
+        : foreground;
+    return FilterChip(
+      selected: selected,
+      showCheckmark: false,
+      backgroundColor: _dimScreen
+          ? const Color(0xFF121C17)
+          : const Color(0xFF214D40),
+      selectedColor: accent,
+      disabledColor: _dimScreen
+          ? const Color(0xFF121C17)
+          : const Color(0xFF214D40),
+      side: BorderSide(color: selected ? accent : const Color(0xFF527763)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      labelPadding: const EdgeInsetsDirectional.only(start: 5, end: 4),
+      avatar: Icon(
+        selected ? Icons.toggle_on : Icons.toggle_off_outlined,
+        color: labelColor,
+        size: 22,
+      ),
+      label: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: UiText(
+              label,
+              style: TextStyle(
+                color: labelColor,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          UiText(
+            changing
+                ? '변경 중'
+                : selected
+                ? '켜짐'
+                : '꺼짐',
+            style: TextStyle(color: labelColor, fontSize: 11),
+          ),
+        ],
+      ),
+      onSelected: changing ? null : onSelected,
     );
   }
 

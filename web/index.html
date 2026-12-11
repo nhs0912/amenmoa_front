@@ -174,6 +174,10 @@
       .guide-arrow { transform: rotate(180deg); }
     }
     html[data-prayer-timer], html[data-prayer-timer] body { background-color: #163F34; }
+    html[data-prayer-dimmed], html[data-prayer-dimmed] body {
+      background-color: #070E0B;
+      color-scheme: dark;
+    }
   </style>
   <script>
     // Flutter replaces the viewport tag when it mounts the web view.
@@ -211,9 +215,12 @@
     window.amenmoaSetPrayerTabTitle = (label) => {
       document.title = label ? `${label} · 아멘모아` : '아멘모아 · AmenMoa';
     };
-    window.amenmoaSetPageColor = (active) => {
+    window.amenmoaSetPageColor = (active, dimmed) => {
+      const dark = active && dimmed;
       document.documentElement.toggleAttribute('data-prayer-timer', active);
-      document.querySelector('meta[name="theme-color"]').content = active ? '#163F34' : '#FAFBF6';
+      document.documentElement.toggleAttribute('data-prayer-dimmed', dark);
+      document.querySelector('meta[name="theme-color"]').content =
+        dark ? '#070E0B' : active ? '#163F34' : '#FAFBF6';
     };
   </script>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
