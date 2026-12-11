@@ -972,8 +972,9 @@ class _TimerPageState extends State<TimerPage>
     if (finishing ||
         completed != null ||
         next < 0 ||
-        next >= widget.basket.length)
+        next >= widget.basket.length) {
       return;
+    }
     final elapsed = clock.elapsed;
     setState(() {
       _basketElapsed[_basketIndex] += elapsed - _basketSwitchedAt;
@@ -1421,6 +1422,9 @@ class _TimerPageState extends State<TimerPage>
                       ),
                     Expanded(
                       child: GestureDetector(
+                        behavior: _inBasket
+                            ? HitTestBehavior.opaque
+                            : HitTestBehavior.deferToChild,
                         onHorizontalDragStart: _inBasket
                             ? (_) => _basketDrag = 0
                             : null,
@@ -1429,8 +1433,9 @@ class _TimerPageState extends State<TimerPage>
                             : null,
                         onHorizontalDragEnd: _inBasket
                             ? (_) {
-                                if (_basketDrag.abs() >= 42)
+                                if (_basketDrag.abs() >= 42) {
                                   _moveBasket(_basketDrag < 0 ? 1 : -1);
+                                }
                               }
                             : null,
                         child: _readingTopic

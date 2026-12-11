@@ -120,6 +120,56 @@ void main() {
     store.dispose();
   });
 
+  testWidgets('basket keeps time separately when revisiting a request', (
+    tester,
+  ) async {
+    final store = PrayerStore();
+    var now = DateTime.utc(2026, 12, 11);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => openPage(
+                context,
+                TimerPage(
+                  store: store,
+                  title: '첫 기도',
+                  kind: '기도바구니',
+                  now: () => now,
+                  basket: const [
+                    (id: '31', title: '첫 기도', body: '첫 내용', author: 'friend'),
+                    (id: '32', title: '둘째 기도', body: '둘째 내용', author: 'friend'),
+                  ],
+                ),
+              ),
+              child: const Text('시작'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('시작'));
+    await tester.pumpAndSettle();
+    now = now.add(const Duration(seconds: 10));
+    await tester.tap(find.byTooltip('다음 기도제목'));
+    await tester.pump();
+    expect(find.text('둘째 기도'), findsOneWidget);
+    expect(find.text('00:00'), findsOneWidget);
+    now = now.add(const Duration(seconds: 20));
+    await tester.tap(find.byTooltip('이전 기도제목'));
+    await tester.pump();
+    expect(find.text('00:10'), findsOneWidget);
+    now = now.add(const Duration(seconds: 5));
+    await tester.tap(find.text('기도 마치기'));
+    await tester.pumpAndSettle();
+    expect(
+      {for (final entry in store.entries) entry.topicId: entry.seconds},
+      {'31': 15, '32': 20},
+    );
+    store.dispose();
+  });
+
   testWidgets('finishing prayer saves the time without asking for a memo', (
     tester,
   ) async {
