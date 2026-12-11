@@ -82,7 +82,12 @@ void main() {
     await tester.tap(find.text('전체 보기'));
     await tester.pump();
 
-    final nextPage = find.byTooltip('다음 페이지');
+    final nextPage = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == '다음 페이지',
+    );
+    final dimMode = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == '어두운 모드',
+    );
     var pageTurns = 0;
     while (tester.widget<IconButton>(nextPage).onPressed != null &&
         pageTurns < 20) {
@@ -95,15 +100,12 @@ void main() {
     expect(find.byType(Scrollable), findsNothing);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('어두운 모드'));
+    await tester.tap(dimMode);
     await tester.pump();
     expect(find.textContaining(lastLine), findsNothing);
     expect(find.text('기도 중'), findsOneWidget);
-    expect(
-      tester.widget<IconButton>(find.byTooltip('어두운 모드')).isSelected,
-      isTrue,
-    );
-    await tester.tap(find.byTooltip('어두운 모드'));
+    expect(tester.widget<IconButton>(dimMode).isSelected, isTrue);
+    await tester.tap(dimMode);
     await tester.pump();
     expect(find.text('오늘의 기도'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
