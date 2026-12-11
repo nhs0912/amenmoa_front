@@ -1112,7 +1112,7 @@ class _TimerPageState extends State<TimerPage>
 
   @override
   Widget build(BuildContext context) {
-    final background = _dimScreen ? const Color(0xFF070E0B) : forest;
+    final background = _dimScreen ? Colors.black : forest;
     final foreground = _dimScreen ? const Color(0xFF91A99A) : Colors.white;
     final accent = _dimScreen
         ? const Color(0xFF789483)
@@ -1282,7 +1282,7 @@ class _TimerPageState extends State<TimerPage>
     bool changing = false,
   }) {
     final labelColor = selected
-        ? (_dimScreen ? const Color(0xFF070E0B) : forest)
+        ? (_dimScreen ? Colors.black : forest)
         : foreground;
     final surface = _dimScreen
         ? const Color(0xFF121C17)
