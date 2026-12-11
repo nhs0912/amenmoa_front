@@ -2555,6 +2555,7 @@ class _SettingsPageState extends State<_SettingsPage> {
               children: [
                 const AppLanguagePicker(),
                 DropdownButtonFormField<FeedNameDisplay>(
+                  isExpanded: true,
                   initialValue: widget.store.feedNameDisplay,
                   decoration: InputDecoration(
                     labelText: AppCopy.text(context, '피드에 표시할 이름'),
@@ -2563,7 +2564,11 @@ class _SettingsPageState extends State<_SettingsPage> {
                     for (final display in FeedNameDisplay.values)
                       DropdownMenuItem(
                         value: display,
-                        child: UiText(display.label),
+                        child: UiText(
+                          display.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: (display) {
@@ -2685,6 +2690,7 @@ class _SettingsPageState extends State<_SettingsPage> {
                 if (widget.store.prayerTimerMode ==
                     PrayerTimerMode.countDown) ...[
                   DropdownButtonFormField<int>(
+                    isExpanded: true,
                     decoration: InputDecoration(
                       labelText: AppCopy.text(context, '목표 시간'),
                     ),
