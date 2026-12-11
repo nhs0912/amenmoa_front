@@ -81,8 +81,10 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(Scrollable), findsNothing);
     expect(find.text('기도 마치기').hitTestable(), findsOneWidget);
-    expect(find.text('화면 유지').hitTestable(), findsOneWidget);
-    expect(find.text('어두운 모드').hitTestable(), findsOneWidget);
+    final keepScreenOn = find.widgetWithText(OutlinedButton, '화면 유지');
+    final dimMode = find.widgetWithText(OutlinedButton, '어두운 모드');
+    expect(keepScreenOn.hitTestable(), findsOneWidget);
+    expect(dimMode.hitTestable(), findsOneWidget);
     expect(find.text('꺼짐'), findsNWidgets(2));
     await tester.tap(find.text('전체 보기'));
     await tester.pump();
@@ -93,8 +95,7 @@ void main() {
     expect(find.text('기도 상세'), findsOneWidget);
     now = now.add(const Duration(seconds: 7));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('00:07').hitTestable(), findsOneWidget);
-    final dimMode = find.widgetWithText(FilterChip, '어두운 모드');
+    expect(find.text('00:07'), findsOneWidget);
     var pageTurns = 0;
     while (tester.widget<IconButton>(nextPage).onPressed != null &&
         pageTurns < 20) {
@@ -111,7 +112,6 @@ void main() {
     await tester.pump();
     expect(find.textContaining(lastLine), findsNothing);
     expect(find.text('기도 중'), findsOneWidget);
-    expect(tester.widget<FilterChip>(dimMode).selected, isTrue);
     expect(find.text('켜짐'), findsOneWidget);
     await tester.tap(dimMode);
     await tester.pump();

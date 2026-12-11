@@ -1284,51 +1284,57 @@ class _TimerPageState extends State<TimerPage>
     final labelColor = selected
         ? (_dimScreen ? const Color(0xFF070E0B) : forest)
         : foreground;
-    return FilterChip(
-      selected: selected,
-      showCheckmark: false,
-      backgroundColor: _dimScreen
-          ? const Color(0xFF121C17)
-          : const Color(0xFF214D40),
-      selectedColor: accent,
-      disabledColor: _dimScreen
-          ? const Color(0xFF121C17)
-          : const Color(0xFF214D40),
-      side: BorderSide(color: selected ? accent : const Color(0xFF527763)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      labelPadding: const EdgeInsetsDirectional.only(start: 5, end: 4),
-      avatar: Icon(
-        selected ? Icons.toggle_on : Icons.toggle_off_outlined,
-        color: labelColor,
-        size: 22,
-      ),
-      label: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: UiText(
-              label,
-              style: TextStyle(
-                color: labelColor,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+    final surface = _dimScreen
+        ? const Color(0xFF121C17)
+        : const Color(0xFF214D40);
+    return Semantics(
+      toggled: selected,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: labelColor,
+          backgroundColor: selected ? accent : surface,
+          disabledBackgroundColor: surface,
+          side: BorderSide(color: selected ? accent : const Color(0xFF527763)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        ),
+        onPressed: changing ? null : () => onSelected(!selected),
+        child: Row(
+          children: [
+            Icon(
+              selected ? Icons.toggle_on : Icons.toggle_off_outlined,
+              size: 22,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  UiText(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  UiText(
+                    changing
+                        ? '변경 중'
+                        : selected
+                        ? '켜짐'
+                        : '꺼짐',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ],
               ),
             ),
-          ),
-          UiText(
-            changing
-                ? '변경 중'
-                : selected
-                ? '켜짐'
-                : '꺼짐',
-            style: TextStyle(color: labelColor, fontSize: 11),
-          ),
-        ],
+          ],
+        ),
       ),
-      onSelected: changing ? null : onSelected,
     );
   }
 
