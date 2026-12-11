@@ -88,7 +88,8 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         if (!mounted ||
             _signingOut ||
             error is! AuthFailure ||
-            error.message != '소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.') {
+            (error is! WithdrawalPendingFailure &&
+                error.message != '소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.')) {
           return;
         }
         if (_session == null) {
@@ -134,6 +135,8 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       session = await widget.sessionRepository.restoreSession().timeout(
         const Duration(seconds: 10),
       );
+    } on WithdrawalPendingFailure catch (failure) {
+      error = failure.message;
     } catch (_) {
       error = '로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.';
     }
@@ -337,6 +340,32 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _requestWithdrawal(
+    SupabaseEmailAuthRepository repository,
+  ) async {
+    final session = _session;
+    if (_signingOut || session == null) {
+      throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
+    }
+    setState(() => _signingOut = true);
+    _sessionVersion++;
+    try {
+      await repository.requestWithdrawal(session.userId);
+      try {
+        await repository.signOut();
+      } finally {
+        if (mounted) {
+          _showSignedOut('탈퇴를 요청했어요. 요청 후 7일이 지나면 계정과 데이터가 삭제됩니다.');
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _signingOut = false);
+        _scheduleSessionCheck();
+      }
+    }
+  }
+
   void _openEmailPage({required bool signUp}) {
     Navigator.of(context).push(
       emailAuthRoute(
@@ -426,6 +455,12 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
                 repository is SupabaseEmailAuthRepository &&
                 repository.isLinked('email')
             ? AccountConnections(repository: repository)
+            : null,
+        onRequestWithdrawal:
+            _session != null &&
+                repository is SupabaseEmailAuthRepository &&
+                repository.supportsWithdrawal
+            ? () => _requestWithdrawal(repository)
             : null,
         contactEmailSetting:
             _session != null &&

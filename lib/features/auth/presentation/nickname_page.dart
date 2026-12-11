@@ -64,7 +64,7 @@ class _NicknamePageState extends State<NicknamePage> {
           widget.availabilityChecker.isConfigured);
 
   InputDecoration _nicknameDecoration() => availabilityInputDecoration(
-    labelText: 'User name',
+    labelText: 'User name (ID)',
     hintText: '고유한 User name',
     helperText: '2~20자로 입력해 주세요.',
     state: _availability.status == NicknameCheckStatus.checking
@@ -352,6 +352,9 @@ class _NicknamePageState extends State<NicknamePage> {
                           autofillHints: const [AutofillHints.nickname],
                           autocorrect: false,
                           decoration: _nicknameDecoration().copyWith(
+                            prefixText: '@',
+                            helperMaxLines: 2,
+                            floatingLabelBehavior: FloatingLabelBehavior.always,
                             helperText: '다른 사용자와 중복되지 않는 고유한 이름입니다.',
                           ),
                           autovalidateMode: AutovalidateMode.onUserInteraction,

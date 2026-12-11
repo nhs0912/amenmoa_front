@@ -13,6 +13,18 @@ const englishCopy = <String, String>{
   "{provider} 연결됨": "{provider} connected",
   "{provider} 계정 연결": "Connect {provider}",
   "{provider}로 계속하기": "Continue with {provider}",
+  "기존 이메일 계정이 있습니다. 다른 이메일 주소를 입력해 주세요.": "An account already uses this email address. Enter a different email address.",
+  "이메일을 확인하거나 저장하지 못했어요. 다시 시도해 주세요.":
+      "Couldn’t check or save this email address. Try again.",
+  "회원 탈퇴": "Delete account",
+  "탈퇴 요청": "Request deletion",
+  "처리 중": "Processing…",
+  "탈퇴를 요청하면 바로 로그아웃돼요. 계정과 데이터는 7일 동안 보관되며, 이후 영구 삭제돼요.": "You’ll be signed out immediately. Your account and data will be kept for 7 days, then permanently deleted.",
+  "탈퇴를 요청했어요. 요청 후 7일이 지나면 계정과 데이터가 삭제됩니다.":
+      "Deletion requested. Your account and data will be deleted after 7 days.",
+  "탈퇴를 요청한 계정이에요. 요청 후 7일이 지나면 계정과 데이터가 삭제됩니다.": "Deletion was requested for this account. Your account and data will be deleted after 7 days.",
+  "탈퇴 요청을 완료하지 못했어요. 다시 시도해 주세요.":
+      "Couldn’t submit the deletion request. Try again.",
   "연락처 이메일": "Contact email",
   "이메일 주소 추가": "Add an email address",
   "이메일을 저장하지 못했어요. 다시 시도해 주세요.": "Couldn’t save your email. Please try again.",

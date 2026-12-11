@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../auth/domain/session_repository.dart';
 import '../../app/localization/app_language.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../prayer_feed/feed_member_page.dart';
@@ -2234,6 +2235,7 @@ class ProfileScreen extends StatelessWidget {
     this.onEditNickname,
     this.socialButtons,
     this.contactEmailSetting,
+    this.onRequestWithdrawal,
     this.onEditSpringPassword,
     this.authenticated = false,
     this.signingOut = false,
@@ -2247,6 +2249,7 @@ class ProfileScreen extends StatelessWidget {
   final VoidCallback? onEditNickname;
   final Widget? socialButtons;
   final Widget? contactEmailSetting;
+  final Future<void> Function()? onRequestWithdrawal;
   final VoidCallback? onEditSpringPassword;
   String get _displayName => accountName ?? nickname ?? store.name;
   final bool authenticated;
@@ -2264,6 +2267,7 @@ class ProfileScreen extends StatelessWidget {
           onSignOut: authenticated ? onExitToLogin : null,
           onEditProfile: authenticated ? onEditNickname : null,
           contactEmailSetting: contactEmailSetting,
+          onRequestWithdrawal: onRequestWithdrawal,
         ),
       ),
     ),
@@ -2349,12 +2353,14 @@ class _SettingsPage extends StatefulWidget {
     this.onSignOut,
     this.onEditProfile,
     this.contactEmailSetting,
+    this.onRequestWithdrawal,
   });
 
   final PrayerStore store;
   final Future<void> Function()? onSignOut;
   final VoidCallback? onEditProfile;
   final Widget? contactEmailSetting;
+  final Future<void> Function()? onRequestWithdrawal;
 
   @override
   State<_SettingsPage> createState() => _SettingsPageState();
@@ -2400,6 +2406,45 @@ class _SettingsPageState extends State<_SettingsPage> {
     setState(() => _signingOut = true);
     try {
       await signOut();
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
+
+  Future<void> _confirmWithdrawal() async {
+    final withdraw = widget.onRequestWithdrawal;
+    if (_signingOut || withdraw == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const UiText('회원 탈퇴'),
+        content: const UiText(
+          '탈퇴를 요청하면 바로 로그아웃돼요. 계정과 데이터는 7일 동안 보관되며, 이후 영구 삭제돼요.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const UiText('취소'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const UiText('탈퇴 요청'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      await withdraw();
+    } on AuthFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: UiText(error.message)));
+      }
     } finally {
       if (mounted) setState(() => _signingOut = false);
     }
@@ -2590,8 +2635,16 @@ class _SettingsPageState extends State<_SettingsPage> {
               OutlinedButton.icon(
                 onPressed: _signingOut ? null : _signOut,
                 icon: const Icon(Icons.logout),
-                label: UiText(_signingOut ? '로그아웃 중' : '로그아웃'),
+                label: UiText(_signingOut ? '처리 중' : '로그아웃'),
               ),
+              if (widget.onRequestWithdrawal != null)
+                TextButton(
+                  onPressed: _signingOut ? null : _confirmWithdrawal,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  child: const UiText('회원 탈퇴'),
+                ),
             ],
           ],
         ),

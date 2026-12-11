@@ -27,6 +27,10 @@ class SupabasePasswordLoginApi {
         .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 12));
     final body = _readJson(response.bodyBytes);
+    if (response.statusCode == 410 &&
+        body?['code'] == 'ACCOUNT_WITHDRAWAL_PENDING') {
+      throw const WithdrawalPendingFailure();
+    }
     if (response.statusCode != 200) {
       throw AuthFailure(switch ((response.statusCode, body?['code'])) {
         (401, _) => '이메일 또는 비밀번호가 올바르지 않아요.',

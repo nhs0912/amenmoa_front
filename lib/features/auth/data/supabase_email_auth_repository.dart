@@ -78,35 +78,59 @@ class SupabaseEmailAuthRepository
         user?.appMetadata['provider'] == provider;
   }
 
-  // Keep contact info separate from the verified email used for authentication.
-  static const _contactEmailKey = 'contact_email';
+  bool get supportsWithdrawal => nicknameApi != null;
+
+  ({String userId, String? email})? _serverContactEmail;
 
   String? contactEmail(String userId) {
     final user = client.auth.currentUser;
     if (user == null || user.id != userId) return null;
-    final saved = user.userMetadata?[_contactEmailKey];
+    if (_serverContactEmail?.userId == userId &&
+        _serverContactEmail?.email != null) {
+      return _serverContactEmail!.email;
+    }
+    // Old app versions saved contact information here. Validate it on the next save.
+    final saved = user.userMetadata?['contact_email'];
     if (saved is String && saved.isNotEmpty) return saved;
     return user.email?.isNotEmpty == true ? user.email : null;
   }
 
   Future<void> saveContactEmail(String userId, String email) async {
-    final normalized = email.trim();
+    final normalized = email.trim().toLowerCase();
     final validation = validateEmail(normalized);
     if (validation != null) throw AuthFailure(validation);
     final generation = _logoutGeneration;
+    final api = nicknameApi;
+    if (api == null) {
+      throw const AuthFailure('이메일을 확인하거나 저장하지 못했어요. 다시 시도해 주세요.');
+    }
     try {
       final session = await _nicknameSession(generation);
       if (session.user.id != userId || isLinked('email')) {
         throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
       }
-      final response = await client.auth
-          .updateUser(UserAttributes(data: {_contactEmailKey: normalized}))
-          .timeout(_requestTimeout);
+      await api.saveContactEmail(session.accessToken, normalized);
       _requireCurrentGeneration(generation);
-      if (response.user?.id != userId ||
-          response.user?.userMetadata?[_contactEmailKey] != normalized) {
-        throw const AuthFailure('이메일을 저장하지 못했어요. 다시 시도해 주세요.');
+      _nicknameRevision++;
+      _serverContactEmail = (userId: userId, email: normalized);
+    } catch (error) {
+      throw _failureFor(error);
+    }
+  }
+
+  Future<void> requestWithdrawal(String userId) async {
+    final generation = _logoutGeneration;
+    final api = nicknameApi;
+    if (api == null) {
+      throw const AuthFailure('탈퇴 요청을 완료하지 못했어요. 다시 시도해 주세요.');
+    }
+    try {
+      final session = await _nicknameSession(generation);
+      if (session.user.id != userId) {
+        throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
       }
+      await api.requestWithdrawal(session.accessToken);
+      _requireCurrentGeneration(generation);
     } catch (error) {
       throw _failureFor(error);
     }
@@ -134,6 +158,7 @@ class SupabaseEmailAuthRepository
           _allowSessionEvents = false;
           _logoutGeneration++;
           _serverNickname = null;
+          _serverContactEmail = null;
           return null;
         }
         final session = state.session;
@@ -182,6 +207,8 @@ class SupabaseEmailAuthRepository
         return null;
       }
       return await _acceptSession(session, user);
+    } on WithdrawalPendingFailure {
+      rethrow;
     } on AuthException catch (error) {
       if (generation != _logoutGeneration) return null;
       if (_isInvalidSession(error)) {
@@ -311,7 +338,13 @@ class SupabaseEmailAuthRepository
   }) async {
     final generation = _logoutGeneration;
     final sessionWithUser = session.copyWith(user: user);
-    await _readServerNickname(sessionWithUser, generation);
+    try {
+      await _readServerNickname(sessionWithUser, generation);
+    } on WithdrawalPendingFailure {
+      _requireCurrentGeneration(generation);
+      await _clearLocalSession();
+      rethrow;
+    }
     _requireCurrentGeneration(generation);
     final result = _toAppSession(
       sessionWithUser,
@@ -352,6 +385,9 @@ class SupabaseEmailAuthRepository
         nickname: profile.nickname,
         name: profile.name,
       );
+      _serverContactEmail = (userId: userId, email: profile.contactEmail);
+    } on WithdrawalPendingFailure {
+      rethrow;
     } catch (_) {
       // A temporary profile failure keeps the Supabase session and the last
       // nickname this API confirmed for the same user.
@@ -515,6 +551,7 @@ class SupabaseEmailAuthRepository
     _logoutGeneration++;
     _allowSessionEvents = false;
     _serverNickname = null;
+    _serverContactEmail = null;
     storage.suspendWrites();
     try {
       // GoTrue removes the in-memory session before requesting revocation.

@@ -25,60 +25,75 @@ class _SocialContactEmailTileState extends State<SocialContactEmailTile> {
   Future<void> _edit(String? currentEmail) async {
     final formKey = GlobalKey<FormState>();
     var email = currentEmail ?? '';
-    final value = await showDialog<String>(
+    String? saveError;
+    await showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        void submit() {
-          if (formKey.currentState?.validate() == true) {
-            Navigator.of(dialogContext).pop(email.trim());
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) {
+          Future<void> submit() async {
+            if (_saving || formKey.currentState?.validate() != true) return;
+            setState(() => _saving = true);
+            updateDialog(() => saveError = null);
+            try {
+              await widget.repository.saveContactEmail(widget.userId, email);
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+            } on AuthFailure catch (error) {
+              if (dialogContext.mounted) {
+                updateDialog(() => saveError = error.message);
+              }
+            } finally {
+              if (mounted) setState(() => _saving = false);
+              if (dialogContext.mounted) updateDialog(() {});
+            }
           }
-        }
 
-        return AlertDialog(
-          title: const UiText('연락처 이메일'),
-          content: Form(
-            key: formKey,
-            child: TextFormField(
-              initialValue: email,
-              autofocus: true,
-              maxLength: 254,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              decoration: InputDecoration(
-                labelText: AppCopy.text(dialogContext, '이메일'),
+          return AlertDialog(
+            scrollable: true,
+            title: const UiText('연락처 이메일'),
+            content: Form(
+              key: formKey,
+              child: TextFormField(
+                initialValue: email,
+                autofocus: true,
+                enabled: !_saving,
+                maxLength: 254,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: AppCopy.text(context, '이메일'),
+                  errorText: saveError == null
+                      ? null
+                      : AppCopy.text(context, saveError!),
+                  errorMaxLines: 3,
+                ),
+                onChanged: (value) {
+                  email = value;
+                  if (saveError != null) updateDialog(() => saveError = null);
+                },
+                onFieldSubmitted: (_) => submit(),
+                validator: (value) {
+                  final error = validateEmail(value);
+                  return error == null ? null : AppCopy.text(context, error);
+                },
               ),
-              onChanged: (value) => email = value,
-              onFieldSubmitted: (_) => submit(),
-              validator: (value) {
-                final error = validateEmail(value);
-                return error == null
+            ),
+            actions: [
+              TextButton(
+                onPressed: _saving
                     ? null
-                    : AppCopy.text(dialogContext, error);
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const UiText('취소'),
-            ),
-            FilledButton(onPressed: submit, child: const UiText('저장')),
-          ],
-        );
-      },
+                    : () => Navigator.of(dialogContext).pop(),
+                child: const UiText('취소'),
+              ),
+              FilledButton(
+                onPressed: _saving ? null : submit,
+                child: UiText(_saving ? '저장 중' : '저장'),
+              ),
+            ],
+          );
+        },
+      ),
     );
-    if (value == null || value == currentEmail || !mounted) return;
-    setState(() => _saving = true);
-    try {
-      await widget.repository.saveContactEmail(widget.userId, value);
-    } on AuthFailure catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: UiText(error.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
   }
 
   @override

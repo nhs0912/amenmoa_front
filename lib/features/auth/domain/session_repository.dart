@@ -138,3 +138,8 @@ extension EmailAuthVerificationPolicy on EmailAuthRepository {
       ? (this as EmailVerificationPolicy).emailVerificationMethod
       : EmailVerificationMethod.code;
 }
+
+class WithdrawalPendingFailure extends AuthFailure {
+  const WithdrawalPendingFailure()
+    : super('탈퇴를 요청한 계정이에요. 요청 후 7일이 지나면 계정과 데이터가 삭제됩니다.');
+}

@@ -18,7 +18,7 @@ class SupabaseNicknameApi {
       'POST',
       '/api/v1/users/nickname-availability',
       token,
-      nickname: nickname,
+      body: {'nickname': nickname},
     );
     if (response.statusCode != 200) return NicknameAvailability.unavailable;
     return switch (_readBody(response)?['available']) {
@@ -28,15 +28,17 @@ class SupabaseNicknameApi {
     };
   }
 
-  Future<({String? nickname, String? name})> readProfile(
+  Future<({String? nickname, String? name, String? contactEmail})> readProfile(
     String token,
     String userId,
   ) async {
     final response = await _request('GET', '/api/v1/me', token);
+    _checkWithdrawal(response);
     if (response.statusCode != 200) throw _profileUnavailable;
     return (
       nickname: _profileNickname(response, userId),
       name: _readBody(response)?['name'] as String?,
+      contactEmail: _readBody(response)?['contactEmail'] as String?,
     );
   }
 
@@ -45,7 +47,7 @@ class SupabaseNicknameApi {
       'PUT',
       '/api/v1/me/nickname',
       token,
-      nickname: nickname,
+      body: {'nickname': nickname},
     );
     if (response.statusCode == 409 &&
         _readBody(response)?['code'] == 'NICKNAME_TAKEN') {
@@ -60,19 +62,52 @@ class SupabaseNicknameApi {
     return _profileNickname(response, userId) ?? (throw _profileUnavailable);
   }
 
+  Future<void> saveContactEmail(String token, String email) async {
+    final response = await _request(
+      'PUT',
+      '/api/v1/me/contact-email',
+      token,
+      body: {'email': email},
+    );
+    _checkWithdrawal(response);
+    if (response.statusCode == 204) return;
+    if (response.statusCode == 409 &&
+        _readBody(response)?['code'] == 'EMAIL_TAKEN') {
+      throw const AuthFailure('기존 이메일 계정이 있습니다. 다른 이메일 주소를 입력해 주세요.');
+    }
+    if (response.statusCode == 400) {
+      throw const AuthFailure('이메일 주소를 확인해 주세요.');
+    }
+    throw const AuthFailure('이메일을 확인하거나 저장하지 못했어요. 다시 시도해 주세요.');
+  }
+
+  Future<void> requestWithdrawal(String token) async {
+    final response = await _request('POST', '/api/v1/me/withdrawal', token);
+    if (response.statusCode != 204) {
+      throw const AuthFailure('탈퇴 요청을 완료하지 못했어요. 다시 시도해 주세요.');
+    }
+  }
+
+  static void _checkWithdrawal(http.Response response) {
+    if (response.statusCode == 410 &&
+        _readBody(response)?['code'] == 'ACCOUNT_WITHDRAWAL_PENDING') {
+      throw const WithdrawalPendingFailure();
+    }
+  }
+
   Future<http.Response> _request(
     String method,
     String path,
     String token, {
-    String? nickname,
+    Map<String, String>? body,
   }) async {
     final request = http.Request(method, origin.resolve(path))
       ..followRedirects = false
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json';
-    if (nickname != null) {
+    if (body != null) {
       request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode({'nickname': nickname});
+      request.body = jsonEncode(body);
     }
     return _client
         .send(request)
