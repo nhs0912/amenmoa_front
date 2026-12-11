@@ -9,6 +9,7 @@ import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
 import '../data/supabase_email_auth_repository.dart';
 import 'social_buttons.dart';
+import '../../prayer_feed/profile_photo.dart';
 import 'email_auth_route.dart';
 import 'social_contact_email.dart';
 import '../domain/email_availability.dart';
@@ -295,13 +296,17 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     _scheduleSessionCheck();
   }
 
-  void _openNicknameEditor() {
+  Future<void> _openNicknameEditor() async {
     final current = _session;
     if (current == null) return;
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (pageContext) => NicknamePage(
           editing: true,
+          profilePhoto: switch (_feedRepository) {
+            final feed? => ProfilePhotoButton(repository: feed, size: 84),
+            null => null,
+          },
           initialNickname: current.nickname,
           initialName: current.name,
           availabilityChecker: _identityChecker,

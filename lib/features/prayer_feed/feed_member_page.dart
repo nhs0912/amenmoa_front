@@ -365,10 +365,12 @@ class OwnFeedProfile extends StatefulWidget {
     required this.repository,
     required this.store,
     required this.nameDisplay,
+    this.onEdit,
   });
   final PrayerFeedRepository repository;
   final PrayerStore store;
   final FeedNameDisplay nameDisplay;
+  final VoidCallback? onEdit;
 
   @override
   State<OwnFeedProfile> createState() => _OwnFeedProfileState();
@@ -409,21 +411,85 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 8,
+          Row(
             children: [
-              FeedConnectionButton(
-                list: ConnectionList.followers,
-                count: member.followers,
-                onPressed: () => _connections(member, ConnectionList.followers),
+              if (member.privateProfile) ...[
+                Icon(
+                  Icons.lock_outline,
+                  size: 19,
+                  semanticLabel: AppCopy.text(context, '비공개 계정'),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  '@${member.userName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
               ),
-              FeedConnectionButton(
-                list: ConnectionList.following,
-                count: member.following,
-                onPressed: () => _connections(member, ConnectionList.following),
+              IconButton(
+                tooltip: AppCopy.text(context, '프로필 편집'),
+                onPressed: widget.onEdit,
+                icon: const Icon(Icons.edit_outlined),
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ProfilePhotoButton(repository: widget.repository, size: 76),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      member.name ?? member.userName,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ProfileStat(
+                            label: '기도문',
+                            count: member.topicCount,
+                          ),
+                        ),
+                        Expanded(
+                          child: _ProfileStat(
+                            label: '팔로워',
+                            count: member.followers,
+                            onTap: () =>
+                                _connections(member, ConnectionList.followers),
+                          ),
+                        ),
+                        Expanded(
+                          child: _ProfileStat(
+                            label: '팔로잉',
+                            count: member.following,
+                            onTap: () =>
+                                _connections(member, ConnectionList.following),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: widget.onEdit,
+            child: const UiText('프로필 편집'),
+          ),
+          const SizedBox(height: 20),
           Row(
             children: [
               Expanded(child: uiHeading('내 기도제목')),
@@ -436,7 +502,10 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
                     ),
                   );
                   if (mounted && saved == true) {
-                    setState(() => _postsRevision++);
+                    setState(() {
+                      _postsRevision++;
+                      _member = widget.repository.loadMember(null);
+                    });
                   }
                 },
                 child: const UiText('기도제목 쓰기'),
@@ -452,6 +521,32 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
         ],
       );
     },
+  );
+}
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({required this.label, required this.count, this.onTap});
+  final String label;
+  final int? count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(10),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            count?.toString() ?? '–',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          UiText(label, style: Theme.of(context).textTheme.labelMedium),
+        ],
+      ),
+    ),
   );
 }
 

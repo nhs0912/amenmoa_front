@@ -14,7 +14,8 @@ import '../prayer_feed/feed_member_page.dart';
 import '../prayer_feed/group_invitation_list.dart';
 import '../prayer_feed/prayer_feed.dart';
 import '../prayer_feed/prayer_rooms.dart';
-import '../prayer_feed/profile_photo.dart';
+import '../prayer_feed/profile_search_privacy.dart';
+import '../prayer_topics/data/prayer_topic_repository.dart';
 
 import 'prayer_page_color.dart';
 import 'prayer_record.dart';
@@ -1158,39 +1159,62 @@ class _TimerPageState extends State<TimerPage>
                   ),
                   SizedBox(height: sectionGap),
                   Center(
-                    child: Container(
-                      width: compactHeight ? 236 : 270,
-                      padding: EdgeInsets.symmetric(
-                        vertical: compactHeight ? 34 : 50,
-                        horizontal: 16,
-                      ),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFF839C72)),
-                      ),
-                      child: Column(
+                    child: SizedBox.square(
+                      dimension: compactHeight ? 236 : 270,
+                      child: Stack(
+                        fit: StackFit.expand,
                         children: [
-                          UiText(
-                            clock.goal == null ? '나의 기도 시간' : '남은 기도 시간',
-                            style: const TextStyle(color: Colors.white70),
+                          CircularProgressIndicator(
+                            value: clock.goal != null
+                                ? (clock.elapsed.inMilliseconds /
+                                          clock.goal!.inMilliseconds)
+                                      .clamp(0.0, 1.0)
+                                : 0.0,
+                            backgroundColor: const Color(0xFF517660),
+                            color: const Color(0xFFD9E8AF),
+                            strokeWidth: 6,
+                            strokeCap: StrokeCap.round,
+                            semanticsLabel: AppCopy.text(context, '목표 기도 진행률'),
                           ),
-                          const SizedBox(height: 20),
-                          FittedBox(
-                            child: Text(
-                              clockLabel(clock.displaySeconds),
-                              style: TextStyle(
-                                fontSize: compactHeight ? 54 : 64,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                          Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  UiText(
+                                    clock.goal == null
+                                        ? '나의 기도 시간'
+                                        : '남은 기도 시간',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  FittedBox(
+                                    child: Text(
+                                      clockLabel(clock.displaySeconds),
+                                      style: TextStyle(
+                                        fontSize: compactHeight ? 54 : 64,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  UiText(
+                                    clock.goalReached
+                                        ? '목표 시간 완료'
+                                        : (clock.running ? '기도 중' : '잠시 쉬는 중'),
+                                    style: const TextStyle(
+                                      color: Color(0xFFD9E8AF),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          UiText(
-                            clock.goalReached
-                                ? '목표 시간 완료'
-                                : (clock.running ? '기도 중' : '잠시 쉬는 중'),
-                            style: const TextStyle(color: Color(0xFFD9E8AF)),
                           ),
                         ],
                       ),
@@ -2223,7 +2247,7 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
   );
 }
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     required this.store,
@@ -2246,119 +2270,162 @@ class ProfileScreen extends StatelessWidget {
   final String? accountName;
   final String? nickname;
   final PrayerFeedRepository? feedRepository;
-  final VoidCallback? onEditNickname;
+  final Future<void> Function()? onEditNickname;
   final Widget? socialButtons;
   final Widget? contactEmailSetting;
   final Future<void> Function()? onRequestWithdrawal;
   final VoidCallback? onEditSpringPassword;
-  String get _displayName => accountName ?? nickname ?? store.name;
   final bool authenticated;
   final bool signingOut;
+
   @override
-  Widget build(BuildContext context) => PageBody(
-    title: '내 프로필',
-    titleAction: TextButton.icon(
-      icon: const Icon(Icons.settings_outlined),
-      label: const UiText('설정'),
-      onPressed: () => openPage(
-        context,
-        _SettingsPage(
-          store: store,
-          onSignOut: authenticated ? onExitToLogin : null,
-          onEditProfile: authenticated ? onEditNickname : null,
-          contactEmailSetting: contactEmailSetting,
-          onRequestWithdrawal: onRequestWithdrawal,
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  int _profileRevision = 0;
+
+  Future<void> _openSettings() async {
+    final repository = widget.feedRepository;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => _SettingsPage(
+          store: widget.store,
+          onSignOut: widget.authenticated ? widget.onExitToLogin : null,
+          contactEmailSetting: widget.contactEmailSetting,
+          onRequestWithdrawal: widget.onRequestWithdrawal,
+          privacySetting: repository is ApiPrayerTopicRepository
+              ? ProfileSearchPrivacy(repository: repository)
+              : null,
         ),
       ),
-    ),
-    children: [
-      Paper(
-        child: Row(
-          children: [
-            if (feedRepository case final repository?)
-              ProfilePhotoButton(repository: repository)
-            else
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: sage,
-                child: Text(
-                  _displayName.isEmpty ? '나' : _displayName.characters.first,
+    );
+    if (mounted) setState(() => _profileRevision++);
+  }
+
+  Future<void> _editProfile() async {
+    await widget.onEditNickname?.call();
+    if (mounted) setState(() => _profileRevision++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileScreen(
+      :store,
+      :onExitToLogin,
+      :accountEmail,
+      :accountName,
+      :nickname,
+      :feedRepository,
+      :onEditNickname,
+      :socialButtons,
+      :onEditSpringPassword,
+      :authenticated,
+      :signingOut,
+    ) = widget;
+    final displayName = accountName ?? nickname ?? store.name;
+    return PageBody(
+      title: '내 프로필',
+      titleAction: TextButton.icon(
+        icon: const Icon(Icons.settings_outlined),
+        label: const UiText('설정'),
+        onPressed: _openSettings,
+      ),
+      children: [
+        if (feedRepository == null)
+          Paper(
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: sage,
+                  child: Text(
+                    displayName.isEmpty ? '나' : displayName.characters.first,
+                  ),
                 ),
-              ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  heading(_displayName),
-                  if (authenticated && nickname != null) note('@$nickname'),
-                  note(authenticated ? (accountEmail ?? '소셜 계정') : '기기 저장 프로필'),
-                ],
-              ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      heading(displayName),
+                      if (authenticated && nickname != null) note('@$nickname'),
+                      note(
+                        authenticated ? (accountEmail ?? '소셜 계정') : '기기 저장 프로필',
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: authenticated ? '프로필 수정' : '프로필 편집',
+                  onPressed: authenticated
+                      ? (onEditNickname == null ? null : _editProfile)
+                      : () async {
+                          final value = await textDialog(
+                            context,
+                            '프로필 편집',
+                            '이름',
+                          );
+                          if (value != null) {
+                            store.name = value;
+                            await store.save();
+                          }
+                        },
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: authenticated ? '프로필 수정' : '프로필 편집',
-              onPressed: authenticated
-                  ? onEditNickname
-                  : () async {
-                      final value = await textDialog(context, '프로필 편집', '이름');
-                      if (value != null) {
-                        store.name = value;
-                        await store.save();
-                      }
-                    },
-              icon: const Icon(Icons.edit_outlined),
-            ),
-          ],
+          ),
+        if (feedRepository case final repository?)
+          OwnFeedProfile(
+            key: ValueKey(_profileRevision),
+            onEdit: onEditNickname == null ? null : _editProfile,
+            repository: repository,
+            store: store,
+            nameDisplay: store.feedNameDisplay,
+          )
+        else ...[
+          uiHeading('내 기도제목'),
+          uiNote('로그인하면 내가 올린 기도제목을 볼 수 있어요.'),
+        ],
+        ?socialButtons,
+        if (onEditSpringPassword != null)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.lock_outline),
+            title: const UiText('이메일 로그인 비밀번호'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: signingOut ? null : onEditSpringPassword,
+          ),
+        if (!authenticated && onExitToLogin != null)
+          OutlinedButton.icon(
+            onPressed: onExitToLogin,
+            icon: const Icon(Icons.login),
+            label: const UiText('로그인 화면으로'),
+          ),
+        Paper(
+          color: sage,
+          child: Text(
+            authenticated ? '기도 기록은 계정에 저장돼요. 같은 계정으로 로그인하면 다른 기기에서도 볼 수 있어요.' : '아멘모아 · 기기 저장 모드\n\n둘러보기 중에 작성한 기록은 이 기기에 저장돼요. 계정으로 저장하려면 로그인해 주세요.',
+          ),
         ),
-      ),
-      if (feedRepository case final repository?)
-        OwnFeedProfile(
-          repository: repository,
-          store: store,
-          nameDisplay: store.feedNameDisplay,
-        )
-      else ...[
-        uiHeading('내 기도제목'),
-        uiNote('로그인하면 내가 올린 기도제목을 볼 수 있어요.'),
       ],
-      ?socialButtons,
-      if (onEditSpringPassword != null)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.lock_outline),
-          title: const UiText('이메일 로그인 비밀번호'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: signingOut ? null : onEditSpringPassword,
-        ),
-      if (!authenticated && onExitToLogin != null)
-        OutlinedButton.icon(
-          onPressed: onExitToLogin,
-          icon: const Icon(Icons.login),
-          label: const UiText('로그인 화면으로'),
-        ),
-      Paper(
-        color: sage,
-        child: Text(
-          authenticated ? '기도 기록은 계정에 저장돼요. 같은 계정으로 로그인하면 다른 기기에서도 볼 수 있어요.' : '아멘모아 · 기기 저장 모드\n\n둘러보기 중에 작성한 기록은 이 기기에 저장돼요. 계정으로 저장하려면 로그인해 주세요.',
-        ),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 class _SettingsPage extends StatefulWidget {
   const _SettingsPage({
     required this.store,
     this.onSignOut,
-    this.onEditProfile,
+    this.privacySetting,
     this.contactEmailSetting,
     this.onRequestWithdrawal,
   });
 
   final PrayerStore store;
   final Future<void> Function()? onSignOut;
-  final VoidCallback? onEditProfile;
+  final Widget? privacySetting;
   final Widget? contactEmailSetting;
   final Future<void> Function()? onRequestWithdrawal;
 
@@ -2470,12 +2537,7 @@ class _SettingsPageState extends State<_SettingsPage> {
             const AppLanguagePicker(),
             ?widget.contactEmailSetting,
             const SizedBox(height: 12),
-            if (widget.onEditProfile != null)
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const UiText('User name 및 Name 변경'),
-                onTap: widget.onEditProfile,
-              ),
+            ?widget.privacySetting,
             DropdownButtonFormField<FeedNameDisplay>(
               initialValue: widget.store.feedNameDisplay,
               decoration: InputDecoration(

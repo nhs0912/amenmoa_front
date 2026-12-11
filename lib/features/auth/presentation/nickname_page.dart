@@ -25,6 +25,7 @@ class NicknamePage extends StatefulWidget {
     required this.onSignOut,
     this.signingOut = false,
     this.editing = false,
+    this.profilePhoto,
     this.availabilityChecker = const UnconfiguredNicknameAvailabilityChecker(),
   });
 
@@ -36,6 +37,7 @@ class NicknamePage extends StatefulWidget {
   final VoidCallback onSignOut;
   final bool signingOut;
   final bool editing;
+  final Widget? profilePhoto;
   final NicknameAvailabilityChecker availabilityChecker;
 
   @override
@@ -257,7 +259,7 @@ class _NicknamePageState extends State<NicknamePage> {
     final busy = _saving || widget.signingOut;
     return Scaffold(
       key: const ValueKey('nickname-screen'),
-      appBar: widget.editing ? AppBar(title: const UiText('프로필 수정')) : null,
+      appBar: widget.editing ? AppBar(title: const UiText('프로필 편집')) : null,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: Center(
@@ -272,25 +274,33 @@ class _NicknamePageState extends State<NicknamePage> {
                 keyboardVisible ? 24 : 36,
               ),
               children: [
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: BrandLogo(size: 64),
-                ),
-                const SizedBox(height: 28),
-                const UiText(
-                  '어떻게 불러드릴까요?',
-                  style: TextStyle(
-                    color: AppTheme.seedColor,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    height: 1.4,
+                if (widget.editing) ...[
+                  if (widget.profilePhoto case final photo?)
+                    Center(child: photo),
+                  const SizedBox(height: 12),
+                  if (widget.profilePhoto != null)
+                    const Center(child: UiText('사진을 눌러 프로필 사진을 바꿀 수 있어요.')),
+                ] else ...[
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: BrandLogo(size: 64),
                   ),
-                ),
-                const SizedBox(height: 12),
-                const UiText(
-                  '아멘모아에서 사용할 이름을 알려 주세요.',
-                  style: TextStyle(color: Color(0xFF6C7E74), height: 1.7),
-                ),
+                  const SizedBox(height: 28),
+                  const UiText(
+                    '어떻게 불러드릴까요?',
+                    style: TextStyle(
+                      color: AppTheme.seedColor,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const UiText(
+                    '아멘모아에서 사용할 이름을 알려 주세요.',
+                    style: TextStyle(color: Color(0xFF6C7E74), height: 1.7),
+                  ),
+                ],
                 const SizedBox(height: 32),
                 Form(
                   key: _formKey,
@@ -321,7 +331,7 @@ class _NicknamePageState extends State<NicknamePage> {
                         TextFormField(
                           key: const ValueKey('nickname-input'),
                           controller: _nickname,
-                          autofocus: true,
+                          autofocus: !widget.editing,
                           enabled: !busy,
                           maxLines: 1,
                           maxLength: 20,
@@ -414,10 +424,11 @@ class _NicknamePageState extends State<NicknamePage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TextButton(
-                  onPressed: busy ? null : widget.onSignOut,
-                  child: Text(widget.signingOut ? '로그아웃하는 중' : '다른 계정으로 로그인'),
-                ),
+                if (!widget.editing)
+                  TextButton(
+                    onPressed: busy ? null : widget.onSignOut,
+                    child: Text(widget.signingOut ? '로그아웃하는 중' : '다른 계정으로 로그인'),
+                  ),
               ],
             ),
           ),

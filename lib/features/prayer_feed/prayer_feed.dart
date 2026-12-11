@@ -260,12 +260,15 @@ class FeedMember {
       mine = json['mine'] as bool,
       followed = json['followed'] as bool,
       followers = json['followers'] as int,
-      following = json['following'] as int;
+      following = json['following'] as int,
+      privateProfile = json['privateProfile'] == true,
+      topicCount = json['topicCount'] as int?;
 
   final String id, userName;
   final String? name, avatarVersion;
-  final bool mine, followed;
+  final bool mine, followed, privateProfile;
   final int followers, following;
+  final int? topicCount;
 }
 
 enum ConnectionList {

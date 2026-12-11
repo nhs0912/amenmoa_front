@@ -25,6 +25,16 @@ const englishCopy = <String, String>{
   "탈퇴를 요청한 계정이에요. 요청 후 7일이 지나면 계정과 데이터가 삭제됩니다.": "Deletion was requested for this account. Your account and data will be deleted after 7 days.",
   "탈퇴 요청을 완료하지 못했어요. 다시 시도해 주세요.":
       "Couldn’t submit the deletion request. Try again.",
+  "프로필 편집": "Edit profile",
+  "기도문": "Prayers",
+  "비공개 계정": "Private account",
+  "공개 계정": "Public account",
+  "계정 검색 공개 범위": "Profile search visibility",
+  "정확한 @User name으로만 검색할 수 있어요.":
+      "People can find you only with your exact @username.",
+  "이름 또는 User name으로 검색할 수 있어요.": "People can find you by name or username.",
+  "사진을 눌러 프로필 사진을 바꿀 수 있어요.": "Tap the photo to change it.",
+  "목표 기도 진행률": "Prayer goal progress",
   "연락처 이메일": "Contact email",
   "이메일 주소 추가": "Add an email address",
   "이메일을 저장하지 못했어요. 다시 시도해 주세요.": "Couldn’t save your email. Please try again.",

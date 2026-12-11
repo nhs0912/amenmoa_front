@@ -38,7 +38,7 @@ class AppShell extends StatefulWidget {
   final String? accountEmail;
   final String? accountNickname;
   final String? accountName;
-  final VoidCallback? onEditNickname;
+  final Future<void> Function()? onEditNickname;
   final Widget? socialButtons;
   final Widget? contactEmailSetting;
   final Future<void> Function()? onRequestWithdrawal;

@@ -47,9 +47,14 @@ Future<Uint8List?> pickProfilePhoto() async {
 }
 
 class ProfilePhotoButton extends StatefulWidget {
-  const ProfilePhotoButton({super.key, required this.repository});
+  const ProfilePhotoButton({
+    super.key,
+    required this.repository,
+    this.size = 56,
+  });
 
   final PrayerFeedRepository repository;
+  final double size;
 
   @override
   State<ProfilePhotoButton> createState() => _ProfilePhotoButtonState();
@@ -102,7 +107,7 @@ class _ProfilePhotoButtonState extends State<ProfilePhotoButton> {
                 repository: widget.repository,
                 memberId: member?.id,
                 version: member?.avatarVersion,
-                size: 56,
+                size: widget.size,
                 onTap: onTap,
               ),
               Positioned(

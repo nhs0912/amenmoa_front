@@ -407,6 +407,15 @@ class ApiPrayerTopicRepository
         as Map<String, dynamic>,
   );
 
+  Future<FeedMember> setProfilePrivacy(bool privateProfile) async =>
+      FeedMember.fromJson(
+        await _request(
+          'PUT',
+          '$_feed/members/me/privacy',
+          body: {'privateProfile': privateProfile},
+        ) as Map<String, dynamic>,
+      );
+
   @override
   Future<List<FeedMember>> searchFeedMembers(String query) async =>
       (await _request('GET', '$_feed/members/search', query: {'query': query})
