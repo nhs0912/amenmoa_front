@@ -304,18 +304,20 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => openPage(
-                context,
-                TimerPage(
-                  store: store,
-                  title: '감사',
-                  kind: '개인 기도',
-                  restoredTimer: draft,
-                  now: () => now,
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => openPage(
+                  context,
+                  TimerPage(
+                    store: store,
+                    title: '감사',
+                    kind: '개인 기도',
+                    restoredTimer: draft,
+                    now: () => now,
+                  ),
                 ),
+                child: const Text('복원'),
               ),
-              child: const Text('복원'),
             ),
           ),
         ),

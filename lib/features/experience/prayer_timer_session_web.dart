@@ -1,10 +1,17 @@
 import 'package:web/web.dart' as web;
 
 const _key = 'amenmoa.active-prayer';
+const _installedKey = 'amenmoa.installed-prayer';
+
+bool get _installed =>
+    web.window.matchMedia('(display-mode: standalone)').matches;
 
 String? get browserPrayerTimerId {
   try {
-    return web.window.sessionStorage.getItem(_key);
+    // An installed web app can be relaunched with a new browser session.
+    return _installed
+        ? web.window.localStorage.getItem(_installedKey)
+        : web.window.sessionStorage.getItem(_key);
   } on Object {
     return null;
   }
@@ -12,12 +19,17 @@ String? get browserPrayerTimerId {
 
 set browserPrayerTimerId(String? id) {
   try {
+    final installed = _installed;
+    final storage = installed
+        ? web.window.localStorage
+        : web.window.sessionStorage;
+    final key = installed ? _installedKey : _key;
     if (id == null) {
-      web.window.sessionStorage.removeItem(_key);
+      storage.removeItem(key);
     } else {
-      web.window.sessionStorage.setItem(_key, id);
+      storage.setItem(key, id);
     }
   } on Object {
-    // The timer still works if browser session storage is unavailable.
+    // The timer still works if browser storage is unavailable.
   }
 }
