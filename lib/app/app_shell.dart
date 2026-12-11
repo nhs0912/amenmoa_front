@@ -92,8 +92,9 @@ class _AppShellState extends State<AppShell> {
         onResumeTimer: showNotifications
             ? null
             : (draft) {
-                if (!mounted || ModalRoute.of(context)?.isCurrent != true)
+                if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
                   return;
+                }
                 final entry = draft.entry;
                 store.beginTimer(entry.id);
                 openPage(

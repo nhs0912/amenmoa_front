@@ -12,10 +12,10 @@ class PrayerTimerClock {
     this.goal,
     this.idleLimit,
     DateTime Function()? now,
-    Duration accumulated = Duration.zero,
+    Duration? accumulated,
     DateTime? runningSince,
   }) : _now = now ?? DateTime.now,
-       _accumulated = accumulated,
+       _accumulated = accumulated ?? Duration.zero,
        _startedAt = runningSince;
 
   final Duration? goal;
