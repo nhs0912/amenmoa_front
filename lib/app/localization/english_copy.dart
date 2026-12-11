@@ -348,6 +348,8 @@ const englishCopy = <String, String>{
   "아멘모아에서 사용할 이름을 알려 주세요.": "Tell us what to call you on AmenMoa.",
   "어떻게 불러드릴까요?": "What should we call you?",
   "고유한 User name": "Unique username",
+  "이름입니다.": "Your name.",
+  "다른 사용자와 중복되지 않는 고유한 이름입니다.": "A unique username that no other user can use.",
   "내 그룹": "My groups",
   "함께 기도하는 나의 공동체": "My prayer communities",
   "함께 기도하는 공동체": "A community that prays together",

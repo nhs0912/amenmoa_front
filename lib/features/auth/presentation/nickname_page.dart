@@ -307,6 +307,7 @@ class _NicknamePageState extends State<NicknamePage> {
                             autofillHints: const [AutofillHints.name],
                             decoration: const InputDecoration(
                               labelText: 'Name',
+                              helperText: '이름입니다.',
                             ),
                             validator: (value) {
                               final name = value?.trim() ?? '';
@@ -350,7 +351,9 @@ class _NicknamePageState extends State<NicknamePage> {
                           textCapitalization: TextCapitalization.none,
                           autofillHints: const [AutofillHints.nickname],
                           autocorrect: false,
-                          decoration: _nicknameDecoration(),
+                          decoration: _nicknameDecoration().copyWith(
+                            helperText: '다른 사용자와 중복되지 않는 고유한 이름입니다.',
+                          ),
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: validateNickname,
                           onFieldSubmitted: (_) => unawaited(_save()),
