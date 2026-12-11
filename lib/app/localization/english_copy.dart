@@ -114,12 +114,18 @@ const englishCopy = <String, String>{
   "기록하는 중": "Saving prayer…",
   "기록 저장 다시 시도": "Retry saving prayer",
   "화면 유지": "Keep screen on",
+  "어두운 모드": "Dim mode",
+  "기도 기록을 저장하지 못했어요.": "Couldn’t save your prayer.",
+  "나중에 기록 탭에서 다시 시도": "Retry later in Records",
+  "전체 보기": "Read all",
+  "이전 페이지": "Previous page",
+  "다음 페이지": "Next page",
   "잠금 화면에 기도 타이머 표시": "Show timer on lock screen",
-  "목표에 도달했어요. {seconds}초 뒤 자동으로 저장합니다.":
-      "Goal reached. Saving automatically in {seconds}s.",
+  "목표에 도달했어요.\n{seconds}초 뒤 자동으로 저장합니다.":
+      "Goal reached.\nSaving automatically in {seconds}s.",
   "기도 중에는 진행 시간을 임시 저장해요. 같은 기기에서 다시 열면 기록을 복구할 수 있어요.": "Your progress is backed up during prayer. Reopen AmenMoa on this device to recover your record.",
-  "아직 기도 중인가요? 30분이 지나 타이머를 잠시 멈췄어요.":
-      "Still praying? The timer paused after 30 minutes.",
+  "아직 기도 중인가요?\n30분이 지나 타이머를 잠시 멈췄어요.":
+      "Still praying?\nThe timer paused after 30 minutes.",
   "이 기기에 임시 저장하지 못했어요.": "Progress could not be backed up on this device.",
   "이 환경에서는 화면을 유지할 수 없어요.": "Screen wake lock is unavailable here.",
   "오늘의 기도에 마음을 모아요.": "Take a moment to pray.",

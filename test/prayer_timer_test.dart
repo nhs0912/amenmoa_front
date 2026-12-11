@@ -58,6 +58,58 @@ void main() {
     restored.dispose();
   });
 
+  testWidgets('a short timer screen can page through a prayer and dim', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 460));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final store = PrayerStore();
+    final body = List.filled(20, '오늘도 가족과 이웃이 평안하기를 기도합니다.').join('\n');
+    const lastLine = '마지막 기도 문장입니다.';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerPage(
+          store: store,
+          title: '오늘의 기도',
+          body: '$body\n$lastLine',
+          kind: '개인 기도',
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Scrollable), findsNothing);
+    expect(find.text('기도 마치기').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('전체 보기'));
+    await tester.pump();
+
+    final nextPage = find.byTooltip('다음 페이지');
+    var pageTurns = 0;
+    while (tester.widget<IconButton>(nextPage).onPressed != null &&
+        pageTurns < 20) {
+      await tester.tap(nextPage);
+      await tester.pump();
+      pageTurns++;
+    }
+    expect(pageTurns, greaterThan(0));
+    expect(find.textContaining(lastLine), findsOneWidget);
+    expect(find.byType(Scrollable), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('어두운 모드'));
+    await tester.pump();
+    expect(find.textContaining(lastLine), findsNothing);
+    expect(find.text('기도 중'), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(find.byTooltip('어두운 모드')).isSelected,
+      isTrue,
+    );
+    await tester.tap(find.byTooltip('어두운 모드'));
+    await tester.pump();
+    expect(find.text('오늘의 기도'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+  });
+
   testWidgets('finishing prayer saves the time without asking for a memo', (
     tester,
   ) async {
