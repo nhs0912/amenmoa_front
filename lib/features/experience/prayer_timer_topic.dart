@@ -37,11 +37,11 @@ class PrayerTimerTopic extends StatelessWidget {
       final titleLineHeight = scaler.scale(titleStyle.fontSize!) * 1.25;
       final actionHeight = scaler.scale(13) * 1.3 + 8;
       final maxWidth = max(1.0, constraints.maxWidth - 2 * horizontalInset);
-      final titleLines =
+      final availableTitleLines =
           ((constraints.maxHeight - 2 * verticalInset - actionHeight) /
                   titleLineHeight)
-              .floor()
-              .clamp(1, compact ? 2 : 3);
+              .floor();
+      final titleLines = max(1, min(availableTitleLines, compact ? 2 : 3));
       final painter = TextPainter(
         textDirection: Directionality.of(context),
         textScaler: scaler,
