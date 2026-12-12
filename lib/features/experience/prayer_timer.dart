@@ -9,14 +9,12 @@ const defaultPrayerTimerGoal = 10;
 /// Calculates elapsed time even when the browser or app stops delivering ticks.
 class PrayerTimerClock {
   PrayerTimerClock({
-    Duration? goal,
-    Duration? idleLimit,
+    this._goal,
+    this._idleLimit,
     DateTime Function()? now,
     Duration? accumulated,
     DateTime? runningSince,
-  }) : _goal = goal,
-       _idleLimit = idleLimit,
-       _now = now ?? DateTime.now,
+  }) : _now = now ?? DateTime.now,
        _accumulated = accumulated ?? Duration.zero,
        _startedAt = runningSince;
 
