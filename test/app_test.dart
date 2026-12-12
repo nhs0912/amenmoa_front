@@ -1,6 +1,5 @@
 import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/experience/experience.dart';
-import 'package:amenmoa_front/features/experience/prayer_record.dart';
 import 'package:amenmoa_front/features/prayer_feed/home_feed_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
