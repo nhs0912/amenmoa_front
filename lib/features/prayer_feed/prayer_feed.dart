@@ -326,7 +326,7 @@ abstract interface class PrayerFeedRepository {
     String? before,
     String? query,
   });
-  Future<void> publishTopic({
+  Future<FeedTopic> publishTopic({
     required String requestId,
     required String title,
     required String body,

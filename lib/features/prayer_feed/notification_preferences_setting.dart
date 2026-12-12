@@ -68,13 +68,8 @@ class _NotificationPreferencesSettingState
             value: preferences.groupInvite,
             onChanged: _busy
                 ? null
-                : (enabled) => _update(
-                    PrayerNotificationPreferences(
-                      groupInvite: enabled,
-                      comments: preferences.comments,
-                      roomStart: preferences.roomStart,
-                    ),
-                  ),
+                : (enabled) =>
+                      _update(preferences.copyWith(groupInvite: enabled)),
           ),
           const Divider(height: 1),
           SwitchListTile.adaptive(
@@ -84,13 +79,7 @@ class _NotificationPreferencesSettingState
             value: preferences.comments,
             onChanged: _busy
                 ? null
-                : (enabled) => _update(
-                    PrayerNotificationPreferences(
-                      groupInvite: preferences.groupInvite,
-                      comments: enabled,
-                      roomStart: preferences.roomStart,
-                    ),
-                  ),
+                : (enabled) => _update(preferences.copyWith(comments: enabled)),
           ),
           const Divider(height: 1),
           SwitchListTile.adaptive(
@@ -100,18 +89,36 @@ class _NotificationPreferencesSettingState
             value: preferences.roomStart,
             onChanged: _busy
                 ? null
-                : (enabled) => _update(
-                    PrayerNotificationPreferences(
-                      groupInvite: preferences.groupInvite,
-                      comments: preferences.comments,
-                      roomStart: enabled,
-                    ),
-                  ),
+                : (enabled) =>
+                      _update(preferences.copyWith(roomStart: enabled)),
+          ),
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const UiText('기도제목 태그'),
+            subtitle: const UiText('기도제목, 내용 또는 태그에서 내 @userName을 언급하면 알려드려요.'),
+            value: preferences.mentions,
+            onChanged: _busy
+                ? null
+                : (enabled) => _update(preferences.copyWith(mentions: enabled)),
+          ),
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const UiText('태그된 기도 요약'),
+            subtitle: const UiText(
+              '오전 6시(한국 시간)에 전날 태그된 기도의 참여 인원과 시간을 알려드려요.',
+            ),
+            value: preferences.mentionDigest,
+            onChanged: _busy
+                ? null
+                : (enabled) =>
+                      _update(preferences.copyWith(mentionDigest: enabled)),
           ),
         ],
         if (_busy) const LinearProgressIndicator(),
         if (_error case final error?) ...[
-          UiText(error),
+          UiErrorText(error),
           if (preferences == null)
             TextButton(onPressed: _update, child: const UiText('다시 시도')),
         ],

@@ -20,7 +20,7 @@ class MentionSuggestions extends StatefulWidget {
 }
 
 class _MentionSuggestionsState extends State<MentionSuggestions> {
-  static final _mention = RegExp(r'(?:^|\s)@([^@\s]*)$');
+  static final _mention = RegExp(r'(?:^|[\s,(])@([^@\s,]*)$');
   Future<List<FollowedPerson>>? _following;
 
   @override

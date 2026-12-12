@@ -53,7 +53,7 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_message(error))));
+            .showSnackBar(SnackBar(content: UiErrorText(_message(error))));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -88,7 +88,7 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_message(error))));
+            .showSnackBar(SnackBar(content: UiErrorText(_message(error))));
       }
     } finally {
       if (mounted) setState(() => _savingPhoto = false);
@@ -288,7 +288,7 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_message(error))));
+            .showSnackBar(SnackBar(content: UiErrorText(_message(error))));
       }
     } finally {
       if (mounted) setState(() => _updating.remove(member.id));
@@ -345,10 +345,13 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
         if (_loading)
           const LinearProgressIndicator()
         else if (_error case final message?) ...[
-          Text(message),
+          UiErrorText(message),
           TextButton(onPressed: _load, child: const UiText('다시 시도')),
         ] else if (_items.isEmpty)
-          Text('${_list.label} 목록이 비어 있어요.')
+          UiText(
+            '{list} 목록이 비어 있어요.',
+            values: {'list': AppCopy.text(context, _list.label)},
+          )
         else if (_cursor != null)
           TextButton(onPressed: _load, child: const UiText('더 보기')),
       ],
@@ -671,7 +674,13 @@ class _MemberTopicsState extends State<_MemberTopics> {
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: FilledButton.icon(
-                      onPressed: () => openTopicPrayer(context, store, post),
+                      onPressed: () => openTopicPrayer(
+                        context,
+                        store,
+                        post,
+                        repository: widget.repository,
+                        onPublished: (_) => _load(),
+                      ),
                       icon: const Icon(Icons.volunteer_activism_outlined),
                       label: const UiText('이 제목으로 기도하기'),
                     ),
@@ -684,7 +693,7 @@ class _MemberTopicsState extends State<_MemberTopics> {
       if (_loading)
         const LinearProgressIndicator()
       else if (_error case final error?) ...[
-        Text(error),
+        UiErrorText(error),
         TextButton(onPressed: _load, child: const UiText('다시 시도')),
       ] else if (_posts.isEmpty)
         uiNote('볼 수 있는 기도제목이 아직 없어요.')

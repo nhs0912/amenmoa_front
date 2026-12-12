@@ -9,9 +9,13 @@ import 'feed_member_page.dart';
 import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 
-String prayerTimeLabel(int seconds) {
+String prayerTimeLabel(int seconds, {bool english = false}) {
   final minutes = seconds ~/ 60;
   final remainder = seconds % 60;
+  if (english) {
+    if (minutes == 0) return '$remainder sec';
+    return remainder == 0 ? '$minutes min' : '$minutes min $remainder sec';
+  }
   if (minutes == 0) return '$remainder초';
   return remainder == 0 ? '$minutes분' : '$minutes분 $remainder초';
 }
@@ -218,7 +222,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
     if (_loading)
       const LinearProgressIndicator()
     else if (_error case final message?) ...[
-      UiText(message),
+      UiErrorText(message),
       TextButton(onPressed: _load, child: const UiText('다시 불러오기')),
     ] else if (_participants.isEmpty)
       UiText(

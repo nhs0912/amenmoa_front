@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:amenmoa_front/app/app_shell.dart';
+import 'package:amenmoa_front/features/experience/experience.dart'
+    show SetupPage;
 import 'package:amenmoa_front/features/experience/prayer_record.dart';
 import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
@@ -233,8 +235,15 @@ void main() {
               return {};
             }(),
             ('POST', feed) => () {
-              posts.add(jsonDecode(request.body) as Map);
-              return {};
+              final post = jsonDecode(request.body) as Map<String, dynamic>;
+              posts.add(post);
+              return {
+                ...post,
+                'id': '55',
+                'author': 'leader',
+                'mine': true,
+                'createdAt': '2026-12-09T00:00:00Z',
+              };
             }(),
             _ => fail('Unexpected request: ${request.method} ${request.url}'),
           };
@@ -425,8 +434,19 @@ void main() {
           expect(request.url.path, '/api/v1/prayer-feed');
           expect(request.headers['Authorization'], 'Bearer test-token');
           if (request.method == 'POST') {
-            posts.add(jsonDecode(request.body) as Map<String, dynamic>);
-            return http.Response('{}', 201);
+            final post = jsonDecode(request.body) as Map<String, dynamic>;
+            posts.add(post);
+            return http.Response(
+              jsonEncode({
+                ...post,
+                'id': 'post-${posts.length}',
+                'author': 'my-account',
+                'mine': true,
+                'createdAt': '2026-12-09T00:00:00Z',
+              }),
+              201,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
           }
           final source = request.url.queryParameters['source']!;
           sources.add(source);
@@ -442,6 +462,15 @@ void main() {
                   'visibility': 'FOLLOWERS',
                   'createdAt': '2026-12-09T00:00:00Z',
                 },
+                if (source == 'MINE')
+                  for (final (index, post) in posts.indexed)
+                    {
+                      ...post,
+                      'id': 'post-${index + 1}',
+                      'author': 'my-account',
+                      'mine': true,
+                      'createdAt': '2026-12-09T00:00:00Z',
+                    },
               ],
             }),
             200,
@@ -493,6 +522,38 @@ void main() {
       expect(posts.single['tags'], ['감사', '이웃', 'Grace']);
       expect(posts.single.containsKey('groupId'), isFalse);
       expect(sources, ['ALL', 'FOLLOWING', 'ALL']);
+      await tester.tap(find.widgetWithText(FilledButton, '기도 시작'));
+      await tester.pumpAndSettle();
+      expect(find.text('기도바구니'), findsOneWidget);
+      await tester.tap(find.text('기도제목 추가'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '바구니에서 만든 기도');
+      await tester.enterText(find.byType(TextFormField).at(1), '함께 기도할 내용');
+      await tester.enterText(find.byType(TextFormField).at(2), '@기도친구');
+      await tester.ensureVisible(find.text('기도제목 올리기'));
+      await tester.tap(find.text('기도제목 올리기'));
+      await tester.pumpAndSettle();
+      expect(posts.last['tags'], ['@기도친구']);
+      expect(
+        tester
+            .widget<CheckboxListTile>(
+              find.widgetWithText(CheckboxListTile, '바구니에서 만든 기도'),
+            )
+            .value,
+        isTrue,
+      );
+      expect(find.text('기도 순서 1'), findsOneWidget);
+      expect(find.text('바구니 기도 시작'), findsOneWidget);
+
+      Navigator.of(tester.element(find.byType(SetupPage))).pop();
+      await tester.pumpAndSettle();
+      expect(sources.last, 'MINE');
+      await tester.scrollUntilVisible(
+        find.text('바구니에서 만든 기도'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('바구니에서 만든 기도'), findsOneWidget);
     },
   );
 

@@ -202,7 +202,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   void _showChangeError(Object error) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
+        content: UiErrorText(
           error is PrayerTopicFailure
               ? error.message
               : '변경을 저장하지 못했어요. 다시 시도해 주세요.',
@@ -226,7 +226,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               : null;
           return ListTile(
             leading: Icon(icon, color: color),
-            title: Text(label, style: TextStyle(color: color)),
+            title: UiText(label, style: TextStyle(color: color)),
             onTap: () => Navigator.pop(sheetContext, value),
           );
         }
@@ -565,7 +565,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: UiErrorText(
               error is PrayerTopicFailure ? error.message : '팔로우를 변경하지 못했어요.',
             ),
           ),
@@ -576,10 +576,25 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     }
   }
 
+  void _basketTopicPublished(FeedTopic topic) {
+    if (!mounted || widget.topicId != null) return;
+    final source = topic.visibility == FeedVisibility.private
+        ? FeedSource.mine
+        : FeedSource.all;
+    if (widget.group == null && _source != source) {
+      _select(source);
+    } else {
+      unawaited(_load());
+    }
+  }
+
   void _prayForTopic(FeedTopic topic) => openTopicPrayer(
     context,
     widget.store,
     topic,
+    repository: widget.repository,
+    group: widget.group,
+    onPublished: _basketTopicPublished,
     onSaved: () {
       if (!mounted) return;
       unawaited(
@@ -610,11 +625,15 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 final member = members[index];
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(member.name ?? member.nickname ?? '모임 멤버'),
+                  title: Text(
+                    member.name ??
+                        member.nickname ??
+                        AppCopy.text(context, '모임 멤버'),
+                  ),
                   subtitle: Text(
                     [
                       if (member.nickname case final nickname?) '@$nickname',
-                      member.owner ? '모임장' : '멤버',
+                      AppCopy.text(context, member.owner ? '모임장' : '멤버'),
                     ].join(' · '),
                   ),
                   trailing: canTransfer && !member.mine
@@ -640,8 +659,14 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         context: context,
         builder: (context) => AlertDialog(
           title: const UiText('모임장 권한을 넘길까요?'),
-          content: Text(
-            '${successor.name ?? successor.nickname ?? '선택한 멤버'}님에게 모임장 권한을 넘기면 내 역할은 멤버로 바뀝니다.',
+          content: UiText(
+            '{name}님에게 모임장 권한을 넘기면 내 역할은 멤버로 바뀝니다.',
+            values: {
+              'name':
+                  successor.name ??
+                  successor.nickname ??
+                  AppCopy.text(context, '선택한 멤버'),
+            },
           ),
           actions: [
             TextButton(
@@ -667,7 +692,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
           ? error.message
           : '모임 정보를 처리하지 못했어요. 다시 시도해 주세요.';
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+          .showSnackBar(SnackBar(content: UiErrorText(message)));
     }
   }
 
@@ -692,12 +717,14 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     _PrayerSummary(
                       store: widget.store,
                       nickname: widget.nickname,
+                      repository: widget.repository,
+                      onPublished: _basketTopicPublished,
                       onViewRecords: widget.onViewRecords,
                     ),
                     if (widget.store.error case final message?)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text(message),
+                        child: UiErrorText(message),
                       ),
                     const SizedBox(height: 24),
                   ],
@@ -902,7 +929,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               sliver: SliverList.list(
                 children: [
                   if (_error case final message?) ...[
-                    Text(
+                    UiErrorText(
                       message,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
@@ -931,10 +958,14 @@ class _PrayerSummary extends StatelessWidget {
   const _PrayerSummary({
     required this.store,
     this.nickname,
+    this.repository,
+    this.onPublished,
     this.onViewRecords,
   });
   final PrayerStore store;
   final String? nickname;
+  final PrayerFeedRepository? repository;
+  final ValueChanged<FeedTopic>? onPublished;
   final VoidCallback? onViewRecords;
 
   @override
@@ -1001,7 +1032,8 @@ class _PrayerSummary extends StatelessWidget {
               ),
             ],
           ),
-          if (nickname case final name? when !firstPrayer) note('$name님'),
+          if (nickname case final name? when !firstPrayer)
+            UiText('{name}님', values: {'name': name}),
           const SizedBox(height: 4),
           Text(
             prayerDurationText(context, seconds),
@@ -1034,17 +1066,31 @@ class _PrayerSummary extends StatelessWidget {
             uiHeading('첫 기도를 시작해 보세요'),
             uiNote('기도를 마치면 오늘 기록에서 확인할 수 있어요.'),
           ],
-          const SizedBox(height: 6),
-          TextButton.icon(
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(double.infinity, 52),
+              backgroundColor: forest,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             onPressed: () => openPage(
               context,
               SetupPage(
                 store: store,
                 initialTitle: firstPrayer ? '첫 기도' : null,
                 onViewRecords: onViewRecords,
+                repository: repository,
+                onPublished: onPublished,
               ),
             ),
-            icon: const Icon(Icons.play_circle_outline),
+            icon: const Icon(Icons.play_circle_fill),
             label: const UiText('기도 시작'),
           ),
         ],
@@ -1198,7 +1244,7 @@ class _TopicCard extends StatelessWidget {
           if (topic.repostedBy case final person?)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: note('$person님이 리포스트했어요'),
+              child: UiText('{name}님이 리포스트했어요', values: {'name': person}),
             ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1217,11 +1263,15 @@ class _TopicCard extends StatelessWidget {
                     InkWell(
                       onTap: onAuthor,
                       child: Text(
-                        topic.mine ? '$name · 나' : name,
+                        topic.mine
+                            ? AppCopy.text(context, '{name} · 나', {
+                                'name': name,
+                              })
+                            : name,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    note(label),
+                    uiNote(label),
                   ],
                 ),
               ),
@@ -1343,7 +1393,10 @@ class _TopicCard extends StatelessWidget {
                   onPressed: onRepost,
                 ),
               IconButton(
-                tooltip: interactions.saved ? '저장 취소' : '기도제목 저장',
+                tooltip: AppCopy.text(
+                  context,
+                  interactions.saved ? '저장 취소' : '기도제목 저장',
+                ),
                 icon: Icon(
                   interactions.saved ? Icons.bookmark : Icons.bookmark_border,
                 ),
@@ -1397,8 +1450,13 @@ class _TopicCard extends StatelessWidget {
             TextButton(
               onPressed: onParticipants,
               child: Text(
-                '${interactions.prayerParticipantCount}명이 총 '
-                '${prayerTimeLabel(interactions.prayerSeconds)} 기도했어요',
+                AppCopy.text(context, '{count}명이 총 {time} 기도했어요', {
+                  'count': interactions.prayerParticipantCount,
+                  'time': prayerTimeLabel(
+                    interactions.prayerSeconds,
+                    english: AppCopy.isEnglish(context),
+                  ),
+                }),
               ),
             ),
           FeedTimestamp(topic.createdAt),

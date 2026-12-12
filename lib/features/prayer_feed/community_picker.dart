@@ -105,7 +105,7 @@ class _CommunityPickerState extends State<_CommunityPicker> {
           ),
         ),
         if (_loading) const LinearProgressIndicator(),
-        if (_error case final error?) Text(error),
+        if (_error case final error?) UiErrorText(error),
         Expanded(
           child: ListView(
             children: [

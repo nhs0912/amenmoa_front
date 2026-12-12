@@ -123,7 +123,10 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const UiText('기도방을 삭제할까요?'),
-          content: Text('${room.title} 방이 목록에서 사라지고 새로 참여할 수 없어요.'),
+          content: UiText(
+            '{name} 방이 목록에서 사라지고 새로 참여할 수 없어요.',
+            values: {'name': room.title},
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -153,7 +156,9 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
   void _showRoomError(Object error, String fallback) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(error is PrayerTopicFailure ? error.message : fallback),
+        content: UiErrorText(
+          error is PrayerTopicFailure ? error.message : fallback,
+        ),
       ),
     );
   }
@@ -183,7 +188,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: UiErrorText(
               error is PrayerTopicFailure ? error.message : '기도방에 참여하지 못했어요.',
             ),
           ),
@@ -235,10 +240,16 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
         if (_loading && _rooms.isEmpty)
           const LinearProgressIndicator()
         else if (_error case final error?)
-          TextButton(onPressed: _load, child: Text('$error 다시 시도'))
+          ListTile(
+            title: UiErrorText(error),
+            trailing: TextButton(
+              onPressed: _load,
+              child: const UiText('다시 시도'),
+            ),
+          )
         else if (rooms.isEmpty)
           Paper(
-            child: note(switch (_filter) {
+            child: uiNote(switch (_filter) {
               _RoomFilter.live => '지금 기도 중인 방이 없어요.',
               _RoomFilter.goals => '목표 시간이 설정된 기도방이 없어요.',
               _RoomFilter.all => '아직 열려 있거나 예정된 기도방이 없어요.',
@@ -256,7 +267,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                       Expanded(child: heading(room.title)),
                       if (room.mine)
                         PopupMenuButton<String>(
-                          tooltip: '기도방 관리',
+                          tooltip: AppCopy.text(context, '기도방 관리'),
                           enabled: _managing == null,
                           onSelected: (action) =>
                               action == 'edit' ? _edit(room) : _delete(room),
@@ -274,18 +285,25 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                     ],
                   ),
                   if (room.goalMinutes case final minutes?)
-                    note('목표 $minutes분'),
-                  note(
+                    UiText('목표 {minutes}분', values: {'minutes': minutes}),
+                  UiText(
                     room.open
-                        ? '${room.activeCount}명 기도 중'
+                        ? '{count}명 기도 중'
                         : (room.endsAt?.isAfter(DateTime.now()) == false
                               ? '종료됨'
                               : '시작 예정'),
+                    values: {'count': room.activeCount},
                   ),
                   if (room.startsAt case final start?)
-                    note('시작 ${_timeLabel(context, start)}'),
+                    UiText(
+                      '시작 {time}',
+                      values: {'time': _timeLabel(context, start)},
+                    ),
                   if (room.endsAt case final end?)
-                    note('종료 ${_timeLabel(context, end)}'),
+                    UiText(
+                      '종료 {time}',
+                      values: {'time': _timeLabel(context, end)},
+                    ),
                   if (room.open) ...[
                     const SizedBox(height: 10),
                     SizedBox(
@@ -486,7 +504,7 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
   Widget _schedule(String label, DateTime? value, {required bool start}) =>
       ListTile(
         leading: const Icon(Icons.schedule),
-        title: Text(label),
+        title: UiText(label),
         subtitle: Text(
           value == null
               ? (start ? '지금 시작' : '종료 시간 없음')
@@ -496,7 +514,9 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
         trailing: value == null
             ? null
             : IconButton(
-                tooltip: '$label 해제',
+                tooltip: AppCopy.text(context, '{label} 해제', {
+                  'label': AppCopy.text(context, label),
+                }),
                 icon: const Icon(Icons.clear),
                 onPressed: _saving
                     ? null
@@ -525,8 +545,9 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '기도방 이름'),
             ),
-            validator: (value) =>
-                (value ?? '').trim().isEmpty ? '기도방 이름을 입력해 주세요.' : null,
+            validator: (value) => (value ?? '').trim().isEmpty
+                ? AppCopy.text(context, '기도방 이름을 입력해 주세요.')
+                : null,
           ),
           SwitchListTile(
             value: _goalRoom,
@@ -546,7 +567,7 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
               validator: (value) {
                 final minutes = int.tryParse(value?.trim() ?? '');
                 return minutes == null || minutes < 1 || minutes > 1440
-                    ? '1~1440분을 입력해 주세요.'
+                    ? AppCopy.text(context, '1~1440분을 입력해 주세요.')
                     : null;
               },
             ),
@@ -618,12 +639,12 @@ class _RoomEditorPageState extends State<_RoomEditorPage> {
               );
             },
           ),
-          note(
+          uiNote(
             _groups.isEmpty && _people.isEmpty
                 ? '로그인한 누구나 참여할 수 있어요.'
                 : '선택한 친구와 모임 멤버가 참여할 수 있어요.',
           ),
-          if (_error case final error?) Text(error),
+          if (_error case final error?) UiErrorText(error),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _saving ? null : _save,

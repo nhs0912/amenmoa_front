@@ -63,7 +63,7 @@ class _SpringPasswordDialogState extends State<SpringPasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('다음 이메일 로그인부터 사용할 새 비밀번호를 입력해 주세요.'),
+            const UiText('다음 이메일 로그인부터 사용할 새 비밀번호를 입력해 주세요.'),
             if (widget.email != null) Text(widget.email!),
             const SizedBox(height: 16),
             TextFormField(
@@ -72,15 +72,15 @@ class _SpringPasswordDialogState extends State<SpringPasswordDialog> {
               obscureText: true,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(labelText: '새 비밀번호'),
+              decoration: const InputDecoration(label: UiText('새 비밀번호')),
               validator: (value) {
                 if (value == null ||
                     value.trim().isEmpty ||
                     value.runes.length < 12) {
-                  return '비밀번호를 12자 이상 입력해 주세요.';
+                  return AppCopy.text(context, '비밀번호를 12자 이상 입력해 주세요.');
                 }
                 if (utf8.encode(value).length > 72) {
-                  return '비밀번호를 72바이트 이내로 입력해 주세요.';
+                  return AppCopy.text(context, '비밀번호를 72바이트 이내로 입력해 주세요.');
                 }
                 return null;
               },
@@ -90,9 +90,10 @@ class _SpringPasswordDialogState extends State<SpringPasswordDialog> {
               obscureText: true,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(labelText: '새 비밀번호 확인'),
-              validator: (value) =>
-                  value == _password.text ? null : '비밀번호가 일치하지 않아요.',
+              decoration: const InputDecoration(label: UiText('새 비밀번호 확인')),
+              validator: (value) => value == _password.text
+                  ? null
+                  : AppCopy.text(context, '비밀번호가 일치하지 않아요.'),
               onFieldSubmitted: (_) => _submit(),
             ),
             if (_error != null)
@@ -100,7 +101,7 @@ class _SpringPasswordDialogState extends State<SpringPasswordDialog> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Semantics(
                   liveRegion: true,
-                  child: Text(
+                  child: UiErrorText(
                     _error!,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,

@@ -38,7 +38,7 @@ class _GroupAnnouncementsState extends State<GroupAnnouncements> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: UiErrorText(
               error is PrayerTopicFailure ? error.message : '공지를 저장하지 못했어요.',
             ),
           ),

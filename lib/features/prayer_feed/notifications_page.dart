@@ -8,6 +8,7 @@ import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_comments_page.dart';
 import 'group_invitation_list.dart';
+import 'home_feed_page.dart';
 import 'prayer_feed.dart';
 import 'prayer_notification.dart';
 import 'prayer_rooms.dart';
@@ -148,6 +149,26 @@ class _NotificationInboxState extends State<_NotificationInbox> {
               onChanged: (_) {},
             ),
           );
+        case PrayerNotificationKind.mention:
+          await openFeedTopic(
+            context,
+            store: widget.store,
+            repository: widget.repository,
+            topicId: item.targetId,
+          );
+        case PrayerNotificationKind.mentionDigest:
+          final digest = await widget.repository.loadMentionDigest(
+            item.targetId,
+          );
+          if (!mounted) return;
+          openPage(
+            context,
+            _MentionDigestPage(
+              digest: digest,
+              store: widget.store,
+              repository: widget.repository,
+            ),
+          );
         case PrayerNotificationKind.roomStart:
           openPage(
             context,
@@ -194,7 +215,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
 
   void _showError(String message) =>
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: UiText(message)));
+          .showSnackBar(SnackBar(content: UiErrorText(message)));
 
   @override
   Widget build(BuildContext context) {
@@ -234,7 +255,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
           if (_loading || _changing) const LinearProgressIndicator(),
           if (_error case final error?)
             ListTile(
-              title: UiText(error),
+              title: UiErrorText(error),
               trailing: TextButton(
                 onPressed: _load,
                 child: const UiText('다시 시도'),
@@ -263,6 +284,9 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                     PrayerNotificationKind.comment =>
                       Icons.mode_comment_outlined,
                     PrayerNotificationKind.reply => Icons.reply,
+                    PrayerNotificationKind.mention => Icons.alternate_email,
+                    PrayerNotificationKind.mentionDigest =>
+                      Icons.summarize_outlined,
                     PrayerNotificationKind.roomStart =>
                       Icons.volunteer_activism_outlined,
                   }),
@@ -273,7 +297,10 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                     ),
                   ),
                   subtitle: Text(
-                    '${item.title}\n${MaterialLocalizations.of(context).formatMediumDate(item.createdAt.toLocal())}',
+                    item.kind == PrayerNotificationKind.mentionDigest
+                        ? MaterialLocalizations.of(context)
+                              .formatMediumDate(DateTime.parse(item.title))
+                        : '${item.title}\n${MaterialLocalizations.of(context).formatMediumDate(item.createdAt.toLocal())}',
                   ),
                   trailing: item.read
                       ? const Icon(Icons.chevron_right)
@@ -293,4 +320,52 @@ class _NotificationInboxState extends State<_NotificationInbox> {
       ),
     );
   }
+}
+
+class _MentionDigestPage extends StatelessWidget {
+  const _MentionDigestPage({
+    required this.digest,
+    required this.store,
+    required this.repository,
+  });
+
+  final PrayerMentionDigest digest;
+  final PrayerStore store;
+  final PrayerFeedRepository repository;
+
+  @override
+  Widget build(BuildContext context) => DetailScaffold(
+    title: '태그된 기도 요약',
+    child: PageBody(
+      title: MaterialLocalizations.of(context).formatFullDate(digest.day),
+      translateTitle: false,
+      children: [
+        if (digest.topics.isEmpty)
+          const Paper(child: UiText('지금 볼 수 있는 기도제목이 없어요.')),
+        for (final topic in digest.topics)
+          Paper(
+            onTap: () => unawaited(
+              openFeedTopic(
+                context,
+                store: store,
+                repository: repository,
+                topicId: topic.id,
+              ),
+            ),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(topic.title),
+              subtitle: UiText(
+                '{count}명 참여 · {time}',
+                values: {
+                  'count': topic.participants,
+                  'time': prayerDurationText(context, topic.seconds),
+                },
+              ),
+              trailing: const Icon(Icons.chevron_right),
+            ),
+          ),
+      ],
+    ),
+  );
 }

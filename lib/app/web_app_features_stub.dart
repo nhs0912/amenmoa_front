@@ -1,8 +1,12 @@
+void setBrowserAppLanguage(String language) {}
+
 bool canInstallWebApp() => false;
 void installWebApp() {}
 String browserPushStatus() => 'unsupported';
-Future<String> currentBrowserPush() async => '';
-Future<String> subscribeBrowserPush(String key) async => '';
+Future<String> currentBrowserPush(String key) async => '';
+Future<({String endpoint, String? error})> subscribeBrowserPush(
+  String key,
+) async => (endpoint: '', error: 'worker');
 Future<void> stopBrowserPush() async {}
 
 String webAppRelease() => '';

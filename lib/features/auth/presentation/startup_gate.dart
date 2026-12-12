@@ -101,7 +101,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
           setState(() => _error = error.message);
         } else {
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: UiText(error.message)));
+              .showSnackBar(SnackBar(content: UiErrorText(error.message)));
         }
       },
     );
@@ -362,7 +362,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('로그아웃하지 못했어요. 다시 시도해 주세요.')),
+          const SnackBar(content: UiText('로그아웃하지 못했어요. 다시 시도해 주세요.')),
         );
       }
     } finally {
@@ -438,8 +438,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       ),
     );
     if (saved == true && mounted && _session?.userId == session.userId) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('이메일 로그인 비밀번호를 저장했어요.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: UiText('이메일 로그인 비밀번호를 저장했어요.')));
     }
   }
 
@@ -589,7 +590,7 @@ class StartupSplash extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: 12),
-                  Text(
+                  UiText(
                     '각자의 자리에서,\n같은 마음으로.',
                     textAlign: TextAlign.center,
                     style: TextStyle(

@@ -1,3 +1,5 @@
+import '../../../app/localization/app_language.dart';
+
 import 'package:flutter/material.dart';
 
 class HomePage extends StatelessWidget {
@@ -27,14 +29,14 @@ class HomePage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
+            UiText(
               '오늘도 함께 기도해요',
               style: theme.textTheme.headlineMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 12),
-            Text('작은 기도가 모여 서로에게 힘이 됩니다.', style: theme.textTheme.bodyLarge),
+            UiText('작은 기도가 모여 서로에게 힘이 됩니다.', style: theme.textTheme.bodyLarge),
             const SizedBox(height: 32),
             Card.filled(
               margin: EdgeInsets.zero,
@@ -45,9 +47,9 @@ class HomePage extends StatelessWidget {
                   children: [
                     Icon(Icons.favorite_outline, color: colors.primary),
                     const SizedBox(height: 16),
-                    Text('기도로 연결되는 하루', style: theme.textTheme.titleLarge),
+                    UiText('기도로 연결되는 하루', style: theme.textTheme.titleLarge),
                     const SizedBox(height: 8),
-                    Text(
+                    UiText(
                       '모임의 기도제목을 나누고, 서로를 위해 기도하는 공간이에요.',
                       style: theme.textTheme.bodyLarge,
                     ),

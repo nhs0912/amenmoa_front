@@ -127,7 +127,9 @@ class _FeedTimestampState extends State<FeedTimestamp> {
       ),
       child: Text(
         _expanded
-            ? '${date.year}년 ${date.month}월 ${date.day}일 $hours:$minutes'
+            ? (AppCopy.isEnglish(context)
+                  ? '${MaterialLocalizations.of(context).formatMediumDate(date)} $hours:$minutes'
+                  : '${date.year}년 ${date.month}월 ${date.day}일 $hours:$minutes')
             : (AppCopy.isEnglish(context)
                   ? _englishRelativeTime(date, DateTime.now())
                   : relativeFeedTime(date, DateTime.now())),

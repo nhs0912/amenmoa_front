@@ -252,7 +252,7 @@ class ApiPrayerTopicRepository
   }
 
   @override
-  Future<void> publishTopic({
+  Future<FeedTopic> publishTopic({
     required String requestId,
     required String title,
     required String body,
@@ -260,7 +260,7 @@ class ApiPrayerTopicRepository
     String? groupId,
     List<String> tags = const [],
   }) async {
-    await _request(
+    final data = await _request(
       'POST',
       _feed,
       body: {
@@ -272,6 +272,7 @@ class ApiPrayerTopicRepository
         'tags': tags,
       },
     );
+    return FeedTopic.fromJson(data as Map<String, dynamic>);
   }
 
   @override
@@ -423,6 +424,14 @@ class ApiPrayerTopicRepository
     return (items: items, nextBefore: page['nextBefore'] as String?);
   }
 
+  Future<PrayerMentionDigest> loadMentionDigest(String id) async =>
+      PrayerMentionDigest.fromJson(
+        await _request(
+          'GET',
+          '$_feed/notifications/mention-digests/${Uri.encodeComponent(id)}',
+        ) as Map<String, dynamic>,
+      );
+
   Future<int> loadUnreadNotifications() async {
     final data = await _request('GET', '$_feed/notifications/unread') as Map;
     return data['unreadCount'] as int;
@@ -469,6 +478,15 @@ class ApiPrayerTopicRepository
   Future<String> loadPushKey() async {
     final data = await _request('GET', '$_feed/notifications/push-key') as Map;
     return data['publicKey'] as String;
+  }
+
+  Future<bool> isPushSubscriptionRegistered(String endpoint) async {
+    final data = await _request(
+      'POST',
+      '$_feed/notifications/subscription/status',
+      body: {'endpoint': endpoint},
+    ) as Map;
+    return data['registered'] as bool;
   }
 
   Future<void> savePushSubscription(String endpoint) async {

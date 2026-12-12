@@ -97,7 +97,7 @@ class _SocialContactEmailTileState extends State<SocialContactEmailTile> {
                             labelText: AppCopy.text(context, '인증번호'),
                             errorText: saveError == null
                                 ? null
-                                : AppCopy.text(context, saveError!),
+                                : AppCopy.error(context, saveError!),
                             errorMaxLines: 3,
                           ),
                           onChanged: (value) {
@@ -134,7 +134,7 @@ class _SocialContactEmailTileState extends State<SocialContactEmailTile> {
                         labelText: AppCopy.text(context, '이메일'),
                         errorText: saveError == null
                             ? null
-                            : AppCopy.text(context, saveError!),
+                            : AppCopy.error(context, saveError!),
                         errorMaxLines: 3,
                       ),
                       onChanged: (value) {

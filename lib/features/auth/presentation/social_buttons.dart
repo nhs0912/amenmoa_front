@@ -195,7 +195,7 @@ class _SocialButtonsState extends State<SocialButtons>
       for (final (id, name, logo) in _providers)
         if ((!widget.kakaoOnly || id == 'kakao') &&
             (!widget.hideKakao || id != 'kakao'))
-          _buildButton(id, name, logo),
+          _buildButton(id, AppCopy.text(context, name), logo),
       if (widget.link && _checkFailed)
         TextButton.icon(
           onPressed: _refreshLinkedProviders,

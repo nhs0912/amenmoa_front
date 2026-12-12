@@ -201,7 +201,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('함께할 기도', style: _label),
+                                    const UiText('함께할 기도', style: _label),
                                     TextFormField(
                                       decoration: inputDecoration.copyWith(
                                         hintText: '기도 제목을 적어주세요',
@@ -217,9 +217,15 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                           _title = value.trim(),
                                       validator: (value) =>
                                           value!.trim().isEmpty
-                                          ? '기도 제목을 입력해 주세요.'
+                                          ? AppCopy.text(
+                                              context,
+                                              '기도 제목을 입력해 주세요.',
+                                            )
                                           : value.trim().runes.length > 200
-                                          ? '제목은 200자까지 입력해 주세요.'
+                                          ? AppCopy.text(
+                                              context,
+                                              '제목은 200자까지 입력해 주세요.',
+                                            )
                                           : null,
                                     ),
                                     const Padding(
@@ -228,7 +234,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                       ),
                                       child: Divider(height: 1, color: _line),
                                     ),
-                                    const Text('함께할 기도 내용', style: _label),
+                                    const UiText('함께할 기도 내용', style: _label),
                                     TextFormField(
                                       decoration: inputDecoration.copyWith(
                                         hintText: '함께 기도하고 싶은 마음을 나눠주세요.',
@@ -244,9 +250,15 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                           _body = value.trim(),
                                       validator: (value) =>
                                           value!.trim().isEmpty
-                                          ? '기도 내용을 입력해 주세요.'
+                                          ? AppCopy.text(
+                                              context,
+                                              '기도 내용을 입력해 주세요.',
+                                            )
                                           : value.trim().runes.length > 10000
-                                          ? '내용은 10,000자까지 입력해 주세요.'
+                                          ? AppCopy.text(
+                                              context,
+                                              '내용은 10,000자까지 입력해 주세요.',
+                                            )
                                           : null,
                                     ),
                                   ],
@@ -258,9 +270,9 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    const Text('기도 대상', style: _label),
+                                    const UiText('기도 대상', style: _label),
                                     const SizedBox(height: 6),
-                                    const Text(
+                                    const UiText(
                                       '누구를 위해 기도하나요?',
                                       style: TextStyle(
                                         fontSize: 17,
@@ -297,10 +309,10 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                         Icons.person_search_outlined,
                                         size: 20,
                                       ),
-                                      label: const Text('기도 대상 검색·추가'),
+                                      label: const UiText('기도 대상 검색·추가'),
                                     ),
                                     const SizedBox(height: 8),
-                                    const Text(
+                                    const UiText(
                                       '한 명 또는 여러 명을 선택할 수 있어요. 검색 결과가 없으면 이름으로 추가해 주세요.',
                                       style: TextStyle(
                                         fontSize: 12,
@@ -358,11 +370,11 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                         segments: const [
                                           ButtonSegment(
                                             value: true,
-                                            label: Text('모든 친구'),
+                                            label: UiText('모든 친구'),
                                           ),
                                           ButtonSegment(
                                             value: false,
-                                            label: Text('친구 선택'),
+                                            label: UiText('친구 선택'),
                                           ),
                                         ],
                                         selected: {_allFriends},
@@ -395,10 +407,10 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                             Icons.group_add_outlined,
                                             size: 20,
                                           ),
-                                          label: const Text('함께 기도할 친구 선택'),
+                                          label: const UiText('함께 기도할 친구 선택'),
                                         ),
                                       ],
-                                      Text(
+                                      UiText(
                                         _allFriends
                                             ? '모든 친구가 이 기도제목을 볼 수 있어요.'
                                             : '선택한 친구의 기도제목에도 함께 추가돼요.',
@@ -418,7 +430,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    const Text('기도 구분', style: _label),
+                                    const UiText('기도 구분', style: _label),
                                     const SizedBox(height: 14),
                                     Row(
                                       crossAxisAlignment:
@@ -460,7 +472,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                   children: [
                                     SwitchListTile.adaptive(
                                       contentPadding: EdgeInsets.zero,
-                                      title: const Text(
+                                      title: const UiText(
                                         '중요한 날 · D-day',
                                         style: TextStyle(
                                           fontSize: 16,
@@ -468,7 +480,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                           color: _forest,
                                         ),
                                       ),
-                                      subtitle: const Text(
+                                      subtitle: const UiText(
                                         '시험·수술 등 기억할 날짜',
                                         style: TextStyle(
                                           fontSize: 12,
@@ -484,7 +496,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                       TextFormField(
                                         initialValue: _dDayLabel,
                                         decoration: const InputDecoration(
-                                          labelText: '일정 이름',
+                                          label: UiText('일정 이름'),
                                           hintText: '예) 시험 보는 날',
                                           contentPadding: EdgeInsets.all(14),
                                         ),
@@ -492,7 +504,10 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                             _dDayLabel = value.trim(),
                                         validator: (value) =>
                                             value!.trim().runes.length > 120
-                                            ? '일정 이름은 120자까지 입력해 주세요.'
+                                            ? AppCopy.text(
+                                                context,
+                                                '일정 이름은 120자까지 입력해 주세요.',
+                                              )
                                             : null,
                                       ),
                                       const SizedBox(height: 12),
@@ -517,7 +532,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                   children: [
                                     SwitchListTile.adaptive(
                                       contentPadding: EdgeInsets.zero,
-                                      title: const Text(
+                                      title: const UiText(
                                         '기도 기간',
                                         style: TextStyle(
                                           fontSize: 16,
@@ -525,7 +540,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                           color: _forest,
                                         ),
                                       ),
-                                      subtitle: const Text(
+                                      subtitle: const UiText(
                                         '기도를 이어갈 시작일과 종료일',
                                         style: TextStyle(
                                           fontSize: 12,
@@ -546,7 +561,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                         onPressed: _choosePeriod,
                                       ),
                                       const SizedBox(height: 22),
-                                      const Text('기도할 요일', style: _label),
+                                      const UiText('기도할 요일', style: _label),
                                       const SizedBox(height: 10),
                                       Wrap(
                                         spacing: 6,
@@ -558,7 +573,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                             ('주일 제외', {1, 2, 3, 4, 5, 6}),
                                           ])
                                             ChoiceChip(
-                                              label: Text(preset.$1),
+                                              label: UiText(preset.$1),
                                               showCheckmark: false,
                                               selected:
                                                   _weekdays.length ==
@@ -642,8 +657,11 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                       ),
                                       const SizedBox(height: 12),
                                       if (_period != null)
-                                        Text(
-                                          '선택한 기간 중 ${_draft().prayerDayCount}일 기도',
+                                        UiText(
+                                          '선택한 기간 중 {days}일 기도',
+                                          values: {
+                                            'days': _draft().prayerDayCount,
+                                          },
                                           style: const TextStyle(
                                             fontSize: 13,
                                             color: _forest,
@@ -654,7 +672,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                       TextFormField(
                                         initialValue: _scheduleNote,
                                         decoration: const InputDecoration(
-                                          labelText: '기도 일정 메모',
+                                          label: UiText('기도 일정 메모'),
                                           hintText: '예) 월·수·금 저녁 예배 후',
                                           contentPadding: EdgeInsets.all(14),
                                         ),
@@ -664,7 +682,10 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                             _scheduleNote = value.trim(),
                                         validator: (value) =>
                                             value!.trim().runes.length > 500
-                                            ? '일정 메모는 500자까지 입력해 주세요.'
+                                            ? AppCopy.text(
+                                                context,
+                                                '일정 메모는 500자까지 입력해 주세요.',
+                                              )
                                             : null,
                                       ),
                                     ],
@@ -700,7 +721,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                         if (_error != null)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
-                            child: Text(
+                            child: UiErrorText(
                               _error!,
                               style: TextStyle(
                                 fontSize: 13,
@@ -711,7 +732,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                         if (!widget.repository.isAvailable)
                           const Padding(
                             padding: EdgeInsets.only(bottom: 10),
-                            child: Text(
+                            child: UiText(
                               '로그인 후 기도제목을 저장할 수 있어요.',
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 13, color: _muted),
@@ -782,7 +803,7 @@ class _TopicVisibilityOption extends StatelessWidget {
   final VoidCallback onPressed;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: semanticLabel,
+    label: AppCopy.text(context, semanticLabel),
     selected: selected,
     child: TextButton(
       onPressed: onPressed,
@@ -796,7 +817,7 @@ class _TopicVisibilityOption extends StatelessWidget {
         children: [
           Icon(icon, size: 22),
           const SizedBox(height: 8),
-          Text(
+          UiText(
             label,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -853,7 +874,7 @@ class _TopicKindOption extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text(
+                UiText(
                   label,
                   style: TextStyle(
                     fontSize: 16,
@@ -862,7 +883,7 @@ class _TopicKindOption extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                UiText(
                   description,
                   style: const TextStyle(
                     fontSize: 11,
@@ -904,12 +925,12 @@ class _TopicDateTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  UiText(
                     label,
                     style: const TextStyle(fontSize: 12, color: _muted),
                   ),
                   const SizedBox(height: 4),
-                  Text(
+                  UiText(
                     value,
                     style: const TextStyle(
                       fontSize: 14,

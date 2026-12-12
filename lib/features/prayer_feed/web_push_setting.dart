@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../../app/localization/app_language.dart';
@@ -13,40 +17,65 @@ class WebPushSetting extends StatefulWidget {
   State<WebPushSetting> createState() => _WebPushSettingState();
 }
 
-class _WebPushSettingState extends State<WebPushSetting> {
+class _WebPushSettingState extends State<WebPushSetting>
+    with WidgetsBindingObserver {
   String? _key;
   String _endpoint = '';
   String? _error;
+  bool _registered = false;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    if (!const {
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    if (_busy) return;
+    if (const {
       'install',
       'denied',
       'unsupported',
     }.contains(browserPushStatus())) {
-      _load();
+      setState(() {});
+      return;
     }
-  }
-
-  Future<void> _load() async {
     setState(() {
+      _key = null;
       _error = null;
       _busy = true;
     });
+    var failure = '알림 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
     try {
       final key = await widget.repository.loadPushKey();
-      final endpoint = await currentBrowserPush();
+      failure = '브라우저에서 알림 기능을 준비하지 못했어요. 앱을 다시 열고 시도해 주세요.';
+      final endpoint = await currentBrowserPush(key);
+      failure = '이 기기의 알림 등록을 확인하지 못했어요. 다시 시도해 주세요.';
+      final registered =
+          endpoint.isNotEmpty &&
+          await widget.repository.isPushSubscriptionRegistered(endpoint);
       if (mounted) {
         setState(() {
           _key = key;
           _endpoint = endpoint;
+          _registered = registered;
         });
       }
     } on Object {
-      if (mounted) setState(() => _error = '알림 설정을 불러오지 못했어요.');
+      if (mounted) setState(() => _error = failure);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -59,23 +88,38 @@ class _WebPushSettingState extends State<WebPushSetting> {
       _busy = true;
       _error = null;
     });
+    var failure = '알림 등록을 저장하지 못했어요. 다시 시도해 주세요.';
     try {
-      if (_endpoint.isEmpty) {
-        final endpoint = await subscribeBrowserPush(key);
-        try {
-          await widget.repository.savePushSubscription(endpoint);
-        } on Object {
-          await stopBrowserPush();
-          rethrow;
-        }
-        if (mounted) setState(() => _endpoint = endpoint);
-      } else {
+      if (_registered) {
+        failure = '이 기기의 알림을 끄지 못했어요. 다시 시도해 주세요.';
         await widget.repository.removePushSubscription(_endpoint);
+        if (mounted) setState(() => _registered = false);
         await stopBrowserPush();
         if (mounted) setState(() => _endpoint = '');
+        return;
       }
+      if (_endpoint.isEmpty) {
+        final result = await subscribeBrowserPush(key);
+        if (!mounted) return;
+        if (result.error != null || result.endpoint.isEmpty) {
+          setState(() {
+            _error = switch (result.error) {
+              'dismissed' => '알림을 받으려면 권한 창에서 허용을 선택해 주세요.',
+              'denied' => null,
+              'worker' => '브라우저에서 알림 기능을 준비하지 못했어요. 앱을 다시 열고 시도해 주세요.',
+              'key' => '알림 서버 설정을 확인하지 못했어요. 다시 시도해 주세요.',
+              _ => '기기에서 알림 구독을 만들지 못했어요. 앱을 다시 열고 시도해 주세요.',
+            };
+            if (result.error == 'key' || result.error == 'worker') _key = null;
+          });
+          return;
+        }
+        setState(() => _endpoint = result.endpoint);
+      }
+      await widget.repository.savePushSubscription(_endpoint);
+      if (mounted) setState(() => _registered = true);
     } on Object {
-      if (mounted) setState(() => _error = '브라우저 알림 권한을 확인하고 다시 시도해 주세요.');
+      if (mounted) setState(() => _error = failure);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -99,22 +143,24 @@ class _WebPushSettingState extends State<WebPushSetting> {
           ] else if (status == 'unsupported')
             const UiText('이 브라우저에서는 웹 알림을 받을 수 없어요.')
           else if (status == 'denied')
-            const UiText('브라우저 설정에서 이 사이트의 알림을 허용해 주세요.')
+            UiText(
+              defaultTargetPlatform == TargetPlatform.iOS
+                  ? '기기의 설정 → 알림 → 아멘모아에서 알림을 허용해 주세요.'
+                  : '브라우저 설정에서 이 사이트의 알림을 허용해 주세요.',
+            )
           else ...[
-            const UiText('앱을 닫아도 새 모임 초대를 받을 수 있어요.'),
-            if (_error case final error?) UiText(error),
+            UiText(_registered ? '이 기기에 알림이 켜져 있어요.' : '앱을 닫아도 알림을 받을 수 있어요.'),
+            if (_error case final error?) UiErrorText(error),
             OutlinedButton(
-              onPressed: _busy
-                  ? null
-                  : (_key == null || status == 'loading' ? _load : _toggle),
+              onPressed: _busy ? null : (_key == null ? _refresh : _toggle),
               child: UiText(
                 _busy
                     ? '처리 중'
-                    : _key == null || status == 'loading'
+                    : _key == null
                     ? '다시 시도'
-                    : _endpoint.isEmpty
-                    ? '알림 켜기'
-                    : '알림 끄기',
+                    : _registered
+                    ? '알림 끄기'
+                    : '알림 켜기',
               ),
             ),
           ],

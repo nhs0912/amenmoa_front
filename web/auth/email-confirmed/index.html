@@ -45,26 +45,44 @@
 </head>
 <body>
   <main>
-    <p>아멘모아</p>
+    <p id="brand">아멘모아</p>
     <h1 id="title">이메일 인증 안내</h1>
     <p id="detail">메일의 인증 링크를 열고, 가입을 시작한 기기의 화면에서 계속해 주세요.</p>
     <p><button id="continue" type="button" hidden>이 기기에서 가입 계속하기</button></p>
-    <p><a href="../../">아멘모아에서 로그인하기</a></p>
+    <p><a id="sign-in" href="../../">아멘모아에서 로그인하기</a></p>
   </main>
   <script>
     const title = document.getElementById('title');
     const detail = document.getElementById('detail');
+    const button = document.getElementById('continue');
+    let language = navigator.language;
+    try {
+      language = JSON.parse(localStorage.getItem('flutter.appLanguage')) ?? language;
+    } catch (_) { /* Use the browser language when storage is unavailable. */ }
+    const english = language.startsWith('en');
+    if (english) {
+      document.documentElement.lang = 'en';
+      document.title = 'AmenMoa · Email verification';
+      document.getElementById('brand').textContent = 'AmenMoa';
+      document.getElementById('sign-in').textContent = 'Sign in to AmenMoa';
+      title.textContent = 'Verify your email';
+      detail.textContent = 'Open the link in your email, then continue on the device where you started signing up.';
+      button.textContent = 'Continue on this device';
+    }
 
     if (confirmationResult === 'error') {
-      title.textContent = '인증 링크를 확인해 주세요';
+      title.textContent = english ? 'Check your verification link' : '인증 링크를 확인해 주세요';
       detail.textContent =
-        '링크가 만료됐거나 이미 사용됐을 수 있어요. 가입을 시작한 기기에서 계속해 보고, 인증이 되지 않았다면 메일을 다시 보내 주세요.';
+        english
+          ? 'This link may have expired or already been used. Continue on the device where you started signing up, or request a new email if you still need to verify your address.'
+          : '링크가 만료됐거나 이미 사용됐을 수 있어요. 가입을 시작한 기기에서 계속해 보고, 인증이 되지 않았다면 메일을 다시 보내 주세요.';
     } else if (confirmationResult === 'confirmed') {
-      title.textContent = '이메일 인증이 완료됐어요';
+      title.textContent = english ? 'Your email is verified' : '이메일 인증이 완료됐어요';
       detail.textContent =
-        '가입을 시작한 기기로 돌아가서 “인증했어요 · 계속하기”를 눌러 주세요. 이 기기에서는 이메일과 비밀번호로 로그인할 수 있어요.';
+        english
+          ? 'Go back to the device where you started signing up and tap “I verified my email” to continue. You can also sign in on this device with your email and password.'
+          : '가입을 시작한 기기로 돌아가서 “인증했어요 · 계속하기”를 눌러 주세요. 이 기기에서는 이메일과 비밀번호로 로그인할 수 있어요.';
       if (canContinueHere) {
-        const button = document.getElementById('continue');
         button.hidden = false;
         button.onclick = () => {
           button.disabled = true;

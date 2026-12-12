@@ -88,6 +88,56 @@ void main() {
     expect(find.text('읽지 않음'), findsNothing);
   });
 
+  testWidgets('the tagged prayer digest shows per-topic prayer totals', (
+    tester,
+  ) async {
+    final api = repository((request) async {
+      switch ((request.method, request.url.path)) {
+        case ('GET', '$feed/notifications'):
+          return jsonResponse({
+            'items': [
+              {
+                'id': '18',
+                'kind': 'MENTION_DIGEST',
+                'targetId': '7',
+                'title': '2026-12-11',
+                'createdAt': '2026-12-11T21:00:00Z',
+                'read': false,
+              },
+            ],
+          });
+        case ('PUT', '$feed/notifications/18/read'):
+          return http.Response('', 204);
+        case ('GET', '$feed/notifications/mention-digests/7'):
+          return jsonResponse({
+            'day': '2026-12-11',
+            'topics': [
+              {
+                'topicId': '41',
+                'title': '함께한 기도',
+                'participants': 2,
+                'seconds': 185,
+              },
+            ],
+          });
+        default:
+          fail('Unexpected request: ${request.method} ${request.url}');
+      }
+    });
+    final store = PrayerStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationsPage(store: store, repository: api),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('어제 나를 위한 기도'));
+    await tester.pumpAndSettle();
+    expect(find.text('함께한 기도'), findsOneWidget);
+    expect(find.text('2명 참여 · 3분 5초'), findsOneWidget);
+  });
+
   testWidgets('push preferences save the selected notification category', (
     tester,
   ) async {
@@ -112,6 +162,8 @@ void main() {
       'groupInvite': true,
       'comments': true,
       'roomStart': false,
+      'mentions': true,
+      'mentionDigest': true,
     });
   });
 }

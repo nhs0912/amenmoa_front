@@ -67,8 +67,8 @@ class _NicknamePageState extends State<NicknamePage> {
 
   InputDecoration _nicknameDecoration() => availabilityInputDecoration(
     labelText: 'userName (ID)',
-    hintText: '고유한 userName',
-    helperText: '2~20자로 입력해 주세요.',
+    hintText: AppCopy.text(context, '고유한 userName'),
+    helperText: AppCopy.text(context, '2~20자로 입력해 주세요.'),
     state: _availability.status == NicknameCheckStatus.checking
         ? AvailabilityInputState.checking
         : _checkSucceeded
@@ -233,7 +233,7 @@ class _NicknamePageState extends State<NicknamePage> {
                   const SizedBox(width: 8),
                 ],
                 Expanded(
-                  child: Text(
+                  child: UiErrorText(
                     message,
                     style: TextStyle(color: color, height: 1.5),
                   ),
@@ -317,12 +317,15 @@ class _NicknamePageState extends State<NicknamePage> {
                             autofillHints: const [AutofillHints.name],
                             decoration: const InputDecoration(
                               labelText: 'Name',
-                              helperText: '이름입니다.',
+                              helper: UiText('이름입니다.'),
                             ),
                             validator: (value) {
                               final name = value?.trim() ?? '';
                               return name.isEmpty || name.length > 80
-                                  ? 'Name은 1~80자로 입력해 주세요.'
+                                  ? AppCopy.text(
+                                      context,
+                                      'Name은 1~80자로 입력해 주세요.',
+                                    )
                                   : null;
                             },
                           ),
@@ -349,7 +352,11 @@ class _NicknamePageState extends State<NicknamePage> {
                                     .length;
                                 return Text(
                                   '$length/20',
-                                  semanticsLabel: 'userName $length자, 최대 20자',
+                                  semanticsLabel: AppCopy.text(
+                                    context,
+                                    'userName {count}자, 최대 20자',
+                                    {'count': length},
+                                  ),
                                   style: TextStyle(
                                     color: length > 20
                                         ? _failureColor
@@ -365,10 +372,18 @@ class _NicknamePageState extends State<NicknamePage> {
                             prefixText: '@',
                             helperMaxLines: 2,
                             floatingLabelBehavior: FloatingLabelBehavior.always,
-                            helperText: '다른 사용자와 중복되지 않는 고유한 이름입니다.',
+                            helperText: AppCopy.text(
+                              context,
+                              '다른 사용자와 중복되지 않는 고유한 이름입니다.',
+                            ),
                           ),
                           autovalidateMode: AutovalidateMode.onUserInteraction,
-                          validator: validateNickname,
+                          validator: (value) {
+                            final error = validateNickname(value);
+                            return error == null
+                                ? null
+                                : AppCopy.error(context, error);
+                          },
                           onFieldSubmitted: (_) => unawaited(_save()),
                           onChanged: (_) {
                             if (_error != null) setState(() => _error = null);
@@ -383,7 +398,7 @@ class _NicknamePageState extends State<NicknamePage> {
                   const SizedBox(height: 16),
                   Semantics(
                     liveRegion: true,
-                    child: Text(
+                    child: UiErrorText(
                       _error!,
                       style: const TextStyle(
                         color: Color(0xFF9B342F),
@@ -419,7 +434,7 @@ class _NicknamePageState extends State<NicknamePage> {
                         ),
                         const SizedBox(width: 10),
                       ],
-                      Flexible(child: Text(_saving ? '저장하는 중' : '프로필 저장')),
+                      Flexible(child: UiText(_saving ? '저장하는 중' : '프로필 저장')),
                     ],
                   ),
                 ),
@@ -427,7 +442,9 @@ class _NicknamePageState extends State<NicknamePage> {
                 if (!widget.editing)
                   TextButton(
                     onPressed: busy ? null : widget.onSignOut,
-                    child: Text(widget.signingOut ? '로그아웃하는 중' : '다른 계정으로 로그인'),
+                    child: UiText(
+                      widget.signingOut ? '로그아웃하는 중' : '다른 계정으로 로그인',
+                    ),
                   ),
               ],
             ),

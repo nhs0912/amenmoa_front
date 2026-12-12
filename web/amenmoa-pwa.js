@@ -1,6 +1,7 @@
 (() => {
   let installPrompt;
   let registration;
+  let registrationPending;
   let deferredRelease;
   let latestRelease;
   let latestReleaseRequired = false;
@@ -305,41 +306,98 @@
     }
   }
 
+  window.amenmoaSetLanguage = language => {
+    document.documentElement.lang = language;
+    window.caches?.open('amenmoa-preferences')
+      .then(cache => cache.put('/amenmoa-language', new Response(language)))
+      .catch(() => {});
+  };
+
   window.amenmoaPushStatus = () => {
     if (ios && !standalone()) return 'install';
-    if (!('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator)) return 'unsupported';
+    if (!window.isSecureContext || !('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator)) return 'unsupported';
     if (Notification.permission === 'denied') return 'denied';
     return registration ? 'ready' : 'loading';
   };
 
-  window.amenmoaCurrentPush = async () => {
-    if (!registration) return '';
-    return (await registration.pushManager.getSubscription())?.endpoint ?? '';
+  function initializePushWorker() {
+    registrationPending ??= navigator.serviceWorker
+      .register(new URL('amenmoa-worker.js', document.baseURI), {updateViaCache: 'none'})
+      .then(() => navigator.serviceWorker.ready)
+      .then(active => registration = active)
+      .catch(error => {
+        registrationPending = undefined;
+        throw error;
+      });
+    return registrationPending;
+  }
+
+  async function readyPushWorker() {
+    if (registration) return registration;
+    let timeout;
+    try {
+      return await Promise.race([
+        initializePushWorker(),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('Push worker is not ready')), 8000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function pushKeyBytes(publicKey) {
+    const base64 = publicKey.replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+    if (bytes.length !== 65 || bytes[0] !== 4) throw new Error('Invalid push key');
+    return bytes;
+  }
+
+  window.amenmoaCurrentPush = async publicKey => {
+    const applicationServerKey = pushKeyBytes(publicKey);
+    const active = await readyPushWorker();
+    const existing = await active.pushManager.getSubscription();
+    if (!existing) return '';
+    const stored = existing.options?.applicationServerKey;
+    // Replace an obsolete subscription before the next tap so that the
+    // permission prompt and subscribe call can run on the user's gesture.
+    if (stored && !new Uint8Array(stored).every(
+        (byte, index, bytes) => bytes.length === applicationServerKey.length && byte === applicationServerKey[index])) {
+      await existing.unsubscribe();
+      return '';
+    }
+    return existing.endpoint;
   };
 
   window.amenmoaSubscribePush = async publicKey => {
-    if (!registration) throw Error('Registration not ready');
-    if (Notification.permission !== 'granted' &&
-        await Notification.requestPermission() !== 'granted') {
-      throw Error('Notification permission not granted');
+    if (!registration) return JSON.stringify({error: 'worker'});
+    let applicationServerKey;
+    try {
+      applicationServerKey = pushKeyBytes(publicKey);
+    } catch (_) {
+      return JSON.stringify({error: 'key'});
     }
-    const base64 = publicKey.replace(/-/g, '+').replace(/_/g, '/');
-    const applicationServerKey = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
-    const subscription = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
-    return subscription.endpoint;
+    try {
+      // On iOS the subscribe call must run directly on the tap. The browser
+      // asks for notification permission as part of the subscription.
+      const subscription = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
+      return JSON.stringify({endpoint: subscription.endpoint});
+    } catch (error) {
+      if (Notification.permission === 'denied') return JSON.stringify({error: 'denied'});
+      const dismissed = Notification.permission === 'default' && error?.name === 'NotAllowedError';
+      return JSON.stringify({error: dismissed ? 'dismissed' : 'subscribe'});
+    }
   };
 
   window.amenmoaDisablePush = async () => {
-    if (!registration) return;
-    const subscription = await registration.pushManager.getSubscription();
+    const active = await readyPushWorker();
+    const subscription = await active.pushManager.getSubscription();
     if (subscription) await subscription.unsubscribe();
   };
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register(new URL('amenmoa-worker.js', document.baseURI), {updateViaCache: 'none'})
-      .then(() => navigator.serviceWorker.ready)
-      .then(active => registration = active)
-      .catch(() => {});
+  if (window.isSecureContext && 'serviceWorker' in navigator) {
+    initializePushWorker().catch(() => {});
   }
   window.addEventListener('pageshow', checkVersion);
   document.addEventListener('visibilitychange', checkVersion);
@@ -355,8 +413,11 @@
       } catch (_) { return; }
       const hint = document.createElement('aside');
       hint.className = 'amenmoa-install-hint';
-      hint.innerHTML = '<button class="primary">홈 화면에 추가</button><button aria-label="닫기">닫기</button>';
+      hint.innerHTML = '<button class="primary"></button><button></button>';
       const [add, close] = hint.querySelectorAll('button');
+      const english = document.documentElement.lang === 'en';
+      add.textContent = english ? 'Add to Home Screen' : '홈 화면에 추가';
+      close.textContent = english ? 'Close' : '닫기';
       add.onclick = () => { hint.remove(); window.amenmoaInstallApp(); };
       close.onclick = () => hint.remove();
       window.addEventListener('appinstalled', () => hint.remove(), {once: true});

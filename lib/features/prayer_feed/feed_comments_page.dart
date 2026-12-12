@@ -252,7 +252,11 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     InkWell(
                       onTap: id == null ? null : openMember,
                       child: Text(
-                        comment.mine ? '$name · 나' : name,
+                        comment.mine
+                            ? AppCopy.text(context, '{name} · 나', {
+                                'name': name,
+                              })
+                            : name,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -303,7 +307,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                         ),
                       if (comment.mine)
                         IconButton(
-                          tooltip: '댓글 삭제',
+                          tooltip: AppCopy.text(context, '댓글 삭제'),
                           onPressed: _busy ? null : () => _remove(comment),
                           icon: const Icon(Icons.delete_outline, size: 20),
                         ),
@@ -315,7 +319,10 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
           Column(
             children: [
               IconButton(
-                tooltip: comment.hearted ? '댓글 하트 취소' : '댓글 하트',
+                tooltip: AppCopy.text(
+                  context,
+                  comment.hearted ? '댓글 하트 취소' : '댓글 하트',
+                ),
                 onPressed:
                     _heartUpdates.contains(comment.id) ||
                         _deleting == comment.id
@@ -386,7 +393,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                       child: _reply(comment),
                     ),
                 if (_loadError case final error?) ...[
-                  Text(error),
+                  UiErrorText(error),
                   TextButton(
                     onPressed: _busy
                         ? null
@@ -408,7 +415,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (_error case final error?)
-                  Text(
+                  UiErrorText(
                     error,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
@@ -468,7 +475,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                               ),
                             ),
                             IconButton(
-                              tooltip: '답글 취소',
+                              tooltip: AppCopy.text(context, '답글 취소'),
                               onPressed: _busy ? null : () => _setReply(null),
                               icon: const Icon(Icons.close),
                             ),
@@ -489,7 +496,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                           controller: _body,
                           focusNode: _bodyFocus,
                           decoration: const InputDecoration(
-                            labelText: '댓글 쓰기',
+                            label: UiText('댓글 쓰기'),
                             counterText: '',
                           ),
                           enabled: !_saving,

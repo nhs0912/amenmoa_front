@@ -120,7 +120,7 @@ class _PrayerDateDialogState extends State<_PrayerDateDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          UiText(
                             widget.period ? '기도 기간 선택' : '중요한 날 선택',
                             style: const TextStyle(
                               color: _forest,
@@ -129,7 +129,7 @@ class _PrayerDateDialogState extends State<_PrayerDateDialog> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
+                          UiText(
                             widget.period
                                 ? '기도를 시작하고 마치는 날짜를 골라주세요.'
                                 : '시험·수술처럼 기억할 중요한 날짜를 골라주세요.',
@@ -237,7 +237,7 @@ class _PrayerDateDialogState extends State<_PrayerDateDialog> {
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(48),
                       ),
-                      child: const Text('날짜 적용'),
+                      child: const UiText('날짜 적용'),
                     ),
                   ),
                 ],

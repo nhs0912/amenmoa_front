@@ -1,3 +1,5 @@
+import '../../app/localization/app_language.dart';
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -75,7 +77,7 @@ class _ProfilePhotoButtonState extends State<ProfilePhotoButton> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
+          content: UiErrorText(
             error is PrayerTopicFailure ? error.message : '프로필 사진을 저장하지 못했어요.',
           ),
         ),

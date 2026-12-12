@@ -1,5 +1,13 @@
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+
+@JS('amenmoaSetLanguage')
+external void _setLanguage(JSString language);
+
+void setBrowserAppLanguage(String language) {
+  if (globalContext.has('amenmoaSetLanguage')) _setLanguage(language.toJS);
+}
 
 @JS('amenmoaInstallAvailable')
 external JSBoolean _canInstall();
@@ -8,7 +16,7 @@ external void _install();
 @JS('amenmoaPushStatus')
 external JSString _status();
 @JS('amenmoaCurrentPush')
-external JSPromise<JSString> _current();
+external JSPromise<JSString> _current(JSString key);
 @JS('amenmoaSubscribePush')
 external JSPromise<JSString> _subscribe(JSString key);
 @JS('amenmoaDisablePush')
@@ -19,9 +27,20 @@ bool canInstallWebApp() =>
 void installWebApp() => _install();
 String browserPushStatus() =>
     globalContext.has('amenmoaPushStatus') ? _status().toDart : 'unsupported';
-Future<String> currentBrowserPush() async => (await _current().toDart).toDart;
-Future<String> subscribeBrowserPush(String key) async =>
-    (await _subscribe(key.toJS).toDart).toDart;
+Future<String> currentBrowserPush(String key) async =>
+    (await _current(key.toJS).toDart).toDart;
+Future<({String endpoint, String? error})> subscribeBrowserPush(
+  String key,
+) async {
+  final data = jsonDecode(
+    (await _subscribe(key.toJS).toDart).toDart,
+  ) as Map<String, dynamic>;
+  return (
+    endpoint: data['endpoint'] as String? ?? '',
+    error: data['error'] as String?,
+  );
+}
+
 Future<void> stopBrowserPush() async {
   if (globalContext.has('amenmoaDisablePush')) await _stop().toDart;
 }

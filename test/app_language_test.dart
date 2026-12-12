@@ -1,9 +1,35 @@
 import 'package:amenmoa_front/app/app.dart';
+import 'package:amenmoa_front/app/localization/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('English localizes known and unknown server errors', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: [AppCopy.delegate],
+        home: Scaffold(
+          body: Column(
+            children: [
+              UiErrorText('회원 프로필을 찾지 못했어요.'),
+              UiErrorText('알 수 없는 서버 오류'),
+              Text('한국어로 작성한 기도'),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('We couldn’t find that profile.'), findsOneWidget);
+    expect(
+      find.text('Something went wrong. Try again in a moment.'),
+      findsOneWidget,
+    );
+    expect(find.text('한국어로 작성한 기도'), findsOneWidget);
+  });
+
   testWidgets('settings change the app language and remember it on restart', (
     tester,
   ) async {

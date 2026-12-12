@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../web_app_features.dart';
 import 'english_copy.dart';
 
 class AppLanguage extends ValueNotifier<Locale> {
@@ -24,6 +25,8 @@ class AppLanguage extends ValueNotifier<Locale> {
       }
     } on Object {
       // Keep the default language if device preferences are unavailable.
+    } finally {
+      if (!_disposed) setBrowserAppLanguage(value.languageCode);
     }
   }
 
@@ -31,6 +34,7 @@ class AppLanguage extends ValueNotifier<Locale> {
     if (!supported.contains(locale) || locale == value) return;
     _changed = true;
     value = locale;
+    setBrowserAppLanguage(locale.languageCode);
     try {
       final preferences = await SharedPreferences.getInstance();
       await preferences.setString(_storageKey, locale.languageCode);
@@ -94,6 +98,14 @@ class AppCopy {
   static bool isEnglish(BuildContext context) =>
       Localizations.of<AppCopy>(context, AppCopy)?.english == true;
 
+  static String error(BuildContext context, String message) {
+    if (!isEnglish(context)) return message;
+    return englishCopy[message] ??
+        (RegExp(r'[가-힣]').hasMatch(message)
+            ? englishCopy['문제가 발생했어요. 잠시 후 다시 시도해 주세요.']!
+            : message);
+  }
+
   static String text(
     BuildContext context,
     String korean, [
@@ -135,9 +147,11 @@ class UiText extends StatelessWidget {
     this.overflow,
     this.softWrap,
     this.semanticsLabel,
+    this.isError = false,
   });
 
   final String copy;
+  final bool isError;
   final Map<String, Object> values;
   final TextStyle? style;
   final TextAlign? textAlign;
@@ -148,7 +162,9 @@ class UiText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    AppCopy.text(context, copy, values),
+    isError
+        ? AppCopy.error(context, copy)
+        : AppCopy.text(context, copy, values),
     style: style,
     textAlign: textAlign,
     maxLines: maxLines,
@@ -158,4 +174,9 @@ class UiText extends StatelessWidget {
         ? null
         : AppCopy.text(context, semanticsLabel!),
   );
+}
+
+class UiErrorText extends UiText {
+  const UiErrorText(super.copy, {super.key, super.style, super.textAlign})
+    : super(isError: true);
 }

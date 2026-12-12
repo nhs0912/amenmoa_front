@@ -15,10 +15,12 @@ class TopicComposerPage extends StatefulWidget {
     required this.repository,
     this.editing,
     this.group,
+    this.onPublished,
   });
   final PrayerFeedRepository repository;
   final FeedTopic? editing;
   final FeedGroup? group;
+  final ValueChanged<FeedTopic>? onPublished;
 
   @override
   State<TopicComposerPage> createState() => _TopicComposerPageState();
@@ -30,7 +32,8 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   final _titleFocus = FocusNode();
   final _body = MentionEditingController();
   final _bodyFocus = FocusNode();
-  final _tags = TextEditingController();
+  final _tags = MentionEditingController();
+  final _tagsFocus = FocusNode();
   final _requestId = newFeedRequestId();
   FeedVisibility _visibility = FeedVisibility.private;
   String? _groupId, _error, _groupError;
@@ -74,6 +77,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
     _body.dispose();
     _bodyFocus.dispose();
     _tags.dispose();
+    _tagsFocus.dispose();
     super.dispose();
   }
 
@@ -88,10 +92,15 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
 
   String? _validateTags(String? _) {
     final tags = _tagValues;
-    if (tags.length > 10) return '태그는 최대 10개까지 넣을 수 있어요.';
-    final allowed = RegExp(r'^[\p{L}\p{M}\p{N}_-]{1,30}$', unicode: true);
-    if (tags.any((tag) => !allowed.hasMatch(tag))) {
-      return '태그는 글자·숫자·밑줄·하이픈을 사용해 1~30자로 입력해 주세요.';
+    if (tags.length > 10) {
+      return AppCopy.text(context, '태그는 최대 10개까지 넣을 수 있어요.');
+    }
+    final allowed = RegExp(
+      r'^(?:[\p{L}\p{M}\p{N}_-]+|@[\p{L}\p{M}\p{N}_-]+(?:\.[\p{L}\p{M}\p{N}_-]+)*)$',
+      unicode: true,
+    );
+    if (tags.any((tag) => tag.runes.length > 30 || !allowed.hasMatch(tag))) {
+      return AppCopy.text(context, '태그는 글자·숫자·밑줄·하이픈을 사용해 1~30자로 입력해 주세요.');
     }
     return null;
   }
@@ -132,7 +141,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           groupId: _audienceChanged ? _selectedGroupId : null,
         );
       } else {
-        await widget.repository.publishTopic(
+        final topic = await widget.repository.publishTopic(
           requestId: _requestId,
           title: _title.text.trim(),
           body: _body.text.trim(),
@@ -140,6 +149,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           groupId: _selectedGroupId,
           tags: _tagValues,
         );
+        widget.onPublished?.call(topic);
       }
       if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {
@@ -175,8 +185,9 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             ),
             maxLength: 120,
             enabled: !_saving,
-            validator: (value) =>
-                value == null || value.trim().isEmpty ? '기도제목을 입력해 주세요.' : null,
+            validator: (value) => value == null || value.trim().isEmpty
+                ? AppCopy.text(context, '기도제목을 입력해 주세요.')
+                : null,
           ),
           MentionSuggestions(
             controller: _title,
@@ -206,12 +217,22 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           ),
           TextFormField(
             controller: _tags,
-            decoration: const InputDecoration(
-              labelText: '태그 (선택)',
-              helperText: '쉼표나 공백으로 구분해 주세요.',
+            focusNode: _tagsFocus,
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '태그 (선택)'),
+              helperText: AppCopy.text(
+                context,
+                '쉼표나 공백으로 구분하고, @userName으로 태그할 수 있어요.',
+              ),
+              helperMaxLines: 2,
             ),
             enabled: !_saving,
             validator: _validateTags,
+          ),
+          MentionSuggestions(
+            controller: _tags,
+            focusNode: _tagsFocus,
+            repository: widget.repository,
           ),
           const SizedBox(height: 8),
           if (_canChooseAudience)
@@ -262,11 +283,12 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
                   onChanged: _saving
                       ? null
                       : (value) => setState(() => _groupId = value),
-                  validator: (value) =>
-                      value == null && _needsGroup ? '모임을 선택해 주세요.' : null,
+                  validator: (value) => value == null && _needsGroup
+                      ? AppCopy.text(context, '모임을 선택해 주세요.')
+                      : null,
                 )
             else if (_groupError case final message?) ...[
-              Text(message),
+              UiErrorText(message),
               TextButton(
                 onPressed: _loadGroups,
                 child: const UiText('모임 다시 불러오기'),
@@ -278,7 +300,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             uiNote('기존 댓글과 기도 참여자 목록도 선택한 범위에 표시됩니다.'),
           if (_error case final message?) ...[
             const SizedBox(height: 12),
-            Text(
+            UiErrorText(
               message,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),

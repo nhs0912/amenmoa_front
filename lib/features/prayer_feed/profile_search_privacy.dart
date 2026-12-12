@@ -24,7 +24,7 @@ class _ProfileSearchPrivacyState extends State<ProfileSearchPrivacy> {
     } on PrayerTopicFailure catch (failure) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: UiText(failure.message)));
+            .showSnackBar(SnackBar(content: UiErrorText(failure.message)));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

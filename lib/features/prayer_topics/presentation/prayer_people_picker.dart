@@ -269,7 +269,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        const UiText(
           '받은 친구 요청',
           style: TextStyle(
             fontSize: 13,
@@ -285,7 +285,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
         else if (_requests.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text(
+            child: UiText(
               '새로운 친구 요청이 없어요.',
               style: TextStyle(fontSize: 12, color: Color(0xFF7F8D84)),
             ),
@@ -327,7 +327,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: _loadingRequests ? null : _loadRequests,
-              child: const Text('요청 다시 불러오기'),
+              child: const UiText('요청 다시 불러오기'),
             ),
           ),
         ],
@@ -344,7 +344,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
         children: [
           Icon(icon, size: 30, color: const Color(0xFF8A9A90)),
           const SizedBox(height: 12),
-          Text(
+          UiErrorText(
             message,
             textAlign: TextAlign.center,
             style: const TextStyle(
@@ -420,7 +420,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
               person.name,
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
             ),
-            subtitle: const Text(
+            subtitle: const UiText(
               '아멘모아 회원',
               style: TextStyle(fontSize: 12, color: Color(0xFF7F8D84)),
             ),
@@ -456,7 +456,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
             person.name,
             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
           ),
-          subtitle: Text(
+          subtitle: UiText(
             widget.friendsOnly ? '친구 · 함께 기도하기' : '아멘모아 회원',
             style: const TextStyle(color: Color(0xFF7F8D84), fontSize: 12),
           ),
@@ -506,7 +506,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
                           ),
                         ),
                         IconButton(
-                          tooltip: '닫기',
+                          tooltip: AppCopy.text(context, '닫기'),
                           onPressed: () => Navigator.pop(context),
                           icon: const Icon(Icons.close, size: 20),
                         ),
@@ -538,7 +538,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
                           Icons.person_add_alt_outlined,
                           size: 18,
                         ),
-                        label: const Text('친구 추가·요청 확인'),
+                        label: const UiText('친구 추가·요청 확인'),
                       ),
                     ),
                   if (widget.manageFriends) _incomingRequests(),
@@ -555,7 +555,7 @@ class _PrayerPeoplePickerState extends State<_PrayerPeoplePicker> {
                         suffixIcon: _query.text.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: '검색어 지우기',
+                                tooltip: AppCopy.text(context, '검색어 지우기'),
                                 onPressed: () {
                                   _query.clear();
                                   _queryChanged('');

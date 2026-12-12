@@ -118,7 +118,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: UiErrorText(
               error is PrayerTopicFailure
                   ? error.message
                   : '변경하지 못했어요. 다시 시도해 주세요.',
@@ -135,7 +135,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('${group.name} 초대 코드'),
+        title: UiText('{name} 초대 코드', values: {'name': group.name}),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -143,7 +143,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               data: group.inviteCode!,
               size: 180,
               backgroundColor: Colors.white,
-              semanticsLabel: '모임 초대 코드 QR',
+              semanticsLabel: AppCopy.text(context, '모임 초대 코드 QR'),
             ),
             const SizedBox(height: 8),
             SelectableText(group.inviteCode!),
@@ -196,7 +196,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
       children: [
         if (_loading) const LinearProgressIndicator(),
         if (_error case final message?) ...[
-          Text(message),
+          UiErrorText(message),
           TextButton(
             onPressed: busy ? null : _load,
             child: const UiText('다시 불러오기'),
@@ -210,7 +210,10 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Tooltip(
-                message: group.public ? '공개 모임' : '비공개 모임',
+                message: AppCopy.text(
+                  context,
+                  group.public ? '공개 모임' : '비공개 모임',
+                ),
                 child: Icon(group.public ? Icons.public : Icons.lock_outline),
               ),
               title: Text(group.name),
@@ -218,18 +221,20 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               onTap: busy ? null : () => _openGroup(group),
               trailing: group.inviteCode == null
                   ? IconButton(
-                      tooltip: '모임 나가기',
+                      tooltip: AppCopy.text(context, '모임 나가기'),
                       icon: const Icon(Icons.exit_to_app),
                       onPressed: busy
                           ? null
                           : () => _remove(
-                              '${group.name} 모임에서 나갈까요?',
+                              AppCopy.text(context, '{name} 모임에서 나갈까요?', {
+                                'name': group.name,
+                              }),
                               '나가기',
                               () => _repository.leaveGroup(group.id),
                             ),
                     )
                   : PopupMenuButton<bool>(
-                      tooltip: '모임 관리',
+                      tooltip: AppCopy.text(context, '모임 관리'),
                       onSelected: (visibility) {
                         if (!visibility) {
                           _showInvite(group);
@@ -251,7 +256,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                         ),
                         PopupMenuItem(
                           value: true,
-                          child: Text(group.public ? '비공개로 변경' : '공개로 변경'),
+                          child: UiText(group.public ? '비공개로 변경' : '공개로 변경'),
                         ),
                       ],
                     ),
@@ -304,7 +309,9 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                 onPressed: busy
                     ? null
                     : () => _remove(
-                        '${group.name} 모임에 가입할까요?',
+                        AppCopy.text(context, '{name} 모임에 가입할까요?', {
+                          'name': group.name,
+                        }),
                         '가입',
                         () => _repository.joinPublicGroup(group.id),
                       ),
@@ -360,13 +367,16 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
+    title: UiText(widget.title),
     scrollable: true,
     content: TextField(
       enabled: !_sending,
       autofocus: true,
       maxLength: widget.maxLength,
-      decoration: InputDecoration(labelText: widget.label, errorText: _error),
+      decoration: InputDecoration(
+        labelText: AppCopy.text(context, widget.label),
+        errorText: _error == null ? null : AppCopy.error(context, _error!),
+      ),
       onChanged: (value) => setState(() => _value = value),
       onSubmitted: (_) => _submit(),
     ),
@@ -377,7 +387,7 @@ class _ConnectionDialogState extends State<_ConnectionDialog> {
       ),
       FilledButton(
         onPressed: _sending || _value.trim().isEmpty ? null : _submit,
-        child: Text(_sending ? '처리 중' : '확인'),
+        child: UiText(_sending ? '처리 중' : '확인'),
       ),
     ],
   );
@@ -447,14 +457,15 @@ class _CreateGatheringPageState extends State<_CreateGatheringPage> {
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '모임 이름'),
             ),
-            validator: (value) =>
-                (value ?? '').trim().isEmpty ? '모임 이름을 입력해 주세요.' : null,
+            validator: (value) => (value ?? '').trim().isEmpty
+                ? AppCopy.text(context, '모임 이름을 입력해 주세요.')
+                : null,
           ),
           SwitchListTile(
             value: _public,
             secondary: Icon(_public ? Icons.public : Icons.lock_outline),
             title: UiText(_public ? '공개 모임' : '비공개 모임'),
-            subtitle: Text(
+            subtitle: UiText(
               _public ? '누구나 찾아보고 가입할 수 있어요.' : '초대받거나 초대 코드가 있는 사람만 가입해요.',
             ),
             onChanged: _saving
@@ -478,11 +489,11 @@ class _CreateGatheringPageState extends State<_CreateGatheringPage> {
                     }
                   },
           ),
-          if (_error case final error?) Text(error),
+          if (_error case final error?) UiErrorText(error),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _saving ? null : _create,
-            child: Text(_saving ? '만드는 중' : '모임 만들기'),
+            child: UiText(_saving ? '만드는 중' : '모임 만들기'),
           ),
         ],
       ),

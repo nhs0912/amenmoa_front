@@ -372,7 +372,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
                   const SizedBox(width: 8),
                 ],
                 Expanded(
-                  child: UiText(
+                  child: UiErrorText(
                     message,
                     style: TextStyle(color: color, height: 1.5),
                   ),
@@ -1028,7 +1028,7 @@ class _ErrorNotice extends StatelessWidget {
           padding: const EdgeInsets.only(top: 16),
           child: Semantics(
             liveRegion: true,
-            child: UiText(
+            child: UiErrorText(
               message!,
               style: const TextStyle(color: Color(0xFF9B342F), height: 1.6),
             ),

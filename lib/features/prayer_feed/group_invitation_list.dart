@@ -45,7 +45,7 @@ class _GroupInvitationListState extends State<GroupInvitationList> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: UiErrorText(
               error is PrayerTopicFailure ? error.message : '초대에 응답하지 못했어요.',
             ),
           ),
@@ -86,7 +86,10 @@ class _GroupInvitationListState extends State<GroupInvitationList> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     heading(invite.name),
-                    note('@${invite.inviter}님이 모임에 초대했어요.'),
+                    UiText(
+                      '@{name}님이 모임에 초대했어요.',
+                      values: {'name': invite.inviter},
+                    ),
                     Wrap(
                       spacing: 8,
                       children: [
