@@ -1,0 +1,296 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+
+import '../../app/localization/app_language.dart';
+import '../experience/experience.dart';
+import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'feed_comments_page.dart';
+import 'group_invitation_list.dart';
+import 'prayer_feed.dart';
+import 'prayer_notification.dart';
+import 'prayer_rooms.dart';
+import 'web_push_setting.dart';
+
+class NotificationsPage extends StatelessWidget {
+  const NotificationsPage({
+    super.key,
+    required this.store,
+    this.repository,
+    this.onRead,
+    this.onGroupChanged,
+  });
+
+  final PrayerStore store;
+  final PrayerFeedRepository? repository;
+  final VoidCallback? onRead, onGroupChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = repository;
+    return DetailScaffold(
+      title: '알림',
+      child: switch (feed) {
+        final ApiPrayerTopicRepository api => _NotificationInbox(
+          repository: api,
+          store: store,
+          onRead: onRead,
+          onGroupChanged: onGroupChanged,
+        ),
+        final PrayerFeedRepository legacy => PageBody(
+          title: '모임 초대',
+          children: [
+            GroupInvitationList(repository: legacy, onChanged: onGroupChanged),
+          ],
+        ),
+        null => const Center(child: UiText('로그인하면 받은 알림을 볼 수 있어요.')),
+      },
+    );
+  }
+}
+
+class _NotificationInbox extends StatefulWidget {
+  const _NotificationInbox({
+    required this.repository,
+    required this.store,
+    this.onRead,
+    this.onGroupChanged,
+  });
+
+  final ApiPrayerTopicRepository repository;
+  final PrayerStore store;
+  final VoidCallback? onRead, onGroupChanged;
+
+  @override
+  State<_NotificationInbox> createState() => _NotificationInboxState();
+}
+
+class _NotificationInboxState extends State<_NotificationInbox> {
+  List<PrayerNotification> _items = [];
+  String? _nextBefore, _error;
+  bool _loading = false, _changing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load({bool more = false}) async {
+    if (_loading || _changing) return;
+    setState(() {
+      _error = null;
+      _loading = true;
+    });
+    try {
+      final page = await widget.repository.loadNotifications(
+        before: more ? _nextBefore : null,
+      );
+      if (!mounted) return;
+      setState(() {
+        _items = more ? [..._items, ...page.items] : page.items;
+        _nextBefore = page.nextBefore;
+      });
+      widget.onRead?.call();
+    } on Object {
+      if (mounted) setState(() => _error = '알림을 불러오지 못했어요.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _markAllRead() async {
+    if (_changing || _loading) return;
+    setState(() => _changing = true);
+    try {
+      await widget.repository.markAllNotificationsRead();
+      if (!mounted) return;
+      setState(() => _items = _items.map((item) => item.markRead()).toList());
+      widget.onRead?.call();
+    } on Object {
+      if (mounted) _showError('읽음 상태를 저장하지 못했어요.');
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
+  }
+
+  Future<void> _open(PrayerNotification item) async {
+    if (_changing || _loading) return;
+    setState(() => _changing = true);
+    try {
+      if (!item.read) {
+        await widget.repository.markNotificationRead(item.id);
+        if (!mounted) return;
+        setState(() {
+          _items = [
+            for (final notification in _items)
+              if (notification.id == item.id)
+                notification.markRead()
+              else
+                notification,
+          ];
+        });
+        widget.onRead?.call();
+      }
+      switch (item.kind) {
+        case PrayerNotificationKind.groupInvite:
+          _openInvitations(groupId: item.targetId, title: item.title);
+        case PrayerNotificationKind.comment:
+        case PrayerNotificationKind.reply:
+          final topic = await widget.repository.loadTopic(item.targetId);
+          if (!mounted) return;
+          openPage(
+            context,
+            FeedCommentsPage(
+              topic: topic,
+              repository: widget.repository,
+              onChanged: (_) {},
+            ),
+          );
+        case PrayerNotificationKind.roomStart:
+          openPage(
+            context,
+            DetailScaffold(
+              title: '기도방',
+              child: PageBody(
+                title: item.title,
+                translateTitle: false,
+                children: [
+                  PrayerRoomDirectory(
+                    repository: widget.repository,
+                    store: widget.store,
+                    focusRoomId: item.targetId,
+                  ),
+                ],
+              ),
+            ),
+          );
+      }
+    } on Object {
+      if (mounted) _showError('알림을 열지 못했어요.');
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
+  }
+
+  void _openInvitations({String? groupId, String? title}) => openPage(
+    context,
+    DetailScaffold(
+      title: '모임 초대',
+      child: PageBody(
+        title: title ?? '받은 모임 초대',
+        translateTitle: title == null,
+        children: [
+          GroupInvitationList(
+            repository: widget.repository,
+            groupId: groupId,
+            onChanged: widget.onGroupChanged,
+          ),
+        ],
+      ),
+    ),
+  );
+
+  void _showError(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: UiText(message)));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _openInvitations(),
+                icon: const Icon(Icons.group_add_outlined),
+                label: const UiText('받은 모임 초대'),
+              ),
+              if (_items.isNotEmpty)
+                TextButton.icon(
+                  onPressed: _changing || _loading ? null : _markAllRead,
+                  icon: const Icon(Icons.done_all),
+                  label: const UiText('모두 읽음'),
+                ),
+            ],
+          ),
+          if (kIsWeb)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const UiText('이 기기의 알림 설정'),
+              children: [WebPushSetting(repository: widget.repository)],
+            ),
+          const SizedBox(height: 12),
+          if (_loading || _changing) const LinearProgressIndicator(),
+          if (_error case final error?)
+            ListTile(
+              title: UiText(error),
+              trailing: TextButton(
+                onPressed: _load,
+                child: const UiText('다시 시도'),
+              ),
+            )
+          else if (!_loading && _items.isEmpty && _nextBefore == null)
+            const Paper(child: UiText('아직 받은 알림이 없어요.')),
+          for (final item in _items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: item.read
+                    ? theme.colorScheme.surface
+                    : theme.colorScheme.primaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  enabled: !_changing && !_loading,
+                  onTap: () => _open(item),
+                  leading: Icon(switch (item.kind) {
+                    PrayerNotificationKind.groupInvite =>
+                      Icons.group_add_outlined,
+                    PrayerNotificationKind.comment =>
+                      Icons.mode_comment_outlined,
+                    PrayerNotificationKind.reply => Icons.reply,
+                    PrayerNotificationKind.roomStart =>
+                      Icons.volunteer_activism_outlined,
+                  }),
+                  title: UiText(
+                    item.kind.label,
+                    style: TextStyle(
+                      fontWeight: item.read ? FontWeight.w500 : FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${item.title}\n${MaterialLocalizations.of(context).formatMediumDate(item.createdAt.toLocal())}',
+                  ),
+                  trailing: item.read
+                      ? const Icon(Icons.chevron_right)
+                      : Badge(
+                          label: const UiText('읽지 않음'),
+                          backgroundColor: theme.colorScheme.primary,
+                        ),
+                ),
+              ),
+            ),
+          if (_nextBefore != null && _error == null)
+            TextButton(
+              onPressed: _loading || _changing ? null : () => _load(more: true),
+              child: const UiText('더 보기'),
+            ),
+        ],
+      ),
+    );
+  }
+}

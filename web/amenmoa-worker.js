@@ -4,9 +4,9 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 self.addEventListener('fetch', () => {});
 self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification('아멘모아', {
-    body: '새 모임 초대가 도착했어요.',
+    body: '새 알림이 도착했어요.',
     icon: '/icons/amenmoa-192.png',
-    tag: 'amenmoa-group-invites',
+    tag: 'amenmoa-notifications',
   }));
 });
 self.addEventListener('notificationclick', event => {

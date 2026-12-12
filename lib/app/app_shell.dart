@@ -10,8 +10,10 @@ import '../features/experience/experience.dart';
 import '../features/prayer_feed/feed_connections_page.dart';
 import '../features/prayer_feed/feed_search_page.dart';
 import '../features/prayer_feed/home_feed_page.dart';
+import '../features/prayer_feed/notifications_page.dart';
 import '../features/prayer_feed/prayer_feed.dart';
 import '../features/prayer_feed/topic_composer_page.dart';
+import '../features/prayer_topics/data/prayer_topic_repository.dart';
 import '../shared/widgets/content_frame.dart';
 
 class AppShell extends StatefulWidget {
@@ -67,8 +69,9 @@ class _AppShellState extends State<AppShell> {
   int selected = 0;
   int _gatheringGeneration = 0;
   int _recordsVisit = 0;
-  int _pendingInvites = 0;
-  Timer? _invitationPoll;
+  int _unreadNotifications = 0;
+  Timer? _notificationPoll;
+  int _notificationRefresh = 0;
   final _tabHistory = <int>[];
   BrowserHistory? _browserHistory;
   ModalRoute<dynamic>? _shellRoute;
@@ -115,18 +118,15 @@ class _AppShellState extends State<AppShell> {
     if (showNotifications) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          openPage(
-            context,
-            NotificationsPage(repository: widget.feedRepository),
-          );
+          _openNotifications();
         }
       });
     }
     if (widget.feedRepository != null) {
-      unawaited(_refreshInvites());
-      _invitationPoll = Timer.periodic(
+      unawaited(_refreshNotifications());
+      _notificationPoll = Timer.periodic(
         const Duration(seconds: 30),
-        (_) => _refreshInvites(),
+        (_) => _refreshNotifications(),
       );
     }
   }
@@ -145,25 +145,43 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     if (_shellRoute case final route?) _browserHistory?.clearTabs(route);
-    _invitationPoll?.cancel();
+    _notificationPoll?.cancel();
     store.dispose();
     super.dispose();
   }
 
-  Future<void> _refreshInvites() async {
+  Future<void> _refreshNotifications() async {
     final repository = widget.feedRepository;
     if (repository == null) return;
+    final refresh = ++_notificationRefresh;
     try {
-      final invites = await repository.loadInvitations();
+      final count = repository is ApiPrayerTopicRepository
+          ? await repository.loadUnreadNotifications()
+          : (await repository.loadInvitations()).length;
       if (mounted &&
           repository == widget.feedRepository &&
-          _pendingInvites != invites.length) {
-        setState(() => _pendingInvites = invites.length);
+          refresh == _notificationRefresh &&
+          _unreadNotifications != count) {
+        setState(() => _unreadNotifications = count);
       }
     } on Object {
       // The inbox shows the error and allows a retry when opened.
     }
   }
+
+  void _openNotifications() => openPage(
+    context,
+    NotificationsPage(
+      store: store,
+      repository: widget.feedRepository,
+      onRead: () => unawaited(_refreshNotifications()),
+      onGroupChanged: () {
+        if (!mounted) return;
+        setState(() => _gatheringGeneration++);
+        unawaited(_refreshNotifications());
+      },
+    ),
+  );
 
   void _select(int value, {bool remember = true}) {
     if (remember && selected != value) {
@@ -357,20 +375,12 @@ class _AppShellState extends State<AppShell> {
               ),
             IconButton(
               tooltip: AppCopy.text(context, '알림'),
-              onPressed: () => openPage(
-                context,
-                NotificationsPage(
-                  repository: widget.feedRepository,
-                  onChanged: () {
-                    if (!mounted) return;
-                    setState(() => _gatheringGeneration++);
-                    unawaited(_refreshInvites());
-                  },
-                ),
-              ),
+              onPressed: _openNotifications,
               icon: Badge(
-                isLabelVisible: _pendingInvites > 0,
-                label: Text('$_pendingInvites'),
+                isLabelVisible: _unreadNotifications > 0,
+                label: Text(
+                  _unreadNotifications > 99 ? '99+' : '$_unreadNotifications',
+                ),
                 child: const Icon(Icons.notifications_none),
               ),
             ),

@@ -319,6 +319,10 @@
 
   window.amenmoaSubscribePush = async publicKey => {
     if (!registration) throw Error('Registration not ready');
+    if (Notification.permission !== 'granted' &&
+        await Notification.requestPermission() !== 'granted') {
+      throw Error('Notification permission not granted');
+    }
     const base64 = publicKey.replace(/-/g, '+').replace(/_/g, '/');
     const applicationServerKey = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
     const subscription = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});

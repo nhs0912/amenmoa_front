@@ -13,9 +13,11 @@ class PrayerRoomDirectory extends StatefulWidget {
     super.key,
     required this.repository,
     required this.store,
+    this.focusRoomId,
   });
   final PrayerFeedRepository repository;
   final PrayerStore store;
+  final String? focusRoomId;
 
   @override
   State<PrayerRoomDirectory> createState() => _PrayerRoomDirectoryState();
@@ -31,7 +33,9 @@ enum _RoomFilter {
 }
 
 class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
-  var _filter = _RoomFilter.live;
+  late var _filter = widget.focusRoomId == null
+      ? _RoomFilter.live
+      : _RoomFilter.all;
   var _rooms = <PrayerRoom>[];
   late final Timer _poll;
   bool _loading = false;
@@ -58,7 +62,11 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
     final version = ++_loadVersion;
     setState(() => _loading = true);
     try {
-      final rooms = await widget.repository.loadRooms();
+      final repository = widget.repository;
+      final roomId = widget.focusRoomId;
+      final rooms = roomId != null && repository is ApiPrayerTopicRepository
+          ? [await repository.loadRoom(roomId)]
+          : await repository.loadRooms();
       if (mounted && version == _loadVersion) {
         setState(() {
           _rooms = rooms;
@@ -201,27 +209,29 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(child: uiHeading('기도방')),
-            FilledButton.tonalIcon(
-              onPressed: _managing == null ? _edit : null,
-              icon: const Icon(Icons.add),
-              label: const UiText('기도방 만들기'),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final filter in _RoomFilter.values)
-              ChoiceChip(
-                selected: _filter == filter,
-                label: UiText(filter.label),
-                onSelected: (_) => setState(() => _filter = filter),
+        if (widget.focusRoomId == null)
+          Row(
+            children: [
+              Expanded(child: uiHeading('기도방')),
+              FilledButton.tonalIcon(
+                onPressed: _managing == null ? _edit : null,
+                icon: const Icon(Icons.add),
+                label: const UiText('기도방 만들기'),
               ),
-          ],
-        ),
+            ],
+          ),
+        if (widget.focusRoomId == null)
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final filter in _RoomFilter.values)
+                ChoiceChip(
+                  selected: _filter == filter,
+                  label: UiText(filter.label),
+                  onSelected: (_) => setState(() => _filter = filter),
+                ),
+            ],
+          ),
         if (_loading && _rooms.isEmpty)
           const LinearProgressIndicator()
         else if (_error case final error?)

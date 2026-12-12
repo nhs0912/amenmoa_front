@@ -14,7 +14,7 @@ import '../../app/app_version_setting.dart';
 import '../../app/web_app_features.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../prayer_feed/feed_member_page.dart';
-import '../prayer_feed/group_invitation_list.dart';
+import '../prayer_feed/notification_preferences_setting.dart';
 import '../prayer_feed/prayer_feed.dart';
 import '../prayer_feed/prayer_rooms.dart';
 import '../prayer_feed/profile_search_privacy.dart';
@@ -3406,29 +3406,14 @@ class _SettingsPageState extends State<_SettingsPage> {
                 title: '앱 버전',
                 children: const [AppVersionSetting()],
               ),
-            _SettingsSection(
-              title: '알림',
-              children: [
-                if (widget.notificationRepository case final repository?
-                    when kIsWeb)
-                  WebPushSetting(repository: repository),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: UiText('모임 초대'),
-                  subtitle: UiText('새 모임에 초대받았을 때 알려드려요.'),
-                ),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: UiText('기도방 알림'),
-                  subtitle: UiText('기도방 시작과 참여 소식 · 준비 중'),
-                ),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: UiText('댓글 알림'),
-                  subtitle: UiText('내 기도제목의 댓글과 내 댓글의 답글 · 준비 중'),
-                ),
-              ],
-            ),
+            if (widget.notificationRepository case final repository?)
+              _SettingsSection(
+                title: '알림',
+                children: [
+                  if (kIsWeb) WebPushSetting(repository: repository),
+                  NotificationPreferencesSetting(repository: repository),
+                ],
+              ),
             _SettingsSection(
               title: '지역과 하루 집계',
               children: [
@@ -3642,28 +3627,6 @@ class _SettingsSection extends StatelessWidget {
             ),
           ),
         ),
-      ],
-    ),
-  );
-}
-
-class NotificationsPage extends StatelessWidget {
-  const NotificationsPage({super.key, this.repository, this.onChanged});
-  final PrayerFeedRepository? repository;
-  final VoidCallback? onChanged;
-
-  @override
-  Widget build(BuildContext context) => DetailScaffold(
-    title: '알림',
-    child: PageBody(
-      title: '모임 초대',
-      children: [
-        if (repository case final ApiPrayerTopicRepository api when kIsWeb)
-          WebPushSetting(repository: api),
-        if (repository case final feed?)
-          GroupInvitationList(repository: feed, onChanged: onChanged)
-        else
-          const Paper(child: UiText('로그인하면 모임 초대를 확인할 수 있어요.')),
       ],
     ),
   );

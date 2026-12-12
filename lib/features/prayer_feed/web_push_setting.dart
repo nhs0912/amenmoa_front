@@ -89,7 +89,7 @@ class _WebPushSettingState extends State<WebPushSetting> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          uiHeading('이 기기의 모임 초대 알림'),
+          uiHeading('이 기기의 웹 푸시'),
           if (status == 'install') ...[
             const UiText('홈 화면에 추가한 아멘모아를 열어 알림을 켜세요.'),
             OutlinedButton(

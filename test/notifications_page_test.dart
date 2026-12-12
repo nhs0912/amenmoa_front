@@ -1,0 +1,117 @@
+import 'dart:convert';
+
+import 'package:amenmoa_front/features/experience/experience.dart';
+import 'package:amenmoa_front/features/prayer_feed/notification_preferences_setting.dart';
+import 'package:amenmoa_front/features/prayer_feed/notifications_page.dart';
+import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  http.Response jsonResponse(Object value) => http.Response(
+    jsonEncode(value),
+    200,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+
+  ApiPrayerTopicRepository repository(
+    Future<http.Response> Function(http.Request) handle,
+  ) {
+    final api = ApiPrayerTopicRepository(
+      baseUri: Uri.parse('https://amenmoa.example'),
+      accessToken: () async => 'test-token',
+      isSignedIn: () => true,
+      httpClient: MockClient(handle),
+    );
+    addTearDown(api.dispose);
+    return api;
+  }
+
+  const feed = '/api/v1/prayer-feed';
+
+  testWidgets('opening an invitation marks it read and loads just that group', (
+    tester,
+  ) async {
+    var read = false;
+    var notificationChanges = 0;
+    final api = repository((request) async {
+      switch ((request.method, request.url.path)) {
+        case ('GET', '$feed/notifications'):
+          return jsonResponse({
+            'items': [
+              {
+                'id': '12',
+                'kind': 'GROUP_INVITE',
+                'targetId': '4',
+                'title': '아침 기도 모임',
+                'createdAt': '2026-12-12T09:00:00Z',
+                'read': read,
+              },
+            ],
+          });
+        case ('PUT', '$feed/notifications/12/read'):
+          read = true;
+          return http.Response('', 204);
+        case ('GET', '$feed/group-invitations'):
+          expect(request.url.queryParameters, {'group': '4'});
+          return jsonResponse([
+            {'id': '4', 'name': '아침 기도 모임', 'inviter': '기도친구'},
+          ]);
+        default:
+          fail('Unexpected request: ${request.method} ${request.url}');
+      }
+    });
+    final store = PrayerStore();
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationsPage(
+          store: store,
+          repository: api,
+          onRead: () => notificationChanges++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('읽지 않음'), findsOneWidget);
+    await tester.tap(find.text('새 모임 초대'));
+    await tester.pumpAndSettle();
+    expect(read, isTrue);
+    expect(find.text('수락'), findsOneWidget);
+    expect(notificationChanges, 2);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('읽지 않음'), findsNothing);
+  });
+
+  testWidgets('push preferences save the selected notification category', (
+    tester,
+  ) async {
+    var settings = {'groupInvite': true, 'comments': false, 'roomStart': false};
+    final api = repository((request) async {
+      expect(request.url.path, '$feed/notifications/preferences');
+      if (request.method == 'PUT') {
+        settings = (jsonDecode(request.body) as Map).cast<String, bool>();
+      }
+      return jsonResponse(settings);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NotificationPreferencesSetting(repository: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(SwitchListTile, '댓글·답글'));
+    await tester.pumpAndSettle();
+    expect(settings, {
+      'groupInvite': true,
+      'comments': true,
+      'roomStart': false,
+    });
+  });
+}

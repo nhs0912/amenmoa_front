@@ -10,18 +10,28 @@ class GroupInvitationList extends StatefulWidget {
     super.key,
     required this.repository,
     this.onChanged,
+    this.groupId,
   });
 
   final PrayerFeedRepository repository;
   final VoidCallback? onChanged;
+  final String? groupId;
 
   @override
   State<GroupInvitationList> createState() => _GroupInvitationListState();
 }
 
 class _GroupInvitationListState extends State<GroupInvitationList> {
-  late Future<List<GroupInvitation>> _invitations = widget.repository
-      .loadInvitations();
+  late Future<List<GroupInvitation>> _invitations = _loadInvitations();
+
+  Future<List<GroupInvitation>> _loadInvitations() {
+    final repository = widget.repository;
+    final groupId = widget.groupId;
+    return groupId != null && repository is ApiPrayerTopicRepository
+        ? repository.loadInvitationsForGroup(groupId)
+        : repository.loadInvitations();
+  }
+
   final _pending = <String>{};
 
   Future<void> _decide(GroupInvitation invite, bool accept) async {
@@ -29,7 +39,7 @@ class _GroupInvitationListState extends State<GroupInvitationList> {
     try {
       await widget.repository.decideInvitation(invite.id, accept);
       if (!mounted) return;
-      setState(() => _invitations = widget.repository.loadInvitations());
+      setState(() => _invitations = _loadInvitations());
       widget.onChanged?.call();
     } on Object catch (error) {
       if (mounted) {
@@ -52,15 +62,19 @@ class _GroupInvitationListState extends State<GroupInvitationList> {
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return TextButton(
-          onPressed: () => setState(
-            () => _invitations = widget.repository.loadInvitations(),
-          ),
+          onPressed: () => setState(() => _invitations = _loadInvitations()),
           child: const UiText('초대 다시 불러오기'),
         );
       }
       final invites = snapshot.data;
       if (invites == null) return const LinearProgressIndicator();
-      if (invites.isEmpty) return uiNote('받은 모임 초대가 없어요.');
+      if (invites.isEmpty) {
+        return uiNote(
+          widget.groupId == null
+              ? '받은 모임 초대가 없어요.'
+              : '이미 응답했거나 더 이상 사용할 수 없는 초대예요.',
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../../prayer_feed/prayer_feed.dart';
+import '../../prayer_feed/prayer_notification.dart';
 import '../domain/prayer_topic.dart';
 
 class PrayerTopicFailure implements Exception {
@@ -406,6 +407,64 @@ class ApiPrayerTopicRepository
     await _request('GET', '$_feed/members/${Uri.encodeComponent(id ?? 'me')}')
         as Map<String, dynamic>,
   );
+
+  Future<PrayerNotificationPage> loadNotifications({String? before}) async {
+    final page = await _request(
+      'GET',
+      '$_feed/notifications',
+      query: {'before': ?before},
+    ) as Map<String, dynamic>;
+    final items = <PrayerNotification>[];
+    for (final row in (page['items'] as List).cast<Map<String, dynamic>>()) {
+      if (PrayerNotificationKind.fromCode(row['kind']) case final kind?) {
+        items.add(PrayerNotification.fromJson(row, kind: kind));
+      }
+    }
+    return (items: items, nextBefore: page['nextBefore'] as String?);
+  }
+
+  Future<int> loadUnreadNotifications() async {
+    final data = await _request('GET', '$_feed/notifications/unread') as Map;
+    return data['unreadCount'] as int;
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await _request(
+      'PUT',
+      '$_feed/notifications/${Uri.encodeComponent(id)}/read',
+    );
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await _request('PUT', '$_feed/notifications/read');
+  }
+
+  Future<PrayerNotificationPreferences> loadNotificationPreferences() async =>
+      PrayerNotificationPreferences.fromJson(
+        await _request('GET', '$_feed/notifications/preferences')
+            as Map<String, dynamic>,
+      );
+
+  Future<PrayerNotificationPreferences> saveNotificationPreferences(
+    PrayerNotificationPreferences preferences,
+  ) async => PrayerNotificationPreferences.fromJson(
+    await _request(
+      'PUT',
+      '$_feed/notifications/preferences',
+      body: preferences.toJson(),
+    ) as Map<String, dynamic>,
+  );
+
+  Future<PrayerRoom> loadRoom(String id) async => PrayerRoom.fromJson(
+    await _request('GET', '$_feed/rooms/${Uri.encodeComponent(id)}')
+        as Map<String, dynamic>,
+  );
+
+  Future<List<GroupInvitation>> loadInvitationsForGroup(String id) async =>
+      (await _request('GET', '$_feed/group-invitations', query: {'group': id})
+              as List)
+          .map((row) => GroupInvitation.fromJson(row as Map<String, dynamic>))
+          .toList();
 
   Future<String> loadPushKey() async {
     final data = await _request('GET', '$_feed/notifications/push-key') as Map;
