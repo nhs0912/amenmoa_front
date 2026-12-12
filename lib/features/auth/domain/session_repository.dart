@@ -9,6 +9,7 @@ class AppSession {
     this.nickname,
     this.name,
     this.signInNotice,
+    this.emailVerificationNotice,
   });
 
   final String userId;
@@ -19,6 +20,7 @@ class AppSession {
 
   /// Displayed after an interactive sign-in and kept out of session storage.
   final String? signInNotice;
+  final String? emailVerificationNotice;
 
   bool get hasNickname => validateNickname(nickname) == null;
 

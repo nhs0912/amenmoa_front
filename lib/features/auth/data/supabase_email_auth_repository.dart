@@ -380,16 +380,17 @@ class SupabaseEmailAuthRepository
   }) async {
     final generation = _logoutGeneration;
     final sessionWithUser = session.copyWith(user: user);
+    String? emailVerificationNotice;
     final linkToken = takeContactEmailToken();
     final api = nicknameApi;
     if (linkToken.isNotEmpty && api != null) {
       try {
         await api.verifyContactEmailLink(session.accessToken, linkToken);
-        signInNotice = '연락처 이메일을 인증하고 변경했어요.';
+        emailVerificationNotice = '연락처 이메일을 인증하고 변경했어요.';
       } on AuthFailure catch (error) {
-        signInNotice = error.message;
+        emailVerificationNotice = error.message;
       } catch (_) {
-        signInNotice = '인증 링크를 처리하지 못했어요. 이메일에서 다시 열어 주세요.';
+        emailVerificationNotice = '인증 링크를 처리하지 못했어요. 이메일에서 다시 열어 주세요.';
       }
     }
     try {
@@ -404,6 +405,7 @@ class SupabaseEmailAuthRepository
       sessionWithUser,
       user,
       signInNotice: signInNotice,
+      emailVerificationNotice: emailVerificationNotice,
     );
     if (!result.isValid) {
       throw const AuthFailure('로그인 시간이 만료됐어요. 다시 로그인해 주세요.');
@@ -631,8 +633,10 @@ class SupabaseEmailAuthRepository
     Session session,
     User user, {
     String? signInNotice,
+    String? emailVerificationNotice,
   }) => AppSession(
     signInNotice: signInNotice,
+    emailVerificationNotice: emailVerificationNotice,
     userId: user.id,
     expiresAt: DateTime.fromMillisecondsSinceEpoch(
       (session.expiresAt ?? 0) * 1000,

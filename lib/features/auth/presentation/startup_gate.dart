@@ -153,7 +153,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = error ?? _error;
     });
     _scheduleSessionCheck();
-    if (_session case final restored?) _showSignInNotice(restored);
+    if (_session case final restored?) {
+      _showSessionNotice(restored, restored.emailVerificationNotice);
+    }
   }
 
   void _scheduleSessionCheck() {
@@ -220,11 +222,13 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = null;
     });
     _scheduleSessionCheck();
-    _showSignInNotice(session);
+    _showSessionNotice(
+      session,
+      session.emailVerificationNotice ?? session.signInNotice,
+    );
   }
 
-  void _showSignInNotice(AppSession session) {
-    final notice = session.signInNotice;
+  void _showSessionNotice(AppSession session, String? notice) {
     if (notice != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _session?.userId == session.userId && !_signingOut) {
