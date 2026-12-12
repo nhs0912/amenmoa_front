@@ -10,6 +10,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       const MaterialApp(
+        locale: Locale('en'),
+        supportedLocales: [Locale('en')],
         localizationsDelegates: [AppCopy.delegate],
         home: Scaffold(
           body: Column(
