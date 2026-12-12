@@ -5,16 +5,6 @@ on:
     branches: [main, dev]
   pull_request:
   workflow_dispatch:
-    inputs:
-      emergency_update:
-        description: "긴급 필수 업데이트 정책 (강제 / 유지 / 해제)"
-        required: false
-        default: keep
-        type: choice
-        options:
-          - keep
-          - force
-          - clear
 
 permissions:
   contents: read
@@ -63,27 +53,12 @@ jobs:
       - run: flutter test
       - run: flutter build web --release --dart-define-from-file=config/auth.dev.json
 
-      - name: Resolve emergency update policy
+      - name: Read emergency update policy
         id: update-policy
         if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        env:
-          REQUESTED_POLICY: ${{ inputs.emergency_update || 'keep' }}
         shell: bash
         run: |
-          case "$REQUESTED_POLICY" in
-            force) force_update=true ;;
-            clear) force_update=false ;;
-            keep)
-              manifest=$(curl --fail --silent --show-error --max-time 15 \
-                -H 'Cache-Control: no-cache' \
-                "https://www.amenmoa.com/amenmoa-release.json?check=$(date +%s)") || {
-                echo "Could not read the current release policy; refusing to clear an active emergency update." >&2
-                exit 1
-              }
-              force_update=$(python3 -c 'import json,sys; print("true" if json.load(sys.stdin).get("forceUpdate", False) is True else "false")' <<< "$manifest")
-              ;;
-            *) echo "Unknown emergency update policy: $REQUESTED_POLICY" >&2; exit 1 ;;
-          esac
+          force_update=$(python3 -c 'import json; value=json.load(open("config/web-release-policy.json")).get("forceUpdate"); assert isinstance(value, bool); print(str(value).lower())')
           echo "force_update=$force_update" >> "$GITHUB_OUTPUT"
 
       - name: Stamp web release metadata
