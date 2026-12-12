@@ -56,18 +56,22 @@ class SupabaseEmailAuthRepository
         ? const {'scope': 'profile_nickname,profile_image'}
         : null;
 
-    final opened = link
-        ? await auth.linkIdentity(
-            OAuthProvider(provider),
-            redirectTo: redirect,
-            queryParams: queryParams,
-          )
-        : await auth.signInWithOAuth(
-            OAuthProvider(provider),
-            redirectTo: redirect,
-            queryParams: queryParams,
-          );
-    if (!opened) throw const AuthFailure('로그인 화면을 열 수 없어요.');
+    try {
+      final opened = link
+          ? await auth.linkIdentity(
+              OAuthProvider(provider),
+              redirectTo: redirect,
+              queryParams: queryParams,
+            )
+          : await auth.signInWithOAuth(
+              OAuthProvider(provider),
+              redirectTo: redirect,
+              queryParams: queryParams,
+            );
+      if (!opened) throw const AuthFailure('로그인 화면을 열지 못했어요. 다시 시도해 주세요.');
+    } on AuthException catch (error) {
+      throw _socialFailure(error);
+    }
   }
 
   bool isLinked(String provider) {
@@ -218,10 +222,7 @@ class SupabaseEmailAuthRepository
         StreamTransformer<AppSession?, AppSession?>.fromHandlers(
           handleError: (error, stack, sink) {
             if (consumeOAuthCallback?.call() == true) {
-              sink.addError(
-                const AuthFailure('소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.'),
-                stack,
-              );
+              sink.addError(_socialFailure(error), stack);
             } else {
               sink.addError(_failureFor(error), stack);
             }
@@ -667,6 +668,26 @@ class SupabaseEmailAuthRepository
         'invalid_jwt',
         'bad_jwt',
       }.contains(error.code);
+
+  static SocialAuthFailure _socialFailure(Object error) {
+    if (error is AuthException) {
+      // HTTP requests expose the Supabase code in code. OAuth redirects
+      // expose the error_code parameter in statusCode in this SDK.
+      final codes = {error.code, error.statusCode};
+      if (codes.contains('manual_linking_disabled')) {
+        return const SocialAuthFailure('현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.');
+      }
+      if (codes.contains('identity_already_exists')) {
+        return const SocialAuthFailure('이미 아멘모아 계정에 연결된 카카오 계정이에요.');
+      }
+      if (error.message.contains('KOE205')) {
+        return const SocialAuthFailure(
+          '카카오 동의 항목 설정 오류(KOE205)예요. 관리자에게 문의해 주세요.',
+        );
+      }
+    }
+    return const SocialAuthFailure('소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.');
+  }
 
   static AuthFailure _failureFor(Object error) {
     if (error is AuthFailure) return error;

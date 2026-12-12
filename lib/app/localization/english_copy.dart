@@ -12,6 +12,13 @@ const englishCopy = <String, String>{
       "Couldn’t complete social sign-in. Please try again.",
   "{provider} 연결됨": "{provider} connected",
   "{provider} 계정 연결": "Connect {provider}",
+  "{provider} · 준비 중": "{provider} · Coming soon",
+  "현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.":
+      "Social account linking is currently unavailable. Contact support.",
+  "이미 아멘모아 계정에 연결된 카카오 계정이에요.":
+      "This Kakao account is already linked to an AmenMoa account.",
+  "카카오 동의 항목 설정 오류(KOE205)예요. 관리자에게 문의해 주세요.":
+      "Kakao consent settings error (KOE205). Contact support.",
   "{provider}로 계속하기": "Continue with {provider}",
   "기존 이메일 계정이 있습니다. 다른 이메일 주소를 입력해 주세요.": "An account already uses this email address. Enter a different email address.",
   "이메일을 확인하거나 저장하지 못했어요. 다시 시도해 주세요.":

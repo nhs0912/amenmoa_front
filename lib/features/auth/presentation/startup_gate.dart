@@ -53,6 +53,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   AppSession? _session;
   ApiPrayerTopicRepository? _feedRepository;
   String? _error;
+  SocialAuthFailure? _startupSocialFailure;
   Timer? _expiryTimer;
   StreamSubscription<AppSession?>? _sessionSubscription;
 
@@ -91,10 +92,12 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
             _signingOut ||
             error is! AuthFailure ||
             (error is! WithdrawalPendingFailure &&
-                error.message != '소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.')) {
+                error is! SocialAuthFailure)) {
           return;
         }
-        if (_session == null) {
+        if (_loading && error is SocialAuthFailure) {
+          _startupSocialFailure = error;
+        } else if (_session == null) {
           setState(() => _error = error.message);
         } else {
           ScaffoldMessenger.of(context)
@@ -146,15 +149,20 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     }
     if (minimumDisplay != null) await minimumDisplay;
     if (!mounted || version != _sessionVersion) return;
+    final socialError = _startupSocialFailure?.message;
+    _startupSocialFailure = null;
     setState(() {
       _session = session != null && session.isValid ? session : null;
       _guest = false;
       _loading = false;
-      _error = error ?? _error;
+      _error = error ?? socialError ?? _error;
     });
     _scheduleSessionCheck();
     if (_session case final restored?) {
-      _showSessionNotice(restored, restored.emailVerificationNotice);
+      _showSessionNotice(
+        restored,
+        socialError ?? restored.emailVerificationNotice,
+      );
     }
   }
 

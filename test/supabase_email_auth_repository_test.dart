@@ -7,6 +7,8 @@ import 'package:amenmoa_front/features/auth/data/supabase_nickname_api.dart';
 import 'package:amenmoa_front/features/auth/domain/nickname_availability.dart';
 import 'package:amenmoa_front/features/auth/data/supabase_password_login_api.dart';
 import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
+import 'package:amenmoa_front/features/auth/presentation/social_buttons.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -128,6 +130,69 @@ class AuthFixture {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  test('Kakao linking sends the session and excludes email consent', () async {
+    final auth = AuthFixture();
+    addTearDown(auth.dispose);
+    await auth.signIn();
+    auth.route = (request) async {
+      expect(request.url.path, '/auth/v1/user/identities/authorize');
+      expect(request.headers['authorization'], startsWith('Bearer '));
+      expect(request.url.queryParameters['provider'], 'kakao');
+      expect(
+        request.url.queryParameters['scope'],
+        'profile_nickname,profile_image',
+      );
+      return response({
+        'error_code': 'manual_linking_disabled',
+        'msg': 'Manual linking is disabled',
+      }, 422);
+    };
+
+    await expectLater(
+      auth.repository.openSocial('kakao', link: true),
+      throwsA(
+        isA<SocialAuthFailure>().having(
+          (failure) => failure.message,
+          'message',
+          '현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.',
+        ),
+      ),
+    );
+  });
+
+  for (final link in [false, true]) {
+    testWidgets('only Kakao is enabled in social buttons (link: $link)', (
+      tester,
+    ) async {
+      final auth = (await tester.runAsync(() async => AuthFixture()))!;
+      addTearDown(auth.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SocialButtons(repository: auth.repository, link: link),
+          ),
+        ),
+      );
+
+      FilledButton button(String label) => tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+        ),
+      );
+
+      expect(button(link ? '카카오톡 계정 연결' : '카카오톡으로 계속하기').onPressed, isNotNull);
+      for (final name in ['Google', 'LINE', 'Apple']) {
+        final pending = button('$name · 준비 중');
+        expect(pending.onPressed, isNull);
+        expect(
+          pending.style?.backgroundColor?.resolve({WidgetState.disabled}),
+          const Color(0xFFE9ECEA),
+        );
+      }
+    });
+  }
 
   test('the authenticated nickname API checks, saves, and restores the canonical nickname', () async {
     String? savedNickname;

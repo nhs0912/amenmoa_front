@@ -80,6 +80,10 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
+class SocialAuthFailure extends AuthFailure {
+  const SocialAuthFailure(super.message);
+}
+
 /// Lets a Supabase user set a separate password for Spring sign-in.
 abstract interface class SpringPasswordRepository {
   bool get supportsSpringPassword;
