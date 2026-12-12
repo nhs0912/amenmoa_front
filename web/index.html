@@ -45,6 +45,21 @@
   <link rel="preload" as="script" href="flutter_bootstrap.js?release=local">
   <link rel="preload" as="script" href="main.dart.js?release=local">
   <link rel="preload" as="fetch" crossorigin href="assets/assets/fonts/AmenMoaHangul.otf">
+  <script>
+    (() => {
+      if (document.documentElement.dataset.release === 'local') return;
+      // Match Flutter's CanvasKit selection so only the renderer we use is downloaded.
+      const chromium = (navigator.vendor === 'Google Inc.' || navigator.userAgent.includes('Edg/')) &&
+        typeof ImageDecoder !== 'undefined' && typeof Intl.v8BreakIterator !== 'undefined' &&
+        typeof Intl.Segmenter !== 'undefined';
+      const preload = document.createElement('link');
+      preload.rel = 'preload';
+      preload.as = 'fetch';
+      preload.crossOrigin = 'anonymous';
+      preload.href = chromium ? 'canvaskit/chromium/canvaskit.wasm' : 'canvaskit/canvaskit.wasm';
+      document.head.append(preload);
+    })();
+  </script>
   <meta name="theme-color" content="#FAFBF6">
   <style>
     #amenmoa-startup {
