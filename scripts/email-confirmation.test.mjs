@@ -15,7 +15,7 @@ const code = '642933a4-3f41-4d7a-b600-8f03374750b1';
 const attempt = '494f4f7c-0a0a-4974-944b-5a5655e5edc3';
 const attemptKey = 'amenmoa.signupAttempt';
 
-function page(url, {storage = new Map(), previousState = null} = {}) {
+function page(url, {storage = new Map(), previousState = null, language = 'ko'} = {}) {
   const location = new URL(url);
   let destination;
   location.replace = (target) => destination = String(target);
@@ -30,6 +30,8 @@ function page(url, {storage = new Map(), previousState = null} = {}) {
     title: {textContent: '이메일 인증 안내'},
     detail: {textContent: ''},
     continue: {hidden: true},
+    brand: {textContent: '아멘모아'},
+    'sign-in': {textContent: '아멘모아에서 로그인하기'},
   };
   const context = vm.createContext({
     URL, URLSearchParams, location, history,
@@ -40,7 +42,8 @@ function page(url, {storage = new Map(), previousState = null} = {}) {
     },
     crypto: {randomUUID: () => attempt},
     window: {},
-    document: {baseURI: location.origin + '/', getElementById: id => elements[id]},
+    navigator: {language},
+    document: {documentElement: {}, baseURI: location.origin + '/', getElementById: id => elements[id]},
   });
   return {
     run(scripts) {
@@ -63,6 +66,16 @@ test('a different device shows confirmation without attempting PKCE', () => {
   const refreshed = page(landing, {previousState: receiver.history.state});
   refreshed.run(confirmationScripts);
   assert.equal(refreshed.elements.title.textContent, '이메일 인증이 완료됐어요');
+});
+
+test('the landing page uses the app language or the browser language on another device', () => {
+  const differentDevice = page(landing + '?code=' + code, {language: 'en-US'});
+  differentDevice.run(confirmationScripts);
+  assert.equal(differentDevice.elements.title.textContent, 'Your email is verified');
+  const storage = new Map([['flutter.appLanguage', '"en"']]);
+  const expired = page(landing + '?error_code=otp_expired', {storage});
+  expired.run(confirmationScripts);
+  assert.equal(expired.elements.title.textContent, 'Check your verification link');
 });
 
 test('the initiating browser can explicitly continue signup', () => {
