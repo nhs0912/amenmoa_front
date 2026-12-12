@@ -9,17 +9,21 @@ const defaultPrayerTimerGoal = 10;
 /// Calculates elapsed time even when the browser or app stops delivering ticks.
 class PrayerTimerClock {
   PrayerTimerClock({
-    this.goal,
-    this.idleLimit,
+    Duration? goal,
+    Duration? idleLimit,
     DateTime Function()? now,
     Duration? accumulated,
     DateTime? runningSince,
-  }) : _now = now ?? DateTime.now,
+  }) : _goal = goal,
+       _idleLimit = idleLimit,
+       _now = now ?? DateTime.now,
        _accumulated = accumulated ?? Duration.zero,
        _startedAt = runningSince;
 
-  final Duration? goal;
-  final Duration? idleLimit;
+  Duration? _goal;
+  Duration? _idleLimit;
+  Duration? get goal => _goal;
+  Duration? get idleLimit => _idleLimit;
   final DateTime Function() _now;
   DateTime? _startedAt;
   Duration _accumulated;
@@ -63,6 +67,17 @@ class PrayerTimerClock {
     if (limit == null) return time.inSeconds;
     // Round up the remaining fraction so a full minute starts at 01:00.
     return ((limit - time).inMilliseconds + 999) ~/ 1000;
+  }
+
+  /// Changes the countdown without adding to or resetting actual prayer time.
+  void changeGoal(Duration? goal, {required Duration? idleLimit}) {
+    final sampledAt = now;
+    final elapsed = elapsedAt(sampledAt);
+    final wasRunning = _startedAt != null && !goalReached && !needsConfirmation;
+    _accumulated = elapsed;
+    _goal = goal == null || goal >= elapsed ? goal : elapsed;
+    _idleLimit = idleLimit;
+    _startedAt = wasRunning ? sampledAt : null;
   }
 
   void resume() {

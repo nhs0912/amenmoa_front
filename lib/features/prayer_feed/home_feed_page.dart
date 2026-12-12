@@ -967,8 +967,7 @@ class _PrayerSummary extends StatelessWidget {
                 tooltip: AppCopy.text(context, '하루 기도 목표'),
                 initialValue: goal,
                 onSelected: (minutes) {
-                  store.dailyPrayerGoalMinutes = minutes;
-                  unawaited(store.save());
+                  unawaited(store.setDailyPrayerGoal(minutes));
                 },
                 itemBuilder: (context) => [
                   for (final minutes in dailyPrayerGoals)
@@ -1039,14 +1038,11 @@ class _PrayerSummary extends StatelessWidget {
           TextButton.icon(
             onPressed: () => openPage(
               context,
-              firstPrayer
-                  ? TimerPage(
-                      store: store,
-                      title: '첫 기도',
-                      kind: '개인 기도',
-                      onViewRecords: onViewRecords,
-                    )
-                  : SetupPage(store: store),
+              SetupPage(
+                store: store,
+                initialTitle: firstPrayer ? '첫 기도' : null,
+                onViewRecords: onViewRecords,
+              ),
             ),
             icon: const Icon(Icons.play_circle_outline),
             label: const UiText('기도 시작'),

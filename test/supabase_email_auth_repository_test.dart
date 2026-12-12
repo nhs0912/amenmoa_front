@@ -20,7 +20,11 @@ const testPassword = 'Peaceful2026!';
 const testUserId = 'verified-user-id';
 const storageKey = 'test.auth.session';
 
-Map<String, dynamic> userJson({bool confirmed = true}) {
+Map<String, dynamic> userJson({
+  bool confirmed = true,
+  bool linked = false,
+  bool staleMetadata = false,
+}) {
   final now = DateTime.now().toUtc().toIso8601String();
   return {
     'id': testUserId,
@@ -32,10 +36,18 @@ Map<String, dynamic> userJson({bool confirmed = true}) {
     'updated_at': now,
     'app_metadata': {
       'provider': 'email',
-      'providers': ['email'],
+      'providers': ['email', if (linked || staleMetadata) 'kakao'],
     },
     'user_metadata': <String, dynamic>{},
-    'identities': <Object>[],
+    'identities': [
+      for (final provider in ['email', if (linked) 'kakao'])
+        {
+          'provider': provider,
+          'identity_id': '$provider-id',
+          'id': provider,
+          'user_id': testUserId,
+        },
+    ],
   };
 }
 
@@ -167,6 +179,7 @@ void main() {
     ) async {
       final auth = (await tester.runAsync(() async => AuthFixture()))!;
       addTearDown(auth.dispose);
+      if (link) await tester.runAsync(auth.signIn);
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -194,6 +207,44 @@ void main() {
       }
     });
   }
+
+  testWidgets('Kakao status refreshes after an auth event and shows unlink', (
+    tester,
+  ) async {
+    final auth = (await tester.runAsync(() async => AuthFixture()))!;
+    addTearDown(auth.dispose);
+    await tester.runAsync(auth.signIn);
+    var linked = false;
+    auth.route = (request) async {
+      if (request.method == 'DELETE') {
+        expect(request.url.path, '/auth/v1/user/identities/kakao-id');
+        linked = false;
+        return response({});
+      }
+      return response(userJson(linked: linked, staleMetadata: true));
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SocialButtons(repository: auth.repository, link: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('카카오톡 계정 연결'), findsOneWidget);
+    linked = true;
+    await tester.runAsync(
+      () => auth.client.auth.updateUser(UserAttributes(data: {})),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('카카오톡 연결됨'), findsOneWidget);
+    await tester.tap(find.text('연결 해제'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '연결 해제'));
+    await tester.pumpAndSettle();
+    expect(find.text('카카오톡 연결됨'), findsNothing);
+    expect(find.text('카카오톡 계정 연결'), findsOneWidget);
+  });
 
   test('the authenticated nickname API checks, saves, and restores the canonical nickname', () async {
     String? savedNickname;
@@ -344,6 +395,10 @@ void main() {
       final session = sessionJson();
       final user = session['user'] as Map<String, dynamic>;
       user['app_metadata'] = {'provider': 'google', 'providers': providers};
+      user['identities'] = [
+        for (final id in providers)
+          {'provider': id, 'id': id, 'identity_id': id, 'user_id': testUserId},
+      ];
       return response(session);
     };
     await fixture.signIn();

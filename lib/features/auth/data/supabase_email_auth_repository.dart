@@ -76,29 +76,42 @@ class SupabaseEmailAuthRepository
     }
   }
 
+  Stream<void> get linkedIdentityChanges => client.auth.onAuthStateChange
+      .where(
+        (state) =>
+            state.event == AuthChangeEvent.signedIn ||
+            state.event == AuthChangeEvent.userUpdated ||
+            state.event == AuthChangeEvent.tokenRefreshed,
+      )
+      .map((_) {});
+
+  static Set<String> _providersFor(User user) => {
+    // Identity records are authoritative. Provider metadata can outlive a link.
+    if (user.identities case final identities?)
+      ...identities.map((identity) => identity.provider)
+    else ...[
+      if (user.appMetadata['provider'] case final String provider) provider,
+      if (user.appMetadata['providers'] case final List providers)
+        ...providers.whereType<String>(),
+    ],
+  };
+
   bool isLinked(String provider) {
     final user = client.auth.currentUser;
+    if (user == null) return false;
     final cached = _linkedIdentityCache;
-    if (user != null && cached?.userId == user.id) {
-      return cached!.providers.contains(provider);
-    }
-    final providers = user?.appMetadata['providers'];
-    return user?.identities?.any((identity) => identity.provider == provider) ==
-            true ||
-        (providers is List && providers.contains(provider)) ||
-        user?.appMetadata['provider'] == provider;
+    return (cached?.userId == user.id ? cached!.providers : _providersFor(user))
+        .contains(provider);
   }
 
   Future<Set<String>> refreshLinkedIdentities() async {
-    final user = (await client.auth.getUser()).user;
-    if (user == null) throw const AuthFailure('로그인 상태를 확인할 수 없어요.');
-    final providers = <String>{
-      ...?user.identities?.map((identity) => identity.provider),
-      if (user.appMetadata['provider'] is String)
-        user.appMetadata['provider'] as String,
-      if (user.appMetadata['providers'] is List)
-        ...(user.appMetadata['providers'] as List).whereType<String>(),
-    };
+    final generation = _logoutGeneration;
+    final user = (await client.auth.getUser().timeout(_requestTimeout)).user;
+    _requireCurrentGeneration(generation);
+    if (user == null || user.id != client.auth.currentUser?.id) {
+      throw const AuthFailure('로그인 상태를 확인할 수 없어요.');
+    }
+    final providers = _providersFor(user);
     _linkedIdentityCache = (userId: user.id, providers: providers);
     return Set.unmodifiable(providers);
   }
@@ -466,6 +479,7 @@ class SupabaseEmailAuthRepository
       throw const AuthFailure('로그인 정보를 안전하게 저장하지 못했어요. 다시 시도해 주세요.');
     }
     _requireCurrentGeneration(generation);
+    _linkedIdentityCache = (userId: user.id, providers: _providersFor(user));
     _allowSessionEvents = true;
     return result;
   }

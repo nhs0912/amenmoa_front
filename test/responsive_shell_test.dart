@@ -91,6 +91,7 @@ void main() {
         PrayerEntry('four', '지난해 기도', 3600, previousYear, '', '직접 기록'),
       ];
       SharedPreferences.setMockInitialValues({
+        'dailyPrayerGoalMinutes': 10,
         'entries': jsonEncode(entries.map((entry) => entry.toJson()).toList()),
       });
       await tester.pumpWidget(const MaterialApp(home: AppShell()));
@@ -105,30 +106,39 @@ void main() {
         (widget) =>
             widget is Semantics &&
             widget.properties.label ==
-                '오늘, ${today.month}월 ${today.day}일, 기도 기록 있음',
+                '오늘, ${today.month}월 ${today.day}일, 기도 목표 달성',
       );
       bool? todaySelected() =>
           tester.widget<Semantics>(todayCell).properties.selected;
       final recordsTab = find.widgetWithText(NavigationDestination, '기록');
       await tap(recordsTab);
       expect(todaySelected(), isTrue);
-      expect(find.text('오늘 감사 기도'), findsOneWidget);
-      expect(find.text('지난주 기도'), findsNothing);
       expect(find.text('1시간 42분 0초'), findsOneWidget);
       expect(find.text('4회 기록 · 3일 기도'), findsOneWidget);
+      final recordsList = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('오늘 감사 기도'),
+        150,
+        scrollable: recordsList,
+      );
+      expect(find.text('오늘 감사 기도'), findsOneWidget);
+      expect(find.text('지난주 기도'), findsNothing);
+      expect(find.text('목표 달성 · 120%'), findsOneWidget);
+      tester.state<ScrollableState>(recordsList).position.jumpTo(0);
+      await tester.pumpAndSettle();
 
       await tap(find.text('연간'));
       final yearMinutes = today.year == previousWeek.year ? 42 : 12;
-      expect(find.text('$yearMinutes분 0초'), findsOneWidget);
+      expect(find.text('$yearMinutes분 0초'), findsWidgets);
       await tap(find.text('월간'));
       final monthMinutes = today.month == previousWeek.month ? 42 : 12;
-      expect(find.text('$monthMinutes분 0초'), findsOneWidget);
+      expect(find.text('$monthMinutes분 0초'), findsWidgets);
       await tap(find.text('주간'));
-      expect(find.text('12분 0초'), findsOneWidget);
+      expect(find.text('12분 0초'), findsWidgets);
       await tap(find.byTooltip('이전 기간'));
       expect(find.text('30분 0초'), findsOneWidget);
       await tap(find.widgetWithText(TextButton, '오늘'));
-      expect(find.text('12분 0초'), findsOneWidget);
+      expect(find.text('12분 0초'), findsWidgets);
       expect(todaySelected(), isTrue);
 
       await tap(find.byTooltip('이전 달'));

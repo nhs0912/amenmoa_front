@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/localization/app_language.dart';
@@ -38,6 +40,9 @@ class SocialButtons extends StatefulWidget {
 class _SocialButtonsState extends State<SocialButtons>
     with WidgetsBindingObserver {
   bool _loadingLinks = false;
+  bool _checkFailed = false;
+  bool _refreshQueued = false;
+  StreamSubscription<void>? _identityChanges;
   String? _busyProvider;
   Set<String> _linkedProviders = {};
 
@@ -45,11 +50,22 @@ class _SocialButtonsState extends State<SocialButtons>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.link) _refreshLinkedProviders();
+    if (widget.link) {
+      _linkedProviders = {
+        for (final (id, _, _) in _providers)
+          if (widget.repository.isLinked(id)) id,
+      };
+      _identityChanges = widget.repository.linkedIdentityChanges.listen(
+        (_) => _refreshLinkedProviders(),
+        onError: (Object _) {}, // The sign-in screen handles OAuth errors.
+      );
+      unawaited(_refreshLinkedProviders());
+    }
   }
 
   @override
   void dispose() {
+    unawaited(_identityChanges?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -62,25 +78,30 @@ class _SocialButtonsState extends State<SocialButtons>
   }
 
   Future<void> _refreshLinkedProviders() async {
-    if (!mounted || _loadingLinks) return;
-    setState(() => _loadingLinks = true);
+    if (!mounted) return;
+    if (_loadingLinks || _busyProvider != null) {
+      _refreshQueued = true;
+      return;
+    }
+    setState(() {
+      _loadingLinks = true;
+      _checkFailed = false;
+    });
     try {
-      final providers = await widget.repository
-          .refreshLinkedIdentities()
-          .timeout(const Duration(seconds: 8));
+      final providers = await widget.repository.refreshLinkedIdentities();
       if (mounted) setState(() => _linkedProviders = providers);
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _linkedProviders = {
-            for (final (id, _, _) in _providers)
-              if (widget.repository.isLinked(id)) id,
-          };
-        });
-      }
+      if (mounted) setState(() => _checkFailed = true);
     } finally {
       if (mounted) setState(() => _loadingLinks = false);
+      _refreshIfQueued();
     }
+  }
+
+  void _refreshIfQueued() {
+    if (!mounted || !_refreshQueued) return;
+    _refreshQueued = false;
+    unawaited(_refreshLinkedProviders());
   }
 
   Future<void> _open(String provider) async {
@@ -102,6 +123,7 @@ class _SocialButtonsState extends State<SocialButtons>
       }
     } finally {
       if (mounted) setState(() => _busyProvider = null);
+      _refreshIfQueued();
     }
   }
 
@@ -126,7 +148,7 @@ class _SocialButtonsState extends State<SocialButtons>
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || _busyProvider != null) return;
     setState(() => _busyProvider = provider);
     try {
       final providers = await widget.repository.unlinkSocial(provider);
@@ -155,6 +177,7 @@ class _SocialButtonsState extends State<SocialButtons>
       }
     } finally {
       if (mounted) setState(() => _busyProvider = null);
+      _refreshIfQueued();
     }
   }
 
@@ -173,6 +196,12 @@ class _SocialButtonsState extends State<SocialButtons>
         if ((!widget.kakaoOnly || id == 'kakao') &&
             (!widget.hideKakao || id != 'kakao'))
           _buildButton(id, name, logo),
+      if (widget.link && _checkFailed)
+        TextButton.icon(
+          onPressed: _refreshLinkedProviders,
+          icon: const Icon(Icons.refresh),
+          label: const UiText('연결 상태 다시 확인'),
+        ),
     ],
   );
 
@@ -220,7 +249,7 @@ class _SocialButtonsState extends State<SocialButtons>
                 ),
               ),
               TextButton(
-                onPressed: _busyProvider == null
+                onPressed: _busyProvider == null && !_loadingLinks
                     ? () => _unlink(id, name)
                     : null,
                 child: busy
@@ -236,11 +265,18 @@ class _SocialButtonsState extends State<SocialButtons>
       );
     }
 
-    final disabled = busy || (widget.link && _loadingLinks) || !available;
+    final disabled =
+        _busyProvider != null ||
+        (widget.link && (_loadingLinks || _checkFailed)) ||
+        !available;
     final label = !available
         ? '{provider} · 준비 중'
         : widget.link
-        ? (_loadingLinks ? '연결 상태 확인 중' : '{provider} 계정 연결')
+        ? (_loadingLinks
+              ? '연결 상태 확인 중'
+              : _checkFailed
+              ? '연결 상태를 확인하지 못했어요.'
+              : '{provider} 계정 연결')
         : '카카오톡으로 계속하기';
 
     return Padding(

@@ -15,7 +15,7 @@ class AppVersionSetting extends StatefulWidget {
 class _AppVersionSettingState extends State<AppVersionSetting> {
   String? _latestRelease;
   bool _requiredUpdate = false;
-  bool _checking = true;
+  bool _checking = false;
   bool _checkFailed = false;
   bool _updating = false;
 
@@ -34,7 +34,7 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
   }
 
   Future<void> _checkForUpdates() async {
-    if (_checking && _latestRelease != null) return;
+    if (_checking || _updating) return;
     setState(() {
       _checking = true;
       _checkFailed = false;
@@ -50,7 +50,13 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
         _checkFailed = latest.isEmpty;
       });
     } catch (_) {
-      if (mounted) setState(() => _checkFailed = true);
+      if (mounted) {
+        setState(() {
+          _latestRelease = null;
+          _requiredUpdate = false;
+          _checkFailed = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -68,7 +74,8 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
 
   @override
   Widget build(BuildContext context) {
-    final current = _currentRelease;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final status = _checking
         ? '업데이트 확인 중'
         : _isRequiredUpdate
@@ -78,66 +85,105 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
         : _checkFailed
         ? '업데이트 정보를 확인하지 못했어요.'
         : '최신 버전이에요.';
+    final statusIcon = _isRequiredUpdate
+        ? Icons.warning_amber_rounded
+        : _hasUpdate
+        ? Icons.download_rounded
+        : _checkFailed
+        ? Icons.info_outline_rounded
+        : Icons.check_circle_outline_rounded;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(
-            _isRequiredUpdate
-                ? Icons.warning_amber_rounded
-                : Icons.system_update_alt,
-            color: _isRequiredUpdate ? const Color(0xFFB3261E) : null,
-          ),
-          title: Row(
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                Icons.system_update_alt,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  UiText('현재 버전', style: theme.textTheme.labelMedium),
+                  Text(
+                    _appVersion.isEmpty ? _currentRelease : 'v$_appVersion',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (_appVersion.isNotEmpty)
+                    UiText(
+                      '빌드 {id}',
+                      values: {'id': _currentRelease},
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const Divider(height: 1),
+        const SizedBox(height: 14),
+        Semantics(
+          liveRegion: true,
+          child: Row(
             children: [
+              if (_checking)
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Icon(
+                  statusIcon,
+                  size: 20,
+                  color: _isRequiredUpdate ? colors.error : colors.primary,
+                ),
+              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  current.isEmpty
-                      ? '—'
-                      : 'v${_appVersion.isEmpty ? '—' : _appVersion} · $current',
-                  style: Theme.of(context).textTheme.titleSmall,
-                  textAlign: TextAlign.end,
+                child: UiText(
+                  _updating ? '업데이트 중' : status,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
           ),
-          subtitle: UiText(status),
-          trailing: _hasUpdate
-              ? FilledButton(
-                  onPressed: _updating ? null : _applyUpdate,
-                  child: UiText(
-                    _updating
-                        ? '업데이트 중'
-                        : _isRequiredUpdate
-                        ? '긴급 업데이트'
-                        : '지금 업데이트',
-                  ),
-                )
-              : _checking
-              ? const SizedBox.square(
-                  dimension: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : _checkFailed
-              ? IconButton(
-                  tooltip: AppCopy.text(context, '다시 확인'),
-                  onPressed: _checkForUpdates,
-                  icon: const Icon(Icons.refresh),
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.check_circle, color: Color(0xFF277153)),
-                    IconButton(
-                      tooltip: AppCopy.text(context, '업데이트 확인'),
-                      onPressed: _checkForUpdates,
-                      icon: const Icon(Icons.refresh),
-                    ),
-                  ],
-                ),
         ),
-        if (_updating) const LinearProgressIndicator(minHeight: 2),
+        if (_hasUpdate && !_checking) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _updating ? null : _applyUpdate,
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            icon: const Icon(Icons.arrow_downward_rounded),
+            label: UiText(_isRequiredUpdate ? '긴급 업데이트' : '지금 업데이트'),
+          ),
+        ] else if (!_checking) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _checkForUpdates,
+              icon: const Icon(Icons.refresh_rounded),
+              label: UiText(_checkFailed ? '다시 확인' : '업데이트 확인'),
+            ),
+          ),
+        ],
+        if (_updating) const LinearProgressIndicator(minHeight: 3),
       ],
     );
   }

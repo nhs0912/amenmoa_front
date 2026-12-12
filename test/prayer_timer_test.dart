@@ -109,6 +109,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('adjusting and switching a countdown preserves prayer time', (
+    tester,
+  ) async {
+    final store = PrayerStore()
+      ..prayerTimerMode = PrayerTimerMode.countDown
+      ..prayerTimerGoalMinutes = 5;
+    addTearDown(store.dispose);
+    var time = DateTime.utc(2026, 12, 12);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerPage(
+          store: store,
+          title: '감사',
+          kind: '개인 기도',
+          now: () => time,
+        ),
+      ),
+    );
+    time = time.add(const Duration(seconds: 30));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('04:30'), findsOneWidget);
+    await tester.tap(find.text('+1분'));
+    await tester.pump();
+    expect(find.text('05:30'), findsOneWidget);
+    await tester.tap(find.text('−1분'));
+    await tester.pump();
+    expect(find.text('04:30'), findsOneWidget);
+    await tester.tap(find.text('경과 시간으로 전환'));
+    await tester.pump();
+    expect(find.text('00:30'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a short timer screen can page through a prayer and dim', (
     tester,
   ) async {

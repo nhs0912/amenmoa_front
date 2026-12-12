@@ -71,7 +71,7 @@ void main() {
     expect(openedPassword, isTrue);
   });
 
-  testWidgets('first prayer links directly to the newly saved daily record', (
+  testWidgets('first prayer opens setup and links to the saved daily record', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -82,7 +82,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('첫 기도를 시작해 보세요'), findsOneWidget);
     await tester.tap(find.text('기도 시작'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('기도 타이머 설정'), findsOneWidget);
+    expect(find.text('첫 기도'), findsOneWidget);
+    await tester.tap(find.text('기도 시작').hitTestable());
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 2));
     await tester.ensureVisible(find.text('기도 마치기'));
     await tester.tap(find.text('기도 마치기'));
@@ -91,8 +95,12 @@ void main() {
     await tester.tap(find.text('기록 보기'));
     await tester.pumpAndSettle();
     expect(find.text('기도의 발자취'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('첫 기도'),
+      140,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('첫 기도'), findsOneWidget);
-    await tester.ensureVisible(find.text('첫 기도'));
     final startText = find.textContaining(RegExp(r'^시작 .+ · .+:'));
     await tester.ensureVisible(startText);
     expect(startText, findsOneWidget);
