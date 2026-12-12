@@ -769,6 +769,9 @@ void main() {
 
     await tester.tap(find.text('이 제목으로 기도하기'));
     await tester.pumpAndSettle();
+    expect(find.text('기도 타이머 설정'), findsOneWidget);
+    await tester.tap(find.text('기도 시작').hitTestable());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('기도 마치기'));
     await tester.pumpAndSettle();
     expect(records.entries.single.toJson()['topicId'], '31');
