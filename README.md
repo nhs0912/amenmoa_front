@@ -44,6 +44,16 @@ flutter build web --release --dart-define-from-file=config/auth.local.json
 
 공식 설정 문서: [이메일 템플릿](https://supabase.com/docs/guides/auth/auth-email-templates), [SMTP](https://supabase.com/docs/guides/auth/auth-smtp), [세션 유지](https://supabase.com/docs/guides/auth/sessions).
 
+## 긴급 웹 업데이트
+
+보안 또는 기능 문제를 수정한 뒤 `dev` 브랜치의 **Actions → Flutter checks → Run workflow**에서 브랜치를 `dev`로 선택합니다. **긴급 필수 업데이트 정책**은 다음처럼 사용합니다.
+
+- `force`: 배포 뒤 구버전 앱에 필수 업데이트 안내를 띄우고, 업데이트 전에는 안내를 닫을 수 없게 합니다.
+- `keep`: 현재 배포의 정책을 이어갑니다. 일반 `dev` 배포도 이 동작을 사용하므로 긴급 정책이 다음 빌드에서 저절로 해제되지 않습니다.
+- `clear`: 수정이 안정화된 뒤 필수 업데이트 정책을 해제합니다.
+
+열려 있는 앱은 최대 1분 간격으로 새 배포를 확인하고, 다시 열 때도 확인합니다. 기도 타이머가 실행 중이거나 인증 콜백을 처리 중이면 해당 작업을 마친 뒤 업데이트를 안내합니다. 오프라인 기기는 연결 후 앱을 열어야 업데이트를 받을 수 있습니다. 필수 업데이트 안내는 현재 버전의 업데이트 검사 코드를 포함한 웹앱부터 적용됩니다.
+
 ## 가입·로그인 흐름
 
 - 앱을 새로 실행하면 네이티브 로고에 이어 Flutter 시작 화면을 최소 1.6초 표시합니다.

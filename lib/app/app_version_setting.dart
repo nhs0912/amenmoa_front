@@ -14,6 +14,7 @@ class AppVersionSetting extends StatefulWidget {
 
 class _AppVersionSettingState extends State<AppVersionSetting> {
   String? _latestRelease;
+  bool _requiredUpdate = false;
   bool _checking = true;
   bool _checkFailed = false;
   bool _updating = false;
@@ -45,6 +46,7 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
       if (!mounted) return;
       setState(() {
         _latestRelease = latest.isEmpty ? null : latest;
+        _requiredUpdate = latest.isNotEmpty && webAppReleaseRequired();
         _checkFailed = latest.isEmpty;
       });
     } catch (_) {
@@ -69,6 +71,8 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
     final current = _currentRelease;
     final status = _checking
         ? '업데이트 확인 중'
+        : _isRequiredUpdate
+        ? '긴급 업데이트가 필요해요.'
         : _hasUpdate
         ? '새 업데이트가 있어요.'
         : _checkFailed
@@ -79,7 +83,12 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
       children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.system_update_alt),
+          leading: Icon(
+            _isRequiredUpdate
+                ? Icons.warning_amber_rounded
+                : Icons.system_update_alt,
+            color: _isRequiredUpdate ? const Color(0xFFB3261E) : null,
+          ),
           title: Row(
             children: [
               Expanded(
@@ -97,7 +106,13 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
           trailing: _hasUpdate
               ? FilledButton(
                   onPressed: _updating ? null : _applyUpdate,
-                  child: UiText(_updating ? '업데이트 중' : '지금 업데이트'),
+                  child: UiText(
+                    _updating
+                        ? '업데이트 중'
+                        : _isRequiredUpdate
+                        ? '긴급 업데이트'
+                        : '지금 업데이트',
+                  ),
                 )
               : _checking
               ? const SizedBox.square(
@@ -126,4 +141,6 @@ class _AppVersionSettingState extends State<AppVersionSetting> {
       ],
     );
   }
+
+  bool get _isRequiredUpdate => _hasUpdate && _requiredUpdate;
 }

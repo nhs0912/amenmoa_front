@@ -35,6 +35,9 @@ external JSString _version();
 @JS('amenmoaCheckRelease')
 external JSPromise<JSString> _checkRelease();
 
+@JS('amenmoaReleaseRequired')
+external JSBoolean _releaseRequired();
+
 @JS('amenmoaApplyLatestRelease')
 external JSBoolean _applyLatestRelease();
 
@@ -48,6 +51,9 @@ Future<String> checkWebAppRelease() async =>
     globalContext.has('amenmoaCheckRelease')
     ? (await _checkRelease().toDart).toDart
     : '';
+
+bool webAppReleaseRequired() =>
+    globalContext.has('amenmoaReleaseRequired') && _releaseRequired().toDart;
 
 bool applyLatestWebAppRelease() =>
     globalContext.has('amenmoaApplyLatestRelease') &&

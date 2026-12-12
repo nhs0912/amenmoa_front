@@ -11,6 +11,8 @@ String webAppVersion() => '';
 
 Future<String> checkWebAppRelease() async => '';
 
+bool webAppReleaseRequired() => false;
+
 bool applyLatestWebAppRelease() => false;
 
 bool isWebStartupPending() => false;

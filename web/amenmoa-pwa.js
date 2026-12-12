@@ -3,11 +3,14 @@
   let registration;
   let deferredRelease;
   let latestRelease;
+  let latestReleaseRequired = false;
   let checkingRelease = false;
   const currentRelease = document.documentElement.dataset.release;
   const appVersion = document.documentElement.dataset.version;
   window.amenmoaRelease = () => currentRelease === 'local' ? '' : currentRelease.slice(0, 7);
   window.amenmoaVersion = () => appVersion === 'local' ? '' : appVersion;
+  window.amenmoaReleaseRequired = () =>
+    latestReleaseRequired && latestRelease !== currentRelease;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches ||
@@ -20,9 +23,11 @@
     url.searchParams.set('check', Date.now().toString());
     const response = await fetch(url, {cache: 'no-store'});
     if (!response.ok) throw new Error('Release check failed');
-    const {release} = await response.json();
+    const {release, forceUpdate = false} = await response.json();
     if (!/^[a-f0-9]{40}$/.test(release)) throw new Error('Invalid release');
+    if (typeof forceUpdate !== 'boolean') throw new Error('Invalid update policy');
     latestRelease = release;
+    latestReleaseRequired = forceUpdate;
     return release;
   }
 
@@ -51,10 +56,16 @@
     installPrompt = event;
   });
 
-  function dialog(title, description, actions) {
-    if (document.querySelector('.amenmoa-pwa-dialog[open]')) return false;
+  function dialog(title, description, actions, {mandatory = false} = {}) {
+    const currentDialog = document.querySelector('.amenmoa-pwa-dialog[open]');
+    if (currentDialog) {
+      if (!mandatory || currentDialog.dataset.mandatory === 'true') return false;
+      currentDialog.close();
+      currentDialog.remove();
+    }
     const popup = document.createElement('dialog');
     popup.className = 'amenmoa-pwa-dialog';
+    if (mandatory) popup.dataset.mandatory = 'true';
     popup.innerHTML = '<h2 id="amenmoa-pwa-heading"></h2><p></p><footer></footer>';
     popup.setAttribute('aria-labelledby', 'amenmoa-pwa-heading');
     popup.querySelector('h2').textContent = title;
@@ -69,6 +80,7 @@
       };
       popup.querySelector('footer').append(button);
     }
+    if (mandatory) popup.addEventListener('cancel', event => event.preventDefault());
     popup.addEventListener('close', () => popup.remove(), {once: true});
     document.body.append(popup);
     popup.showModal();
@@ -252,8 +264,30 @@
     checkingRelease = true;
     try {
       const release = await fetchLatestRelease();
+      const mandatory = latestReleaseRequired;
       if (release === currentRelease ||
-          release === deferredRelease || timerActive() || authCallback()) return;
+          (!mandatory && release === deferredRelease) || timerActive() || authCallback()) return;
+      if (mandatory) {
+        const english = (() => {
+          try { return JSON.parse(localStorage.getItem('flutter.appLanguage')) === 'en'; }
+          catch (_) { return false; }
+        })();
+        dialog(
+          english ? 'A required update is needed' : '긴급 업데이트가 필요해요',
+          english
+            ? 'Install this security or stability update to continue using AmenMoa.'
+            : '보안과 안정성을 위한 업데이트예요. 업데이트를 마친 뒤 아멘모아를 계속 이용할 수 있어요.',
+          [[english ? 'Update now' : '업데이트하기', () => {
+            if (timerActive()) return;
+            const target = new URL(location.href);
+            target.searchParams.set('amenmoaVersion', release);
+            window.amenmoaShowStartup?.(true);
+            location.replace(target);
+          }, true]],
+          {mandatory: true},
+        );
+        return;
+      }
       dialog('아멘모아 새 버전', '새 버전이 준비됐어요. 지금 업데이트하면 이 화면을 다시 열어요.', [
         ['나중에', () => deferredRelease = release],
         ['지금 업데이트', () => {
