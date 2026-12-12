@@ -32,9 +32,11 @@ class SupabasePasswordLoginApi {
       throw const WithdrawalPendingFailure();
     }
     if (response.statusCode != 200) {
+      if (body?['code'] == 'EMAIL_NOT_CONFIRMED') {
+        throw const EmailVerificationRequiredFailure();
+      }
       throw AuthFailure(switch ((response.statusCode, body?['code'])) {
         (401, _) => '이메일 또는 비밀번호가 올바르지 않아요.',
-        (_, 'EMAIL_NOT_CONFIRMED') => '이메일 인증을 먼저 완료해 주세요.',
         (_, 'EMAIL_TAKEN') => '같은 이메일을 사용하는 다른 계정이 있어요. 관리자에게 문의해 주세요.',
         (429, _) => '요청이 많아요. 잠시 기다린 뒤 다시 시도해 주세요.',
         (400, _) => '이메일 주소와 입력 내용을 확인해 주세요.',

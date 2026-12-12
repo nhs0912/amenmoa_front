@@ -80,6 +80,10 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
+class EmailVerificationRequiredFailure extends AuthFailure {
+  const EmailVerificationRequiredFailure() : super('이메일 인증을 먼저 완료해 주세요.');
+}
+
 class SocialAuthFailure extends AuthFailure {
   const SocialAuthFailure(super.message);
 }

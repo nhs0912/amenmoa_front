@@ -59,19 +59,47 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
   Future<void> _submit() async {
     if (_busy || !_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
+    final email = _email.text.trim();
+    final password = _password.text;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final session = await widget.repository.signInWithEmail(
-        email: _email.text.trim(),
-        password: _password.text,
+        email: email,
+        password: password,
       );
       if (!mounted) return;
       _password.clear();
       TextInput.finishAutofillContext();
       widget.onAuthenticated(session);
+    } on EmailVerificationRequiredFailure catch (error) {
+      if (!mounted) return;
+      if (!widget.repository.supportsSignup) {
+        setState(() => _error = error.message);
+        return;
+      }
+      _password.clear();
+      TextInput.finishAutofillContext(shouldSave: false);
+      unawaited(
+        Navigator.of(context).push(
+          emailAuthRoute(
+            builder: (_) => EmailVerificationPage(
+              repository: widget.repository,
+              email: email,
+              recovering: true,
+              pendingPassword:
+                  widget.repository.verificationMethod ==
+                      EmailVerificationMethod.link
+                  ? password
+                  : null,
+              onAuthenticated: widget.onAuthenticated,
+              emailAvailabilityChecker: widget.emailAvailabilityChecker,
+            ),
+          ),
+        ),
+      );
     } catch (error) {
       if (mounted) setState(() => _error = _errorMessage(error));
     } finally {
@@ -379,6 +407,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
     try {
       await widget.repository.signUpWithEmail(email: email, password: password);
       if (!mounted) return;
+      final mailSentAt = DateTime.now();
       _password.clear();
       _confirmation.clear();
       TextInput.finishAutofillContext(shouldSave: false);
@@ -388,6 +417,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
             builder: (_) => EmailVerificationPage(
               repository: widget.repository,
               email: email,
+              mailSentAt: mailSentAt,
               emailAvailabilityChecker: widget.availabilityChecker,
               pendingPassword:
                   widget.repository.verificationMethod ==
@@ -563,6 +593,9 @@ class EmailVerificationPage extends StatefulWidget {
     required this.email,
     required this.onAuthenticated,
     this.pendingPassword,
+    this.mailSentAt,
+    this.recovering = false,
+    this.now,
     this.emailAvailabilityChecker =
         const UnconfiguredEmailAvailabilityChecker(),
   });
@@ -571,17 +604,25 @@ class EmailVerificationPage extends StatefulWidget {
   final EmailAvailabilityChecker emailAvailabilityChecker;
   final String email;
   final String? pendingPassword;
+  final DateTime? mailSentAt;
+  final bool recovering;
+
+  @visibleForTesting
+  final DateTime Function()? now;
   final ValueChanged<AppSession> onAuthenticated;
 
   @override
   State<EmailVerificationPage> createState() => _EmailVerificationPageState();
 }
 
-class _EmailVerificationPageState extends State<EmailVerificationPage> {
+class _EmailVerificationPageState extends State<EmailVerificationPage>
+    with WidgetsBindingObserver {
+  static const _mailLifetime = Duration(minutes: 10);
+  static const _resendDelay = Duration(minutes: 1);
   final _formKey = GlobalKey<FormState>();
   final _token = TextEditingController();
-  Timer? _cooldown;
-  int _remaining = 60;
+  Timer? _ticker;
+  DateTime? _mailSentAt;
   bool _busy = false;
   bool _resending = false;
   String? _error;
@@ -591,29 +632,50 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
   bool get _usesLink =>
       widget.repository.verificationMethod == EmailVerificationMethod.link;
 
+  DateTime _now() => widget.now?.call() ?? DateTime.now();
+
+  int _secondsLeft(Duration duration) {
+    final sentAt = _mailSentAt;
+    if (sentAt == null) return 0;
+    final remaining = sentAt.add(duration).difference(_now());
+    return ((remaining.inMicroseconds + Duration.microsecondsPerSecond - 1) ~/
+            Duration.microsecondsPerSecond)
+        .clamp(0, duration.inSeconds);
+  }
+
+  bool get _expired => _mailSentAt != null && _secondsLeft(_mailLifetime) == 0;
+
   @override
   void initState() {
     super.initState();
     _pendingPassword = widget.pendingPassword;
-    _startCooldown();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.mailSentAt case final sentAt?) _trackMail(sentAt);
   }
 
   @override
   void dispose() {
-    _cooldown?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker?.cancel();
     _pendingPassword = null;
     _token.dispose();
     super.dispose();
   }
 
-  void _startCooldown() {
-    _cooldown?.cancel();
-    _remaining = 60;
-    _cooldown = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      setState(() => _remaining--);
-      if (_remaining == 0) timer.cancel();
-    });
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) setState(() {});
+  }
+
+  void _trackMail(DateTime sentAt) {
+    _ticker?.cancel();
+    _mailSentAt = sentAt;
+    if (!_expired) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
+        setState(() {});
+        if (_expired) timer.cancel();
+      });
+    }
   }
 
   Future<void> _verify() async {
@@ -622,7 +684,9 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
       _openEmailLogin();
       return;
     }
-    if (!_usesLink && !_formKey.currentState!.validate()) return;
+    if (!_usesLink && (_expired || !_formKey.currentState!.validate())) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -640,7 +704,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
               token: _token.text.trim(),
             );
       if (!mounted) return;
-      _cooldown?.cancel();
+      _ticker?.cancel();
       _token.clear();
       _pendingPassword = null;
       if (session.isValid) {
@@ -656,7 +720,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
   }
 
   Future<void> _resend() async {
-    if (_remaining > 0 || _busy || _resending) return;
+    if (_secondsLeft(_resendDelay) > 0 || _busy || _resending) return;
     setState(() {
       _resending = true;
       _error = null;
@@ -669,7 +733,8 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
         _notice = _usesLink
             ? '인증 메일을 다시 보냈어요. 최근 메일의 인증 링크를 눌러 주세요.'
             : '인증 메일을 다시 보냈어요. 최근 메일의 인증번호를 입력해 주세요.';
-        _startCooldown();
+        _token.clear();
+        _trackMail(_now());
       });
     } catch (error) {
       if (mounted) setState(() => _error = _errorMessage(error));
@@ -694,134 +759,184 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
   }
 
   @override
-  Widget build(BuildContext context) => _AuthPage(
-    title: '이메일 인증',
-    subtitle: _usesLink ? '메일의 인증 링크를 눌러 주세요.' : '메일을 확인하고 인증번호를 입력해 주세요.',
-    child: Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _ConfigurationNotice(configured: widget.repository.isConfigured),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8EEDC),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.mark_email_unread_outlined, size: 30),
-                const SizedBox(height: 14),
-                const UiText(
-                  '인증 메일을 보냈어요',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                SelectableText(
-                  widget.email,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (_usesLink)
-            const UiText(
-              '가입을 시작한 브라우저에서 메일의 링크를 열면 가입을 바로 이어갈 수 있어요. 다른 기기에서 열었다면 이 화면으로 돌아와 아래 버튼을 눌러 주세요.',
-              style: TextStyle(
-                color: AppTheme.seedColor,
-                fontWeight: FontWeight.w600,
-                height: 1.7,
+  Widget build(BuildContext context) {
+    final seconds = _secondsLeft(_mailLifetime);
+    final cooldown = _secondsLeft(_resendDelay);
+    final expired = _expired;
+    final needsMail = _mailSentAt == null || expired;
+    final time =
+        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+    final resendLabel = _resending
+        ? '인증 메일 보내는 중'
+        : cooldown > 0
+        ? '인증 메일 다시 보내기 · {seconds}초 후'
+        : '인증 메일 다시 보내기';
+    const resendKey = ValueKey('email-verification-resend');
+    final resendAction = cooldown > 0 || _busy || _resending ? null : _resend;
+    final resend = needsMail
+        ? FilledButton.tonalIcon(
+            key: resendKey,
+            onPressed: resendAction,
+            icon: const Icon(Icons.outgoing_mail),
+            label: UiText(resendLabel),
+          )
+        : TextButton(
+            key: resendKey,
+            onPressed: resendAction,
+            child: UiText(resendLabel, values: {'seconds': cooldown}),
+          );
+
+    return _AuthPage(
+      title: '이메일 인증',
+      subtitle: needsMail
+          ? '받은 메일을 확인하거나 인증 메일을 다시 보내 주세요.'
+          : _usesLink
+          ? '메일의 인증 링크를 눌러 주세요.'
+          : '메일을 확인하고 인증번호를 입력해 주세요.',
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _ConfigurationNotice(configured: widget.repository.isConfigured),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8EEDC),
+                borderRadius: BorderRadius.circular(20),
               ),
-            )
-          else
-            TextFormField(
-              key: const ValueKey('email-verification-token'),
-              controller: _token,
-              enabled: !_busy && !_resending,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.oneTimeCode],
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              maxLength: 8,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                labelText: AppCopy.text(context, '8자리 인증번호'),
-                hintText: AppCopy.text(context, '메일에 적힌 숫자 8자리'),
-                counterText: '',
-              ),
-              validator: (value) => RegExp(r'^\d{8}$').hasMatch(value ?? '')
-                  ? null
-                  : AppCopy.text(context, '인증번호 8자리를 입력해 주세요.'),
-              onFieldSubmitted: (_) => unawaited(_verify()),
-            ),
-          const SizedBox(height: 16),
-          const UiText(
-            '인증을 마치면 가입이 완료되고 자동으로 로그인돼요.\n메일이 보이지 않으면 스팸함도 확인해 주세요.',
-            style: TextStyle(color: _muted, height: 1.7),
-          ),
-          _ErrorNotice(message: _error),
-          if (_notice != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Semantics(
-                liveRegion: true,
-                child: UiText(
-                  _notice!,
-                  style: const TextStyle(
-                    color: AppTheme.seedColor,
-                    height: 1.6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.mark_email_unread_outlined, size: 30),
+                  const SizedBox(height: 14),
+                  UiText(
+                    expired
+                        ? '인증 시간이 끝났어요'
+                        : _mailSentAt == null
+                        ? '이메일 인증을 먼저 완료해 주세요.'
+                        : '인증 메일을 보냈어요',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    widget.email,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (_mailSentAt != null) ...[
+                    const SizedBox(height: 12),
+                    if (expired)
+                      const UiText('계속하려면 새 인증 메일을 보내 주세요.')
+                    else ...[
+                      UiText(
+                        '인증 남은 시간 {time}',
+                        key: const ValueKey('email-verification-time'),
+                        values: {'time': time},
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ExcludeSemantics(
+                        child: LinearProgressIndicator(
+                          value: seconds / _mailLifetime.inSeconds,
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
               ),
             ),
-          const SizedBox(height: 24),
-          _SubmitButton(
-            buttonKey: const ValueKey('email-verification-submit'),
-            label: _usesLink
-                ? _pendingPassword == null
-                      ? '이메일로 로그인'
-                      : '인증했어요 · 계속하기'
-                : '인증하고 시작하기',
-            busyLabel: '인증 확인 중',
-            busy: _busy,
-            onPressed: _resending ? null : _verify,
-          ),
-          const SizedBox(height: 12),
-          TextButton(
-            key: const ValueKey('email-verification-resend'),
-            onPressed: _remaining > 0 || _busy || _resending ? null : _resend,
-            child: UiText(
-              _resending
-                  ? '인증 메일 보내는 중'
-                  : _remaining > 0
-                  ? '인증 메일 다시 보내기 · {seconds}초 후'
-                  : '인증 메일 다시 보내기',
-              values: {'seconds': _remaining},
+            const SizedBox(height: 24),
+            if (needsMail) ...[resend, const SizedBox(height: 12)],
+            if (_usesLink)
+              UiText(
+                expired ? '이미 인증 링크를 열어 인증했다면 아래 버튼으로 계속할 수 있어요.' : '가입을 시작한 브라우저에서 메일의 링크를 열면 가입을 바로 이어갈 수 있어요. 다른 기기에서 열었다면 이 화면으로 돌아와 아래 버튼을 눌러 주세요.',
+                style: const TextStyle(
+                  color: AppTheme.seedColor,
+                  fontWeight: FontWeight.w600,
+                  height: 1.7,
+                ),
+              )
+            else
+              TextFormField(
+                key: const ValueKey('email-verification-token'),
+                controller: _token,
+                enabled: !_busy && !_resending && !expired,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: 8,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: AppCopy.text(context, '8자리 인증번호'),
+                  hintText: AppCopy.text(context, '메일에 적힌 숫자 8자리'),
+                  counterText: '',
+                ),
+                validator: (value) => RegExp(r'^\d{8}$').hasMatch(value ?? '')
+                    ? null
+                    : AppCopy.text(context, '인증번호 8자리를 입력해 주세요.'),
+                onFieldSubmitted: (_) => unawaited(_verify()),
+              ),
+            const SizedBox(height: 16),
+            const UiText(
+              '인증을 마치면 가입이 완료되고 자동으로 로그인돼요.\n메일이 보이지 않으면 스팸함도 확인해 주세요.',
+              style: TextStyle(color: _muted, height: 1.7),
             ),
-          ),
-          TextButton(
-            onPressed: _busy || _resending
-                ? null
-                : () => Navigator.of(context).pushReplacement(
-                    emailAuthRoute(
-                      builder: (_) => EmailSignUpPage(
-                        repository: widget.repository,
-                        initialEmail: widget.email,
-                        onAuthenticated: widget.onAuthenticated,
-                        availabilityChecker: widget.emailAvailabilityChecker,
-                      ),
+            _ErrorNotice(message: _error),
+            if (_notice != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Semantics(
+                  liveRegion: true,
+                  child: UiText(
+                    _notice!,
+                    style: const TextStyle(
+                      color: AppTheme.seedColor,
+                      height: 1.6,
                     ),
                   ),
-            child: const UiText('이메일 주소 수정'),
-          ),
-        ],
+                ),
+              ),
+            const SizedBox(height: 24),
+            _SubmitButton(
+              buttonKey: const ValueKey('email-verification-submit'),
+              label: _usesLink
+                  ? _pendingPassword == null
+                        ? '이메일로 로그인'
+                        : '인증했어요 · 계속하기'
+                  : '인증하고 시작하기',
+              busyLabel: '인증 확인 중',
+              busy: _busy,
+              onPressed: _resending || (!_usesLink && expired) ? null : _verify,
+            ),
+            const SizedBox(height: 12),
+            if (!needsMail) resend,
+            TextButton(
+              onPressed: _busy || _resending
+                  ? null
+                  : widget.recovering
+                  ? () => Navigator.of(context).pop()
+                  : () => Navigator.of(context).pushReplacement(
+                      emailAuthRoute(
+                        builder: (_) => EmailSignUpPage(
+                          repository: widget.repository,
+                          initialEmail: widget.email,
+                          onAuthenticated: widget.onAuthenticated,
+                          availabilityChecker: widget.emailAvailabilityChecker,
+                        ),
+                      ),
+                    ),
+              child: UiText(widget.recovering ? '로그인 화면으로' : '이메일 주소 수정'),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _AuthPage extends StatelessWidget {

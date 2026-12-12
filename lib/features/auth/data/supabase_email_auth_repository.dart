@@ -746,6 +746,11 @@ class SupabaseEmailAuthRepository
       // HTTP requests expose the Supabase code in code. OAuth redirects
       // expose the error_code parameter in statusCode in this SDK.
       final codes = {error.code, error.statusCode};
+      if (codes.contains('otp_expired')) {
+        return const SocialAuthFailure(
+          '이메일 링크가 올바르지 않거나 만료됐어요. 이메일 로그인에서 인증 메일을 다시 보내 주세요.',
+        );
+      }
       if (codes.contains('manual_linking_disabled')) {
         return const SocialAuthFailure('현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.');
       }
@@ -781,7 +786,7 @@ class SupabaseEmailAuthRepository
         case 'invalid_credentials':
           return const AuthFailure('이메일 또는 비밀번호가 올바르지 않아요.');
         case 'email_not_confirmed':
-          return const AuthFailure('이메일 인증을 먼저 완료해 주세요.');
+          return const EmailVerificationRequiredFailure();
         case 'email_exists':
         case 'user_already_exists':
           return const AuthFailure(

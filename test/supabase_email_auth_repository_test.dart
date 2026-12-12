@@ -400,6 +400,38 @@ void main() {
     },
   );
 
+  test(
+    'both email login routes identify accounts awaiting verification',
+    () async {
+      final hosted = AuthFixture();
+      addTearDown(hosted.dispose);
+      hosted.route = (_) async => response({
+        'error_code': 'email_not_confirmed',
+        'msg': 'Email not confirmed',
+      }, 400);
+      await expectLater(
+        hosted.signIn(),
+        throwsA(isA<EmailVerificationRequiredFailure>()),
+      );
+
+      final server = MockClient(
+        (_) async => response({'code': 'EMAIL_NOT_CONFIRMED'}, 403),
+      );
+      addTearDown(server.close);
+      final spring = AuthFixture(
+        passwordLoginApi: SupabasePasswordLoginApi(
+          Uri.parse('https://app.example'),
+          client: server,
+        ),
+      );
+      addTearDown(spring.dispose);
+      await expectLater(
+        spring.signIn(),
+        throwsA(isA<EmailVerificationRequiredFailure>()),
+      );
+    },
+  );
+
   test('Spring login errors do not install a session or fall back', () async {
     final server = MockClient((request) async => response({}, 503));
     addTearDown(server.close);

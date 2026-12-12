@@ -560,6 +560,15 @@ const englishCopy = <String, String>{
   "로그인 중": "Signing in…",
   "메일 보내기": "Send email",
   "메일 재발송": "Resend email",
+  "이메일 인증을 먼저 완료해 주세요.": "Verify your email to continue.",
+  "이메일 링크가 올바르지 않거나 만료됐어요. 이메일 로그인에서 인증 메일을 다시 보내 주세요.": "This email link is invalid or has expired. Sign in with email to request a new verification email.",
+  "받은 메일을 확인하거나 인증 메일을 다시 보내 주세요.":
+      "Check your inbox or request a new verification email.",
+  "인증 시간이 끝났어요": "Verification time is up",
+  "계속하려면 새 인증 메일을 보내 주세요.": "Request a new verification email to continue.",
+  "인증 남은 시간 {time}": "Time left to verify {time}",
+  "이미 인증 링크를 열어 인증했다면 아래 버튼으로 계속할 수 있어요.":
+      "If you already verified your email, use the button below to continue.",
   "인증 메일 다시 보내기": "Resend verification email",
   "인증 완료 확인": "Check verification",
   "이메일과 비밀번호를 입력해 주세요.": "Enter your email and password.",

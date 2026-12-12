@@ -468,6 +468,97 @@ void main() {
     },
   );
 
+  testWidgets('unconfirmed login offers resend without restarting signup', (
+    tester,
+  ) async {
+    final repository = FakeLinkEmailAuthRepository();
+    final resent = <String>[];
+    var confirmed = false;
+    repository.onSignIn = (email, password) async {
+      expect(email, 'seoyun@example.com');
+      expect(password, 'Peaceful2026!');
+      if (!confirmed) throw const EmailVerificationRequiredFailure();
+      return verifiedSession();
+    };
+    repository.onResend = (email) async => resent.add(email);
+    await mountApp(tester, repository);
+    await tapVisible(tester, find.text('이메일로 로그인').first);
+    await tester.enterText(
+      find.byKey(const ValueKey('email-login-email')),
+      'seoyun@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('email-login-password')),
+      'Peaceful2026!',
+    );
+    await tapVisible(tester, find.byKey(const ValueKey('email-login-submit')));
+
+    expect(find.byType(EmailVerificationPage), findsOneWidget);
+    expect(find.text('이메일 인증을 먼저 완료해 주세요.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('email-verification-time')), findsNothing);
+    expect(repository.resendCalls, 0);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('email-verification-resend')),
+    );
+    expect(resent, ['seoyun@example.com']);
+    expect(find.text('인증 남은 시간 10:00'), findsOneWidget);
+    expect(repository.signUpCalls, 0);
+    expect(repository.savedSession, isNull);
+
+    confirmed = true;
+    await tapVisible(tester, find.text('인증했어요 · 계속하기'));
+    expect(find.byType(AppShell), findsOneWidget);
+    await disposeApp(tester, repository);
+  });
+
+  testWidgets(
+    'verification follows elapsed time and restarts only on a successful resend',
+    (tester) async {
+      final repository = FakeEmailAuthRepository();
+      var now = DateTime.utc(2026, 12, 12);
+      repository.onResend = (_) async {
+        if (repository.resendCalls == 1) throw const AuthFailure('전송 실패');
+      };
+      await tester.pumpWidget(
+        MaterialApp(
+          home: EmailVerificationPage(
+            repository: repository,
+            email: 'seoyun@example.com',
+            mailSentAt: now,
+            now: () => now,
+            onAuthenticated: (_) => fail('No verification attempt'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const resend = ValueKey('email-verification-resend');
+      expect(find.text('인증 남은 시간 10:00'), findsOneWidget);
+      expect(tester.widget<TextButton>(find.byKey(resend)).onPressed, isNull);
+
+      now = now.add(const Duration(minutes: 9, seconds: 59));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('인증 남은 시간 0:01'), findsOneWidget);
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('인증 시간이 끝났어요'), findsOneWidget);
+      // An expired code can no longer be submitted from the app.
+      expect(find.text('인증하고 시작하기'), findsOneWidget);
+      final code = tester.widget<TextFormField>(
+        find.byKey(const ValueKey('email-verification-token')),
+      );
+      expect(code.enabled, isFalse);
+
+      await tapVisible(tester, find.byKey(resend));
+      expect(find.text('전송 실패'), findsOneWidget);
+      expect(find.text('인증 시간이 끝났어요'), findsOneWidget);
+      await tapVisible(tester, find.byKey(resend));
+      expect(find.text('인증 남은 시간 10:00'), findsOneWidget);
+      expect(repository.verifyCalls, 0);
+      await disposeApp(tester, repository);
+    },
+  );
+
   testWidgets(
     'verification resend is requested without authenticating the user',
     (tester) async {
