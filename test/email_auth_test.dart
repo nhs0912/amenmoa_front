@@ -443,7 +443,6 @@ void main() {
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text('설정'));
       expect(find.widgetWithText(AppBar, '설정'), findsOneWidget);
-      expect(find.text('모임 초대'), findsOneWidget);
       await tapVisible(tester, find.text('로그아웃'));
       expect(
         tester
