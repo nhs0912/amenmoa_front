@@ -164,6 +164,7 @@ class PrayerStore extends ChangeNotifier {
   FeedNameDisplay feedNameDisplay = FeedNameDisplay.userName;
   PrayerTimerMode prayerTimerMode = PrayerTimerMode.countUp;
   int prayerTimerGoalMinutes = defaultPrayerTimerGoal;
+  bool prayerTimerUsesCustomGoal = false;
   bool prayerLiveActivity = PrayerLiveActivity.enabledByDefault;
   PrayerDayBasis prayerDayBasis = PrayerDayBasis.device;
   String currentRegion = '';
@@ -215,6 +216,9 @@ class PrayerStore extends ChangeNotifier {
       prayerTimerGoalMinutes = goal != null && goal >= 1 && goal <= 180
           ? goal
           : defaultPrayerTimerGoal;
+      prayerTimerUsesCustomGoal =
+          (p.getBool(_key('prayerTimerUsesCustomGoal')) ?? false) ||
+          !prayerTimerGoals.contains(prayerTimerGoalMinutes);
       prayerLiveActivity =
           p.getBool(_key('prayerLiveActivity')) ??
           PrayerLiveActivity.enabledByDefault;
@@ -274,6 +278,7 @@ class PrayerStore extends ChangeNotifier {
     final savedFeedNameDisplay = feedNameDisplay;
     final savedTimerMode = prayerTimerMode;
     final savedTimerGoal = prayerTimerGoalMinutes;
+    final savedCustomGoal = prayerTimerUsesCustomGoal;
     final savedLiveActivity = prayerLiveActivity;
     final savedDayBasis = prayerDayBasis;
     final savedRegion = currentRegion;
@@ -296,6 +301,7 @@ class PrayerStore extends ChangeNotifier {
             savedTimerMode == PrayerTimerMode.countDown,
           ),
           p.setInt(_key('prayerTimerGoalMinutes'), savedTimerGoal),
+          p.setBool(_key('prayerTimerUsesCustomGoal'), savedCustomGoal),
           p.setBool(_key('prayerLiveActivity'), savedLiveActivity),
           p.setString(_key('prayerDayBasis'), savedDayBasis.name),
           p.setString(_key('currentRegion'), savedRegion),
@@ -2846,15 +2852,42 @@ class _SettingsPageState extends State<_SettingsPage> {
   bool _signingOut = false;
   bool _requestingWithdrawal = false;
 
-  void _savePrayerTimerGoal(String value) {
-    final minutes = int.tryParse(value);
+  static const _customGoal = 0;
+  late bool _customGoalSelected =
+      widget.store.prayerTimerUsesCustomGoal ||
+      !prayerTimerGoals.contains(widget.store.prayerTimerGoalMinutes);
+  late final _goalInput = TextEditingController(
+    text: '${widget.store.prayerTimerGoalMinutes}',
+  );
+
+  @override
+  void dispose() {
+    _goalInput.dispose();
+    super.dispose();
+  }
+
+  Future<void> _savePrayerTimerGoal() async {
+    final minutes = int.tryParse(_goalInput.text);
     if (minutes == null || minutes < 1 || minutes > 180) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: UiText('1분부터 180분까지 입력해 주세요.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: UiText('1분부터 180분까지 입력해 주세요.')));
       return;
     }
+    FocusScope.of(context).unfocus();
     widget.store.prayerTimerGoalMinutes = minutes;
-    unawaited(widget.store.save());
+    widget.store.prayerTimerUsesCustomGoal = true;
+    await widget.store.save();
+    if (!mounted) return;
+    final error = widget.store.error;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: UiText(
+          error ?? '기도 타이머 목표를 {minutes}분으로 설정했어요.',
+          values: {'minutes': minutes},
+        ),
+      ),
+    );
   }
 
   Future<void> _editRegion() async {
@@ -3128,39 +3161,59 @@ class _SettingsPageState extends State<_SettingsPage> {
                     decoration: InputDecoration(
                       labelText: AppCopy.text(context, '목표 시간'),
                     ),
-                    initialValue: widget.store.prayerTimerGoalMinutes,
-                    items: prayerTimerGoals
-                        .map(
-                          (minutes) => DropdownMenuItem(
-                            value: minutes,
-                            child: UiText(
-                              '{minutes}분',
-                              values: {'minutes': minutes},
-                            ),
+                    initialValue: _customGoalSelected
+                        ? _customGoal
+                        : widget.store.prayerTimerGoalMinutes,
+                    items: [
+                      for (final minutes in prayerTimerGoals)
+                        DropdownMenuItem(
+                          value: minutes,
+                          child: UiText(
+                            '{minutes}분',
+                            values: {'minutes': minutes},
                           ),
-                        )
-                        .toList(),
+                        ),
+                      const DropdownMenuItem(
+                        value: _customGoal,
+                        child: UiText('직접 입력'),
+                      ),
+                    ],
                     onChanged: (minutes) {
                       if (minutes == null) return;
+                      setState(
+                        () => _customGoalSelected = minutes == _customGoal,
+                      );
+                      if (_customGoalSelected) return;
+                      _goalInput.text = '$minutes';
                       widget.store.prayerTimerGoalMinutes = minutes;
+                      widget.store.prayerTimerUsesCustomGoal = false;
                       unawaited(widget.store.save());
                     },
                   ),
-                  TextFormField(
-                    key: ValueKey(widget.store.prayerTimerGoalMinutes),
-                    initialValue: '${widget.store.prayerTimerGoalMinutes}',
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      labelText: AppCopy.text(context, '직접 목표 시간 입력'),
-                      suffixText: AppCopy.text(context, '분'),
-                      helperText: AppCopy.text(
-                        context,
-                        '1분부터 180분까지 입력할 수 있어요.',
+                  if (_customGoalSelected) ...[
+                    TextFormField(
+                      controller: _goalInput,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: InputDecoration(
+                        labelText: AppCopy.text(context, '직접 목표 시간 입력'),
+                        suffixText: AppCopy.text(context, '분'),
+                        helperText: AppCopy.text(
+                          context,
+                          '1분부터 180분까지 입력할 수 있어요.',
+                        ),
+                      ),
+                      onFieldSubmitted: (_) => _savePrayerTimerGoal(),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        onPressed: _savePrayerTimerGoal,
+                        child: const UiText('목표 시간 저장'),
                       ),
                     ),
-                    onFieldSubmitted: _savePrayerTimerGoal,
-                  ),
+                  ],
                 ],
                 if (PrayerLiveActivity.supportsPlatform)
                   SwitchListTile(

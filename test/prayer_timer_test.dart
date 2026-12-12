@@ -58,6 +58,57 @@ void main() {
     restored.dispose();
   });
 
+  testWidgets('settings save a one-minute custom countdown', (tester) async {
+    final store = PrayerStore(userId: 'member')
+      ..prayerTimerMode = PrayerTimerMode.countDown;
+    addTearDown(store.dispose);
+    await tester.pumpWidget(MaterialApp(home: ProfileScreen(store: store)));
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+
+    final goalPicker = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<int> &&
+          widget.decoration.labelText == '목표 시간',
+    );
+    final customInput = find.byType(TextFormField);
+    expect(customInput, findsNothing);
+    await tester.scrollUntilVisible(goalPicker, 180);
+    await tester.pumpAndSettle();
+    await tester.tap(goalPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('직접 입력').last);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(customInput);
+    await tester.enterText(customInput, '1');
+    final save = find.text('목표 시간 저장');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final restored = PrayerStore(userId: 'member');
+    addTearDown(restored.dispose);
+    await tester.runAsync(restored.load);
+    expect(restored.prayerTimerMode, PrayerTimerMode.countDown);
+    expect(restored.prayerTimerGoalMinutes, 1);
+    expect(restored.prayerTimerUsesCustomGoal, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerPage(
+          store: restored,
+          title: '감사',
+          kind: '개인 기도',
+          now: () => DateTime.utc(2026, 12, 12),
+        ),
+      ),
+    );
+    expect(find.text('01:00'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a short timer screen can page through a prayer and dim', (
     tester,
   ) async {
