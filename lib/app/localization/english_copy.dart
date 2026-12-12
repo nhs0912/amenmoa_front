@@ -13,6 +13,19 @@ const englishCopy = <String, String>{
   "{provider} 연결됨": "{provider} connected",
   "{provider} 계정 연결": "Connect {provider}",
   "{provider} · 준비 중": "{provider} · Coming soon",
+  "연결 상태 확인 중": "Checking connection status",
+  "소셜 계정 연결 해제": "Unlink social account",
+  "{provider} 로그인을 이 계정에서 해제할까요?":
+      "Unlink {provider} sign-in from this account?",
+  "연결 해제": "Unlink",
+  "이 계정으로 로그인할 수 있어요.": "You can sign in with this account.",
+  "{provider} 연결을 해제했어요.": "Unlinked {provider}.",
+  "연결을 해제하지 못했어요. 다시 시도해 주세요.":
+      "Could not unlink this account. Please try again.",
+  "해제할 소셜 계정이 연결되어 있지 않아요.": "This social account is not linked.",
+  "연결 상태가 바뀌었어요. 다시 확인해 주세요.":
+      "The linked account changed. Please refresh and try again.",
+  "로그인 상태를 확인할 수 없어요.": "Could not verify the signed-in account.",
   "현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.":
       "Social account linking is currently unavailable. Contact support.",
   "이미 아멘모아 계정에 연결된 카카오 계정이에요.":

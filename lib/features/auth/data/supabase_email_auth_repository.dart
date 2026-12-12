@@ -42,6 +42,8 @@ class SupabaseEmailAuthRepository
   final EmailVerificationMethod emailVerificationMethod;
   bool _allowSessionEvents = false;
   final bool Function()? consumeOAuthCallback;
+  ({String userId, Set<String> providers})? _linkedIdentityCache;
+
   Future<void> openSocial(String provider, {required bool link}) async {
     if (link && !isLinked('email')) {
       throw const AuthFailure('이메일 계정으로 로그인한 뒤 소셜 계정을 연결해 주세요.');
@@ -76,11 +78,53 @@ class SupabaseEmailAuthRepository
 
   bool isLinked(String provider) {
     final user = client.auth.currentUser;
+    final cached = _linkedIdentityCache;
+    if (user != null && cached?.userId == user.id) {
+      return cached!.providers.contains(provider);
+    }
     final providers = user?.appMetadata['providers'];
     return user?.identities?.any((identity) => identity.provider == provider) ==
             true ||
         (providers is List && providers.contains(provider)) ||
         user?.appMetadata['provider'] == provider;
+  }
+
+  Future<Set<String>> refreshLinkedIdentities() async {
+    final user = (await client.auth.getUser()).user;
+    if (user == null) throw const AuthFailure('로그인 상태를 확인할 수 없어요.');
+    final providers = <String>{
+      ...?user.identities?.map((identity) => identity.provider),
+      if (user.appMetadata['provider'] is String)
+        user.appMetadata['provider'] as String,
+      if (user.appMetadata['providers'] is List)
+        ...(user.appMetadata['providers'] as List).whereType<String>(),
+    };
+    _linkedIdentityCache = (userId: user.id, providers: providers);
+    return Set.unmodifiable(providers);
+  }
+
+  Future<Set<String>> unlinkSocial(String provider) async {
+    if (provider == 'email') {
+      throw const AuthFailure('해제할 소셜 계정이 연결되어 있지 않아요.');
+    }
+    final user = (await client.auth.getUser()).user;
+    UserIdentity? identity;
+    for (final candidate in user?.identities ?? const <UserIdentity>[]) {
+      if (candidate.provider == provider) {
+        identity = candidate;
+        break;
+      }
+    }
+    if (user == null || identity == null) {
+      await refreshLinkedIdentities();
+      throw const AuthFailure('연결 상태가 바뀌었어요. 다시 확인해 주세요.');
+    }
+    try {
+      await client.auth.unlinkIdentity(identity);
+    } catch (error) {
+      throw _failureFor(error);
+    }
+    return refreshLinkedIdentities();
   }
 
   bool get supportsWithdrawal => nicknameApi != null;
@@ -205,6 +249,7 @@ class SupabaseEmailAuthRepository
           _logoutGeneration++;
           _serverNickname = null;
           _serverContactEmail = null;
+          _linkedIdentityCache = null;
           return null;
         }
         final session = state.session;
