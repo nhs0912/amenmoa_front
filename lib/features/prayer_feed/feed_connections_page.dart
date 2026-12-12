@@ -171,18 +171,22 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
     );
   }
 
-  void _openGroup(FeedGroup group) => openPage(
-    context,
-    DetailScaffold(
-      title: group.name,
-      translateTitle: false,
-      child: HomeFeedPage(
-        repository: _repository,
-        store: widget.store,
-        group: group,
+  Future<void> _openGroup(FeedGroup group) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DetailScaffold(
+          title: group.name,
+          translateTitle: false,
+          child: HomeFeedPage(
+            repository: _repository,
+            store: widget.store,
+            group: group,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+    if (mounted) await _load();
+  }
 
   @override
   Widget build(BuildContext context) {

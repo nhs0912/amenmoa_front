@@ -274,12 +274,13 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     '공개 범위 변경',
                   ),
                   item(_TopicMenuAction.edit, Icons.edit_outlined, '기도제목 수정'),
+                ],
+                if (topic.canDelete)
                   item(
                     _TopicMenuAction.delete,
                     Icons.delete_outline,
                     '기도제목 삭제',
                   ),
-                ],
               ],
             ),
           ),
@@ -590,6 +591,86 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     },
   );
 
+  Future<void> _openGroupMembers(FeedGroup group) async {
+    final repository = widget.repository!;
+    try {
+      final members = await repository.loadGroupMembers(group.id);
+      if (!mounted) return;
+      final canTransfer = members.any((member) => member.mine && member.owner);
+      final successor = await showDialog<GroupMember>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const UiText('모임 멤버'),
+          content: SizedBox(
+            width: 420,
+            height: MediaQuery.sizeOf(context).height * 0.45,
+            child: ListView.builder(
+              itemCount: members.length,
+              itemBuilder: (context, index) {
+                final member = members[index];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(member.name ?? member.nickname ?? '모임 멤버'),
+                  subtitle: Text(
+                    [
+                      if (member.nickname case final nickname?) '@$nickname',
+                      member.owner ? '모임장' : '멤버',
+                    ].join(' · '),
+                  ),
+                  trailing: canTransfer && !member.mine
+                      ? TextButton(
+                          onPressed: () => Navigator.pop(context, member),
+                          child: const UiText('모임장 넘기기'),
+                        )
+                      : null,
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const UiText('닫기'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || successor == null) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const UiText('모임장 권한을 넘길까요?'),
+          content: Text(
+            '${successor.name ?? successor.nickname ?? '선택한 멤버'}님에게 모임장 권한을 넘기면 내 역할은 멤버로 바뀝니다.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const UiText('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const UiText('모임장 넘기기'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      await repository.transferGroupOwner(group.id, successor.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: UiText('모임장 권한을 넘겼어요.')));
+      Navigator.pop(context);
+    } on Object catch (error) {
+      if (!mounted) return;
+      final message = error is PrayerTopicFailure
+          ? error.message
+          : '모임 정보를 처리하지 못했어요. 다시 시도해 주세요.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -621,6 +702,12 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     const SizedBox(height: 24),
                   ],
                   if (widget.group case final group?) ...[
+                    OutlinedButton.icon(
+                      onPressed: () => _openGroupMembers(group),
+                      icon: const Icon(Icons.people_outline),
+                      label: const UiText('모임 멤버'),
+                    ),
+                    const SizedBox(height: 12),
                     GroupAnnouncements(
                       repository: widget.repository!,
                       group: group,

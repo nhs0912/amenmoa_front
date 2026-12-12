@@ -51,6 +51,7 @@ class FeedTopic {
       authorAvatarVersion = json['authorAvatarVersion'] as String?,
       authorFollowed = json['authorFollowed'] as bool? ?? false,
       mine = json['mine'] as bool,
+      canDelete = json['canDelete'] as bool? ?? json['mine'] as bool,
       title = json['title'] as String,
       body = json['body'] as String,
       visibility = FeedVisibility.values.firstWhere(
@@ -77,6 +78,7 @@ class FeedTopic {
        authorAvatarVersion = topic.authorAvatarVersion,
        authorFollowed = authorFollowed ?? topic.authorFollowed,
        mine = topic.mine,
+       canDelete = topic.canDelete,
        title = topic.title,
        body = topic.body,
        visibility = topic.visibility,
@@ -92,7 +94,7 @@ class FeedTopic {
   final String id, author, title, body;
   final String? authorId, authorName, authorAvatarVersion;
   final bool authorFollowed, hideLikeCount, hideShareCount, commentsEnabled;
-  final bool mine;
+  final bool mine, canDelete;
   final FeedVisibility visibility;
   final String? groupName, groupId, repostedBy;
   final DateTime createdAt;
@@ -172,6 +174,19 @@ class FeedComment {
   final bool hearted;
   final bool mine;
   final DateTime createdAt;
+}
+
+class GroupMember {
+  GroupMember.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      nickname = json['nickname'] as String?,
+      name = json['name'] as String?,
+      owner = json['owner'] == true,
+      mine = json['mine'] == true;
+
+  final String id;
+  final String? nickname, name;
+  final bool owner, mine;
 }
 
 class FeedGroup {
@@ -385,6 +400,8 @@ abstract interface class PrayerFeedRepository {
   Future<void> setRoomPresence(String id, String session, bool active);
   Future<void> joinGroup(String code);
   Future<void> leaveGroup(String id);
+  Future<List<GroupMember>> loadGroupMembers(String id);
+  Future<void> transferGroupOwner(String id, String memberId);
 }
 
 String newFeedRequestId() {

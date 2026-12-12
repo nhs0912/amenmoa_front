@@ -724,5 +724,17 @@ class ApiPrayerTopicRepository
   Future<void> leaveGroup(String id) async =>
       _request('DELETE', '$_feed/groups/$id/membership');
 
+  @override
+  Future<List<GroupMember>> loadGroupMembers(String id) async {
+    final data = await _request('GET', '$_feed/groups/$id/members') as List;
+    return data
+        .map((member) => GroupMember.fromJson(member as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<void> transferGroupOwner(String id, String memberId) async =>
+      _request('PUT', '$_feed/groups/$id/owner/$memberId');
+
   void dispose() => _client.close();
 }

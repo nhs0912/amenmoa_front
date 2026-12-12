@@ -207,6 +207,7 @@ void main() {
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({});
       final posts = <Map>[];
+      var transferred = false;
       final repository = ApiPrayerTopicRepository(
         baseUri: Uri.parse('https://amenmoa.example'),
         accessToken: () async => 'test-token',
@@ -223,6 +224,14 @@ void main() {
               {'id': '2', 'name': '주일 모임'},
             ],
             ('GET', '$feed/groups/2/topics') => {'items': []},
+            ('GET', '$feed/groups/2/members') => [
+              {'id': '1', 'nickname': 'leader', 'owner': true, 'mine': true},
+              {'id': '42', 'nickname': 'successor', 'name': '기도 멤버'},
+            ],
+            ('PUT', '$feed/groups/2/owner/42') => () {
+              transferred = true;
+              return {};
+            }(),
             ('POST', feed) => () {
               posts.add(jsonDecode(request.body) as Map);
               return {};
@@ -258,6 +267,16 @@ void main() {
       expect(posts.single['visibility'], 'GROUP');
       expect(posts.single['groupId'], '2');
       expect(find.text('모임 피드'), findsOneWidget);
+      await tester.tap(find.text('모임 멤버'));
+      await tester.pumpAndSettle();
+      expect(find.text('기도 멤버'), findsOneWidget);
+      await tester.tap(find.text('모임장 넘기기'));
+      await tester.pumpAndSettle();
+      expect(transferred, isFalse);
+      await tester.tap(find.text('모임장 넘기기'));
+      await tester.pumpAndSettle();
+      expect(transferred, isTrue);
+      expect(find.text('주일 모임'), findsOneWidget);
     },
   );
 
