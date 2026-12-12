@@ -174,6 +174,7 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
 
       FilledButton button(String label) => tester.widget<FilledButton>(
         find.ancestor(
