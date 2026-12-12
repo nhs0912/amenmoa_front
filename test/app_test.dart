@@ -1,11 +1,77 @@
 import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/experience/experience.dart';
+import 'package:amenmoa_front/features/experience/prayer_record.dart';
+import 'package:amenmoa_front/features/prayer_feed/home_feed_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('home sets a prayer goal and tracks recorded time', (
+    tester,
+  ) async {
+    final store = PrayerStore();
+    addTearDown(store.dispose);
+    await store.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: store,
+            builder: (_, _) => HomeFeedPage(store: store, repository: null),
+          ),
+        ),
+      ),
+    );
+    final gauge = find.byType(LinearProgressIndicator);
+    expect(find.text('오늘 내가 모은 기도'), findsOneWidget);
+    expect(gauge, findsNothing);
+    await tester.tap(find.text('목표 설정'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is CheckedPopupMenuItem<int> && widget.value == 10,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('목표 10분 · 0%'), findsOneWidget);
+
+    await store.add(PrayerEntry('1', '감사', 300, DateTime.now(), '', '개인 기도'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<LinearProgressIndicator>(gauge).value, 0.5);
+    expect(find.text('목표 10분 · 50%'), findsOneWidget);
+    await store.add(PrayerEntry('2', '감사', 360, DateTime.now(), '', '개인 기도'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<LinearProgressIndicator>(gauge).value, 1.0);
+    expect(find.text('목표 10분 · 달성'), findsOneWidget);
+  });
+
+  testWidgets('profile sign-in controls are available from settings', (
+    tester,
+  ) async {
+    final store = PrayerStore();
+    addTearDown(store.dispose);
+    var openedPassword = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProfileScreen(
+          store: store,
+          authenticated: true,
+          socialButtons: const Text('로그인 계정 연결'),
+          onEditSpringPassword: () => openedPassword = true,
+        ),
+      ),
+    );
+    expect(find.text('로그인 계정 연결'), findsNothing);
+    expect(find.text('이메일 로그인 비밀번호'), findsNothing);
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+    expect(find.text('로그인 계정 연결'), findsOneWidget);
+    await tester.tap(find.text('이메일 로그인 비밀번호'));
+    expect(openedPassword, isTrue);
+  });
+
   testWidgets('first prayer links directly to the newly saved daily record', (
     tester,
   ) async {

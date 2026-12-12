@@ -2706,6 +2706,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               : null,
           onSignOut: widget.authenticated ? widget.onExitToLogin : null,
           contactEmailSetting: widget.contactEmailSetting,
+          socialButtons: widget.socialButtons,
+          onEditSpringPassword: widget.signingOut
+              ? null
+              : widget.onEditSpringPassword,
           onRequestWithdrawal: widget.onRequestWithdrawal,
           privacySetting: repository is ApiPrayerTopicRepository
               ? ProfileSearchPrivacy(repository: repository)
@@ -2731,10 +2735,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       :nickname,
       :feedRepository,
       :onEditNickname,
-      :socialButtons,
-      :onEditSpringPassword,
       :authenticated,
-      :signingOut,
     ) = widget;
     final displayName = accountName ?? nickname ?? store.name;
     return PageBody(
@@ -2801,15 +2802,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           uiHeading('내 기도제목'),
           uiNote('로그인하면 내가 올린 기도제목을 볼 수 있어요.'),
         ],
-        ?socialButtons,
-        if (onEditSpringPassword != null)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.lock_outline),
-            title: const UiText('이메일 로그인 비밀번호'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: signingOut ? null : onEditSpringPassword,
-          ),
         if (!authenticated && onExitToLogin != null)
           OutlinedButton.icon(
             onPressed: onExitToLogin,
@@ -2834,6 +2826,8 @@ class _SettingsPage extends StatefulWidget {
     this.notificationRepository,
     this.privacySetting,
     this.contactEmailSetting,
+    this.socialButtons,
+    this.onEditSpringPassword,
     this.onRequestWithdrawal,
   });
 
@@ -2842,6 +2836,8 @@ class _SettingsPage extends StatefulWidget {
   final Future<void> Function()? onSignOut;
   final Widget? privacySetting;
   final Widget? contactEmailSetting;
+  final Widget? socialButtons;
+  final VoidCallback? onEditSpringPassword;
   final Future<void> Function()? onRequestWithdrawal;
 
   @override
@@ -2996,6 +2992,24 @@ class _SettingsPageState extends State<_SettingsPage> {
                     icon: const Icon(Icons.add_to_home_screen),
                     label: const UiText('아멘모아 앱 설치'),
                   ),
+                ],
+              ),
+            if (widget.socialButtons != null ||
+                widget.onEditSpringPassword != null)
+              _SettingsSection(
+                title: '로그인 및 보안',
+                children: [
+                  ?widget.socialButtons,
+                  if (widget.onEditSpringPassword case final editPassword?)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.lock_outline),
+                      title: const UiText('이메일 로그인 비밀번호'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _signingOut || _requestingWithdrawal
+                          ? null
+                          : editPassword,
+                    ),
                 ],
               ),
             if (widget.privacySetting != null ||

@@ -854,55 +854,68 @@ class _PrayerSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final seconds = store.todaySeconds;
     final goal = store.dailyPrayerGoalMinutes;
-    final progress = goal > 0 ? seconds / (goal * 60) : 0.0;
+    final progress = goal > 0 ? (seconds / (goal * 60)).clamp(0.0, 1.0) : 0.0;
+    final percent = (progress * 100).floor();
     final firstPrayer =
         store.loaded &&
         !store.recordsLoading &&
         store.recordError == null &&
         store.entries.isEmpty;
-    if (firstPrayer) {
-      return Paper(
-        color: sage,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            uiHeading('첫 기도를 시작해 보세요'),
-            uiNote('기도를 마치면 오늘 기록에서 확인할 수 있어요.'),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              icon: const Icon(Icons.play_arrow),
-              label: const UiText('기도 시작'),
-              onPressed: () => openPage(
-                context,
-                TimerPage(
-                  store: store,
-                  title: '첫 기도',
-                  kind: '개인 기도',
-                  onViewRecords: onViewRecords,
-                ),
-              ),
-            ),
-            if (goal > 0) note('목표 $goal분 · 0%'),
-          ],
-        ),
-      );
-    }
     return Paper(
       color: sage,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
-            spacing: 10,
+            spacing: 12,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const UiText(
                 '오늘 내가 모은 기도',
                 style: TextStyle(color: forest, fontWeight: FontWeight.w700),
               ),
-              if (nickname case final name?) note('$name님'),
+              PopupMenuButton<int>(
+                tooltip: AppCopy.text(context, '하루 기도 목표'),
+                initialValue: goal,
+                onSelected: (minutes) {
+                  store.dailyPrayerGoalMinutes = minutes;
+                  unawaited(store.save());
+                },
+                itemBuilder: (context) => [
+                  for (final minutes in dailyPrayerGoals)
+                    CheckedPopupMenuItem(
+                      value: minutes,
+                      checked: minutes == goal,
+                      child: UiText(
+                        minutes == 0 ? '설정 안 함' : '{minutes}분',
+                        values: {'minutes': minutes},
+                      ),
+                    ),
+                ],
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.flag_outlined, size: 18, color: forest),
+                      SizedBox(width: 6),
+                      UiText(
+                        '목표 설정',
+                        style: TextStyle(
+                          color: forest,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Icon(Icons.arrow_drop_down, size: 20, color: forest),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
+          if (nickname case final name? when !firstPrayer) note('$name님'),
           const SizedBox(height: 4),
           Text(
             prayerDurationText(context, seconds),
@@ -912,18 +925,42 @@ class _PrayerSummary extends StatelessWidget {
           if (goal > 0) ...[
             const SizedBox(height: 12),
             LinearProgressIndicator(
-              value: progress.clamp(0.0, 1.0),
+              value: progress,
               minHeight: 8,
               borderRadius: BorderRadius.circular(8),
-              semanticsLabel: '하루 기도 목표',
-              semanticsValue: '${(progress * 100).floor()}%',
+              semanticsLabel: AppCopy.text(context, '하루 기도 목표'),
+              semanticsValue: '$percent%',
             ),
             const SizedBox(height: 6),
-            note('목표 $goal분 · ${(progress * 100).floor()}%'),
+            UiText(
+              percent == 100
+                  ? '목표 {minutes}분 · 달성'
+                  : '목표 {minutes}분 · {percent}%',
+              values: {'minutes': goal, 'percent': percent},
+              style: const TextStyle(
+                color: forest,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (firstPrayer) ...[
+            const SizedBox(height: 10),
+            uiHeading('첫 기도를 시작해 보세요'),
+            uiNote('기도를 마치면 오늘 기록에서 확인할 수 있어요.'),
           ],
           const SizedBox(height: 6),
           TextButton.icon(
-            onPressed: () => openPage(context, SetupPage(store: store)),
+            onPressed: () => openPage(
+              context,
+              firstPrayer
+                  ? TimerPage(
+                      store: store,
+                      title: '첫 기도',
+                      kind: '개인 기도',
+                      onViewRecords: onViewRecords,
+                    )
+                  : SetupPage(store: store),
+            ),
             icon: const Icon(Icons.play_circle_outline),
             label: const UiText('기도 시작'),
           ),
