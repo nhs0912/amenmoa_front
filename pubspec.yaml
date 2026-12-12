@@ -31,7 +31,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/brand/amenmoa-logo.png
+    - assets/brand/amenmoa-logo-512.png
     - assets/brand/social/
   fonts:
     - family: AmenMoaHangul

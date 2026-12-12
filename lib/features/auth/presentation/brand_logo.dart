@@ -13,7 +13,7 @@ class BrandLogo extends StatelessWidget {
     child: ClipRRect(
       borderRadius: BorderRadius.circular(size * .24),
       child: Image.asset(
-        'assets/brand/amenmoa-logo.png',
+        'assets/brand/amenmoa-logo-512.png',
         width: size,
         height: size,
         fit: BoxFit.cover,
