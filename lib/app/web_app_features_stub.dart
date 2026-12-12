@@ -6,3 +6,6 @@ Future<String> subscribeBrowserPush(String key) async => '';
 Future<void> stopBrowserPush() async {}
 
 String webAppRelease() => '';
+
+bool isWebStartupPending() => false;
+void finishWebStartup() {}

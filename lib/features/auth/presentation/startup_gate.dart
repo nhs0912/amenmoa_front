@@ -130,7 +130,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       });
     }
     final version = _sessionVersion;
-    final minimumDisplay = Future<void>.delayed(widget.minimumSplashDuration);
+    final minimumDisplay = isWebStartupPending()
+        ? null
+        : Future<void>.delayed(widget.minimumSplashDuration);
     AppSession? session;
     String? error;
     try {
@@ -142,7 +144,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     } catch (_) {
       error = '로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.';
     }
-    await minimumDisplay;
+    if (minimumDisplay != null) await minimumDisplay;
     if (!mounted || version != _sessionVersion) return;
     setState(() {
       _session = session != null && session.isValid ? session : null;
@@ -426,7 +428,15 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const StartupSplash();
+    final webStartup = isWebStartupPending();
+    if (_loading) {
+      return webStartup ? const Scaffold() : const StartupSplash();
+    }
+    if (webStartup) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_loading) finishWebStartup();
+      });
+    }
     if (_session != null && !_session!.hasNickname) {
       return NicknamePage(
         key: ValueKey('nickname-${_session!.userId}'),

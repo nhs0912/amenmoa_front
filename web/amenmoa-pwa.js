@@ -230,6 +230,7 @@
           if (timerActive()) return;
           const target = new URL(location.href);
           target.searchParams.set('amenmoaVersion', release);
+          window.amenmoaShowStartup?.(true);
           location.replace(target);
         }, true],
       ]);

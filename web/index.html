@@ -42,11 +42,40 @@
   <meta charset="UTF-8">
   <script src="amenmoa-pwa.js?release=local" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="preload" as="script" href="flutter_bootstrap.js?release=local">
   <link rel="preload" as="script" href="main.dart.js?release=local">
+  <link rel="preload" as="fetch" crossorigin href="assets/assets/fonts/AmenMoaHangul.otf">
   <meta name="theme-color" content="#FAFBF6">
   <style>
-    #amenmoa-startup { position: fixed; inset: 0; z-index: 20000; display: grid; place-content: center; text-align: center; gap: 14px; background: #FAFBF6; color: #163F34; font: 16px system-ui, sans-serif; }
-    #amenmoa-startup progress { width: 170px; accent-color: #287A58; }
+    #amenmoa-startup {
+      position: fixed;
+      inset: 0;
+      z-index: 20000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #FAFBF6;
+      color: #163F34;
+      text-align: center;
+      font: 16px system-ui, sans-serif;
+    }
+    #amenmoa-startup[hidden] { display: none; }
+    #amenmoa-startup img { width: 112px; height: 112px; border-radius: 27px; }
+    #amenmoa-startup strong { font-size: 32px; margin-top: 20px; }
+    #amenmoa-startup-label { margin: 12px 0 16px; color: #49645a; }
+    #amenmoa-startup progress { width: min(160px, 100%); accent-color: #287A58; }
+    #amenmoa-startup-retry {
+      margin-top: 16px;
+      min-height: 44px;
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 16px;
+      background: #163F34;
+      color: white;
+      font: inherit;
+    }
     html, body { background-color: var(--amenmoa-page-background, #FAFBF6); }
     .amenmoa-pwa-dialog, .amenmoa-install-hint { font: 15px system-ui, sans-serif; color: #163f34; background: #fff; border: 1px solid #dae4db; border-radius: 18px; padding: 20px; box-shadow: 0 12px 32px #142d2129; }
     .amenmoa-pwa-dialog { max-width: min(360px, calc(100vw - 80px)); }
@@ -247,31 +276,43 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <div id="amenmoa-startup" role="status">
+  <div id="amenmoa-startup">
+    <img width="112" height="112" alt="" src="icons/amenmoa-192.png" fetchpriority="high">
     <strong>아멘모아</strong>
-    <span id="amenmoa-startup-label">아멘모아를 여는 중…</span>
+    <span id="amenmoa-startup-label" role="status">아멘모아를 여는 중…</span>
     <progress aria-label="처리 중"></progress>
     <button id="amenmoa-startup-retry" type="button" hidden>다시 불러오기</button>
   </div>
   <script>
-    const pendingUpdate = new URL(location.href).searchParams.get('amenmoaVersion');
-    if (pendingUpdate) {
-      document.getElementById('amenmoa-startup-label').textContent = '업데이트 적용 중…';
-    }
-    document.getElementById('amenmoa-startup-retry').onclick = () => location.reload();
-    const delayedStartup = setTimeout(() => {
-      document.getElementById('amenmoa-startup-label').textContent = '불러오는 데 시간이 걸리고 있어요.';
-      document.getElementById('amenmoa-startup-retry').hidden = false;
-    }, 15000);
-    window.addEventListener('flutter-first-frame', () => {
-      clearTimeout(delayedStartup);
-      document.getElementById('amenmoa-startup').remove();
-      if (pendingUpdate && pendingUpdate === document.documentElement.dataset.release) {
-        const url = new URL(location.href);
-        url.searchParams.delete('amenmoaVersion');
-        history.replaceState(history.state, '', url);
-      }
-    }, {once: true});
+    (() => {
+      const startup = document.getElementById('amenmoa-startup');
+      const label = document.getElementById('amenmoa-startup-label');
+      const retry = document.getElementById('amenmoa-startup-retry');
+      const pendingUpdate = new URL(location.href).searchParams.get('amenmoaVersion');
+      let delay;
+      window.amenmoaStartupPending = () => !startup.hidden;
+      window.amenmoaShowStartup = (updating) => {
+        clearTimeout(delay);
+        label.textContent = updating ? '업데이트 적용 중…' : '아멘모아를 여는 중…';
+        retry.hidden = true;
+        startup.hidden = false;
+        delay = setTimeout(() => {
+          label.textContent = '불러오는 데 시간이 걸리고 있어요.';
+          retry.hidden = false;
+        }, 8000);
+      };
+      retry.onclick = () => location.reload();
+      window.amenmoaFinishStartup = () => {
+        clearTimeout(delay);
+        startup.hidden = true;
+        if (pendingUpdate && pendingUpdate === document.documentElement.dataset.release) {
+          const url = new URL(location.href);
+          url.searchParams.delete('amenmoaVersion');
+          history.replaceState(history.state, '', url);
+        }
+      };
+      window.amenmoaShowStartup(Boolean(pendingUpdate));
+    })();
   </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.

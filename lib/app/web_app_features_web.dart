@@ -31,3 +31,15 @@ external JSString _release();
 
 String webAppRelease() =>
     globalContext.has('amenmoaRelease') ? _release().toDart : '';
+
+@JS('amenmoaStartupPending')
+external JSBoolean _startupPending();
+@JS('amenmoaFinishStartup')
+external void _finishStartup();
+
+bool isWebStartupPending() =>
+    globalContext.has('amenmoaStartupPending') && _startupPending().toDart;
+
+void finishWebStartup() {
+  if (globalContext.has('amenmoaFinishStartup')) _finishStartup();
+}
