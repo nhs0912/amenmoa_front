@@ -376,7 +376,7 @@ class SupabaseEmailAuthRepository
           .signUp(
             email: email.trim(),
             password: password,
-            emailRedirectTo: confirmationRedirectUrl,
+            emailRedirectTo: _signupConfirmationRedirect(),
           )
           .timeout(_requestTimeout);
       if (response.session != null) {
@@ -418,12 +418,17 @@ class SupabaseEmailAuthRepository
           .resend(
             type: OtpType.signup,
             email: email.trim(),
-            emailRedirectTo: confirmationRedirectUrl,
+            emailRedirectTo: _signupConfirmationRedirect(),
           )
           .timeout(_requestTimeout);
     } catch (error) {
       throw _failureFor(error);
     }
+  }
+
+  String? _signupConfirmationRedirect() {
+    final url = confirmationRedirectUrl;
+    return url == null ? null : trackSignupConfirmationRedirect(url);
   }
 
   Future<AppSession> _validateAndAccept(
@@ -746,6 +751,13 @@ class SupabaseEmailAuthRepository
       // HTTP requests expose the Supabase code in code. OAuth redirects
       // expose the error_code parameter in statusCode in this SDK.
       final codes = {error.code, error.statusCode};
+      if (error.message ==
+              'Code verifier could not be found in local storage.' ||
+          codes.contains('bad_code_verifier')) {
+        return const SocialAuthFailure(
+          '인증을 시작한 기기에서 계속하거나, 이 기기에서 다시 로그인해 주세요.',
+        );
+      }
       if (codes.contains('otp_expired')) {
         return const SocialAuthFailure(
           '이메일 링크가 올바르지 않거나 만료됐어요. 이메일 로그인에서 인증 메일을 다시 보내 주세요.',

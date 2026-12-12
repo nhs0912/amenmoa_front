@@ -852,7 +852,9 @@ class _EmailVerificationPageState extends State<EmailVerificationPage>
             if (needsMail) ...[resend, const SizedBox(height: 12)],
             if (_usesLink)
               UiText(
-                expired ? '이미 인증 링크를 열어 인증했다면 아래 버튼으로 계속할 수 있어요.' : '가입을 시작한 브라우저에서 메일의 링크를 열면 가입을 바로 이어갈 수 있어요. 다른 기기에서 열었다면 이 화면으로 돌아와 아래 버튼을 눌러 주세요.',
+                expired
+                    ? '이미 인증 링크를 열어 인증했다면 아래 버튼으로 계속할 수 있어요.'
+                    : '메일에서 인증을 마친 뒤 이 화면으로 돌아와 아래 버튼을 눌러 주세요.',
                 style: const TextStyle(
                   color: AppTheme.seedColor,
                   fontWeight: FontWeight.w600,

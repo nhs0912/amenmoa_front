@@ -78,3 +78,11 @@ String takeContactEmailToken() =>
     globalContext.has('amenmoaTakeContactEmailToken')
     ? _takeContactEmailToken().toDart
     : '';
+
+@JS('amenmoaTrackSignupConfirmationRedirect')
+external JSString _trackSignupConfirmationRedirect(JSString url);
+
+String trackSignupConfirmationRedirect(String url) =>
+    globalContext.has('amenmoaTrackSignupConfirmationRedirect')
+    ? _trackSignupConfirmationRedirect(url.toJS).toDart
+    : url;

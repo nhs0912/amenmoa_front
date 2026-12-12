@@ -50,6 +50,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze --fatal-infos
+      - run: node --test scripts/email-confirmation.test.mjs
       - run: flutter test
       - run: flutter build web --release --dart-define-from-file=config/auth.dev.json
 

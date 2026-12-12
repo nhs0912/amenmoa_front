@@ -112,14 +112,11 @@ Future<SessionRepository> createSessionRepository() async {
         return pending;
       },
       storage: storage,
-      confirmationRedirectUrl:
-          verificationMethod != 'code' && confirmationRedirect.isNotEmpty
-          ? confirmationRedirect
-          : verificationMethod == 'code'
+      confirmationRedirectUrl: verificationMethod == 'code'
           ? null
-          : (kIsWeb
-                ? '${Uri.base.origin}/'
-                : 'com.amenmoa.app://auth/callback'),
+          : confirmationRedirect.isNotEmpty
+          ? confirmationRedirect
+          : _defaultSignupConfirmationRedirect(),
       nicknameApi: apiOrigin == null ? null : SupabaseNicknameApi(apiOrigin),
       passwordLoginApi: apiOrigin == null
           ? null
@@ -136,6 +133,17 @@ Future<SessionRepository> createSessionRepository() async {
       '안전한 로그인 저장소를 열지 못했어요. 앱을 다시 실행해 주세요.',
     );
   }
+}
+
+String _defaultSignupConfirmationRedirect() {
+  if (!kIsWeb || Uri.base.host == 'amenmoa.com') {
+    return 'https://www.amenmoa.com/auth/email-confirmed/';
+  }
+  final origin = Uri.base;
+  const loopback = {'localhost', '127.0.0.1', '::1'};
+  return origin
+      .resolve(loopback.contains(origin.host) ? '/' : '/auth/email-confirmed/')
+      .toString();
 }
 
 Uri? _configuredApiOrigin() {

@@ -19,3 +19,5 @@ bool isWebStartupPending() => false;
 void finishWebStartup() {}
 
 String takeContactEmailToken() => '';
+
+String trackSignupConfirmationRedirect(String url) => url;

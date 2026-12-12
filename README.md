@@ -27,7 +27,7 @@ flutter run -d chrome --web-port 3000
 - 서버의 Email OTP length는 **8자리**입니다. 코드 모드 입력도 8자리로 맞췄습니다.
 - 앱의 가입 인증 타이머는 10분입니다. 메일 링크와 인증번호도 서버에서 10분에 만료되게 하려면 Supabase **Authentication → Sign In / Providers → Email → Email OTP expiration**에서 **600초**로 설정합니다. 이 값은 같은 프로젝트의 비밀번호 재설정, 이메일 변경 등 다른 이메일 인증 링크에도 적용됩니다.
 
-이메일 인증 링크는 가입을 시작한 웹 주소의 루트 또는 앱의 `com.amenmoa.app://auth/callback`으로 돌아옵니다. 사용하는 주소를 Supabase의 **Authentication → URL Configuration → Redirect URLs**에 등록합니다. 같은 브라우저에서 인증 링크를 열면 가입을 이어가고, 다른 기기에서 인증했다면 가입을 시작한 화면에서 **인증했어요 · 계속하기**를 누를 수 있습니다.
+가입 인증 링크는 웹의 `/auth/email-confirmed/`에서 인증 결과를 보여줍니다. 다른 기기나 Gmail 안에서 열어도 표시되며, 인증이 완료됐다면 가입을 시작한 화면에서 **인증했어요 · 계속하기**를 누릅니다. `www.amenmoa.com`에서 가입을 시작한 브라우저로 링크를 열면 결과 화면에서 **이 기기에서 가입 계속하기**도 선택할 수 있습니다. 추가 배포 도메인은 Supabase **Authentication → URL Configuration → Redirect URLs**에 인증 완료 페이지 주소를 등록합니다.
 
 ```bash
 flutter run -d chrome --web-port 3000

@@ -493,7 +493,6 @@ const englishCopy = <String, String>{
   "이메일 인증 서비스 연결이 필요해요.\n연결 전에는 인증 메일 전송과 로그인을 완료할 수 없어요.": "Email verification and sign-in are unavailable until the email service is connected.",
   "이미 계정이 있나요? 이메일로 로그인": "Already have an account? Sign in",
   "처음이신가요? 이메일로 가입": "New here? Sign up",
-  "가입을 시작한 브라우저에서 메일의 링크를 열면 가입을 바로 이어갈 수 있어요. 다른 기기에서 열었다면 이 화면으로 돌아와 아래 버튼을 눌러 주세요.": "Open the email link in the browser you used to sign up to continue. If you opened it on another device, return here and use the button below.",
   "아멘모아에서 사용할 이름을 알려 주세요.": "Tell us what to call you on AmenMoa.",
   "어떻게 불러드릴까요?": "What should we call you?",
   "고유한 userName": "Unique username",
@@ -561,6 +560,9 @@ const englishCopy = <String, String>{
   "메일 보내기": "Send email",
   "메일 재발송": "Resend email",
   "이메일 인증을 먼저 완료해 주세요.": "Verify your email to continue.",
+  "인증을 시작한 기기에서 계속하거나, 이 기기에서 다시 로그인해 주세요.": "Return to the device where you started verification, or sign in again on this device.",
+  "메일에서 인증을 마친 뒤 이 화면으로 돌아와 아래 버튼을 눌러 주세요.":
+      "Verify your email, then return to this screen and tap the button below.",
   "이메일 링크가 올바르지 않거나 만료됐어요. 이메일 로그인에서 인증 메일을 다시 보내 주세요.": "This email link is invalid or has expired. Sign in with email to request a new verification email.",
   "받은 메일을 확인하거나 인증 메일을 다시 보내 주세요.":
       "Check your inbox or request a new verification email.",

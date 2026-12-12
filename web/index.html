@@ -19,6 +19,22 @@
   <script>
     // Older signup emails can still return to the app root.
     (() => {
+      window.amenmoaTrackSignupConfirmationRedirect = (target) => {
+        try {
+          const url = new URL(target);
+          // Supabase accepts query parameters on its configured Site URL.
+          // Other redirect hosts use their exact allowlisted confirmation path.
+          if (url.origin !== location.origin || url.origin !== 'https://www.amenmoa.com' ||
+              url.pathname !== '/auth/email-confirmed/' || url.search || url.hash) return target;
+          const attempt = crypto.randomUUID();
+          localStorage.setItem('amenmoa.signupAttempt', attempt);
+          url.searchParams.set('amenmoa_signup', attempt);
+          return url.href;
+        } catch (_) {
+          return target;
+        }
+      };
+
       const appRoot = new URL(document.baseURI);
       if (location.pathname !== appRoot.pathname) return;
 
