@@ -173,6 +173,36 @@ void main() {
     );
   });
 
+  for (final (description, message) in [
+    ('Identity is already linked', '선택한 소셜 계정은 현재 아멘모아 계정에 이미 연결되어 있어요.'),
+    (
+      'Identity is already linked to another user',
+      '선택한 소셜 계정은 다른 아멘모아 계정에 연결되어 있어요.',
+    ),
+    ('Linking was rejected', '이미 연결된 소셜 계정이에요. 설정에서 현재 계정의 연결 상태를 확인해 주세요.'),
+  ]) {
+    test('Kakao link conflict distinguishes: $description', () async {
+      final auth = AuthFixture();
+      addTearDown(auth.dispose);
+      await auth.signIn();
+      auth.route = (_) async => response({
+        'error_code': 'identity_already_exists',
+        'msg': description,
+      }, 422);
+
+      await expectLater(
+        auth.repository.openSocial('kakao', link: true),
+        throwsA(
+          isA<SocialAuthFailure>().having(
+            (failure) => failure.message,
+            'message',
+            message,
+          ),
+        ),
+      );
+    });
+  }
+
   for (final link in [false, true]) {
     testWidgets('only Kakao is enabled in social buttons (link: $link)', (
       tester,

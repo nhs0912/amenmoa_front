@@ -83,7 +83,14 @@ class SupabaseEmailAuthRepository
             state.event == AuthChangeEvent.userUpdated ||
             state.event == AuthChangeEvent.tokenRefreshed,
       )
-      .map((_) {});
+      .map<void>((_) {})
+      .transform(
+        StreamTransformer<void, void>.fromHandlers(
+          handleError: (error, _, sink) {
+            if (_isIdentityConflict(error)) sink.add(null);
+          },
+        ),
+      );
 
   static Set<String> _providersFor(User user) => {
     // Identity records are authoritative. Provider metadata can outlive a link.
@@ -728,6 +735,12 @@ class SupabaseEmailAuthRepository
         'bad_jwt',
       }.contains(error.code);
 
+  // HTTP responses use code. OAuth redirects use statusCode in this SDK.
+  static bool _isIdentityConflict(Object error) =>
+      error is AuthException &&
+      (error.code == 'identity_already_exists' ||
+          error.statusCode == 'identity_already_exists');
+
   static SocialAuthFailure _socialFailure(Object error) {
     if (error is AuthException) {
       // HTTP requests expose the Supabase code in code. OAuth redirects
@@ -736,8 +749,18 @@ class SupabaseEmailAuthRepository
       if (codes.contains('manual_linking_disabled')) {
         return const SocialAuthFailure('현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.');
       }
-      if (codes.contains('identity_already_exists')) {
-        return const SocialAuthFailure('이미 아멘모아 계정에 연결된 카카오 계정이에요.');
+      if (_isIdentityConflict(error)) {
+        final description = error.message.trim().toLowerCase();
+        if (description.contains('already linked to another user')) {
+          return const SocialAuthFailure('선택한 소셜 계정은 다른 아멘모아 계정에 연결되어 있어요.');
+        }
+        if (description == 'identity is already linked' ||
+            description == 'identity is already linked.') {
+          return const SocialAuthFailure('선택한 소셜 계정은 현재 아멘모아 계정에 이미 연결되어 있어요.');
+        }
+        return const SocialAuthFailure(
+          '이미 연결된 소셜 계정이에요. 설정에서 현재 계정의 연결 상태를 확인해 주세요.',
+        );
       }
       if (error.message.contains('KOE205')) {
         return const SocialAuthFailure(

@@ -57,7 +57,6 @@ class _SocialButtonsState extends State<SocialButtons>
       };
       _identityChanges = widget.repository.linkedIdentityChanges.listen(
         (_) => _refreshLinkedProviders(),
-        onError: (Object _) {}, // The sign-in screen handles OAuth errors.
       );
       unawaited(_refreshLinkedProviders());
     }
@@ -111,6 +110,7 @@ class _SocialButtonsState extends State<SocialButtons>
       await widget.repository.openSocial(provider, link: widget.link);
     } catch (error) {
       if (mounted) {
+        if (widget.link) _refreshQueued = true;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: UiText(

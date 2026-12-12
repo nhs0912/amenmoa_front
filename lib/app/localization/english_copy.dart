@@ -29,8 +29,11 @@ const englishCopy = <String, String>{
   "로그인 상태를 확인할 수 없어요.": "Could not verify the signed-in account.",
   "현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.":
       "Social account linking is currently unavailable. Contact support.",
-  "이미 아멘모아 계정에 연결된 카카오 계정이에요.":
-      "This Kakao account is already linked to an AmenMoa account.",
+  "선택한 소셜 계정은 다른 아멘모아 계정에 연결되어 있어요.":
+      "This social account is linked to a different AmenMoa account.",
+  "선택한 소셜 계정은 현재 아멘모아 계정에 이미 연결되어 있어요.":
+      "This social account is already linked to your current AmenMoa account.",
+  "이미 연결된 소셜 계정이에요. 설정에서 현재 계정의 연결 상태를 확인해 주세요.": "This social account is already linked. Check your account connections in Settings.",
   "카카오 동의 항목 설정 오류(KOE205)예요. 관리자에게 문의해 주세요.":
       "Kakao consent settings error (KOE205). Contact support.",
   "{provider}로 계속하기": "Continue with {provider}",
