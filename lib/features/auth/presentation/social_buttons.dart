@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/localization/app_language.dart';
 import '../data/supabase_email_auth_repository.dart';
