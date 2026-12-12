@@ -43,3 +43,11 @@ bool isWebStartupPending() =>
 void finishWebStartup() {
   if (globalContext.has('amenmoaFinishStartup')) _finishStartup();
 }
+
+@JS('amenmoaTakeContactEmailToken')
+external JSString _takeContactEmailToken();
+
+String takeContactEmailToken() =>
+    globalContext.has('amenmoaTakeContactEmailToken')
+    ? _takeContactEmailToken().toDart
+    : '';

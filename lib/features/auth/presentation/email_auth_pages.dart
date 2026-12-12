@@ -729,7 +729,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
           const SizedBox(height: 24),
           if (_usesLink)
             const UiText(
-              '휴대폰에서도 인증 링크를 열 수 있어요. 인증을 마치면 가입을 시작한 기기의 이 화면으로 돌아와 아래 버튼을 눌러 주세요.',
+              '가입을 시작한 브라우저에서 메일의 링크를 열면 가입을 바로 이어갈 수 있어요. 다른 기기에서 열었다면 이 화면으로 돌아와 아래 버튼을 눌러 주세요.',
               style: TextStyle(
                 color: AppTheme.seedColor,
                 fontWeight: FontWeight.w600,

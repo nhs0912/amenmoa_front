@@ -50,6 +50,11 @@ const englishCopy = <String, String>{
   "1분 후에 인증 메일을 다시 요청해 주세요.":
       "Wait one minute before requesting another verification email.",
   "인증 메일을 보냈어요. 새 이메일을 확인하고, 기존 이메일에도 메일이 오면 두 주소 모두에서 인증해 주세요.": "We sent a verification email. Check your new address and confirm at both addresses if your current address also receives a message.",
+  "연락처 이메일을 인증하고 변경했어요.": "Your contact email was verified and changed.",
+  "인증 링크를 처리하지 못했어요. 이메일에서 다시 열어 주세요.":
+      "We couldn’t verify the link. Open it again from your email.",
+  "메일의 인증 버튼을 누르거나 8자리 인증번호를 입력해 주세요.":
+      "Use the verification button in the email or enter the 8-digit code.",
   "연락처 이메일": "Contact email",
   "이메일 주소 추가": "Add an email address",
   "이메일을 저장하지 못했어요. 다시 시도해 주세요.": "Couldn’t save your email. Please try again.",
@@ -415,7 +420,7 @@ const englishCopy = <String, String>{
   "이메일 인증 서비스 연결이 필요해요.\n연결 전에는 인증 메일 전송과 로그인을 완료할 수 없어요.": "Email verification and sign-in are unavailable until the email service is connected.",
   "이미 계정이 있나요? 이메일로 로그인": "Already have an account? Sign in",
   "처음이신가요? 이메일로 가입": "New here? Sign up",
-  "휴대폰에서도 인증 링크를 열 수 있어요. 인증을 마치면 가입을 시작한 기기의 이 화면으로 돌아와 아래 버튼을 눌러 주세요.": "You can open the link on your phone. After verifying, return to this screen on the device you signed up on and tap the button below.",
+  "가입을 시작한 브라우저에서 메일의 링크를 열면 가입을 바로 이어갈 수 있어요. 다른 기기에서 열었다면 이 화면으로 돌아와 아래 버튼을 눌러 주세요.": "Open the email link in the browser you used to sign up to continue. If you opened it on another device, return here and use the button below.",
   "아멘모아에서 사용할 이름을 알려 주세요.": "Tell us what to call you on AmenMoa.",
   "어떻게 불러드릴까요?": "What should we call you?",
   "고유한 userName": "Unique username",

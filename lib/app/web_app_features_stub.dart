@@ -9,3 +9,5 @@ String webAppRelease() => '';
 
 bool isWebStartupPending() => false;
 void finishWebStartup() {}
+
+String takeContactEmailToken() => '';

@@ -86,7 +86,7 @@ class _SocialContactEmailTileState extends State<SocialContactEmailTile> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(email.trim()),
-                        const UiText('새 이메일로 받은 8자리 인증번호를 입력해 주세요.'),
+                        const UiText('메일의 인증 버튼을 누르거나 8자리 인증번호를 입력해 주세요.'),
                         TextFormField(
                           key: const ValueKey('contact-email-code'),
                           enabled: !_saving,
@@ -111,7 +111,7 @@ class _SocialContactEmailTileState extends State<SocialContactEmailTile> {
                               ? null
                               : AppCopy.text(
                                   context,
-                                  '새 이메일로 받은 8자리 인증번호를 입력해 주세요.',
+                                  '메일의 인증 버튼을 누르거나 8자리 인증번호를 입력해 주세요.',
                                 ),
                         ),
                         TextButton(

@@ -153,6 +153,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = error ?? _error;
     });
     _scheduleSessionCheck();
+    if (_session case final restored?) _showSignInNotice(restored);
   }
 
   void _scheduleSessionCheck() {
@@ -219,12 +220,16 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = null;
     });
     _scheduleSessionCheck();
+    _showSignInNotice(session);
+  }
+
+  void _showSignInNotice(AppSession session) {
     final notice = session.signInNotice;
     if (notice != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _session?.userId == session.userId && !_signingOut) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(notice)));
+              .showSnackBar(SnackBar(content: UiText(notice)));
         }
       });
     }

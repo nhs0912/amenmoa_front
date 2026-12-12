@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../app/web_app_features.dart';
 import '../domain/email_availability.dart';
 import '../domain/nickname_availability.dart';
 import '../domain/session_repository.dart';
@@ -379,6 +380,18 @@ class SupabaseEmailAuthRepository
   }) async {
     final generation = _logoutGeneration;
     final sessionWithUser = session.copyWith(user: user);
+    final linkToken = takeContactEmailToken();
+    final api = nicknameApi;
+    if (linkToken.isNotEmpty && api != null) {
+      try {
+        await api.verifyContactEmailLink(session.accessToken, linkToken);
+        signInNotice = '연락처 이메일을 인증하고 변경했어요.';
+      } on AuthFailure catch (error) {
+        signInNotice = error.message;
+      } catch (_) {
+        signInNotice = '인증 링크를 처리하지 못했어요. 이메일에서 다시 열어 주세요.';
+      }
+    }
     try {
       await _readServerNickname(sessionWithUser, generation);
     } on WithdrawalPendingFailure {

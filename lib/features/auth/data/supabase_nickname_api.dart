@@ -73,17 +73,23 @@ class SupabaseNicknameApi {
         'code': code,
       });
 
+  Future<void> verifyContactEmailLink(String token, String linkToken) =>
+      _changeContactEmail('/api/v1/me/contact-email/verify', token, {
+        'linkToken': linkToken,
+      }, timeout: const Duration(seconds: 5));
+
   Future<void> _changeContactEmail(
     String path,
     String token,
-    Map<String, String> body,
-  ) async {
+    Map<String, String> body, {
+    Duration timeout = const Duration(seconds: 18),
+  }) async {
     final response = await _request(
       'POST',
       path,
       token,
       body: body,
-      timeout: const Duration(seconds: 18),
+      timeout: timeout,
     );
     _checkWithdrawal(response);
     if (response.statusCode == 204) return;

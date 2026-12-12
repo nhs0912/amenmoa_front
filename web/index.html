@@ -24,6 +24,17 @@
 
       const query = new URLSearchParams(location.search);
       const fragment = new URLSearchParams(location.hash.slice(1));
+      const contactToken = fragment.get('contact_email_token');
+      if (contactToken && /^[a-f0-9-]{36}$/.test(contactToken)) {
+        let pending = contactToken;
+        window.amenmoaTakeContactEmailToken = () => {
+          const token = pending;
+          pending = '';
+          return token;
+        };
+        history.replaceState(history.state, '', appRoot.pathname + location.search);
+        return;
+      }
       const hasError = [query, fragment].some(params =>
         ['error', 'error_code', 'error_description'].some(key => params.has(key))
       );

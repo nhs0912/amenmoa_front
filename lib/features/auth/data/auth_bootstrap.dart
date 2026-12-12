@@ -115,7 +115,11 @@ Future<SessionRepository> createSessionRepository() async {
       confirmationRedirectUrl:
           verificationMethod != 'code' && confirmationRedirect.isNotEmpty
           ? confirmationRedirect
-          : null,
+          : verificationMethod == 'code'
+          ? null
+          : (kIsWeb
+                ? '${Uri.base.origin}/'
+                : 'com.amenmoa.app://auth/callback'),
       nicknameApi: apiOrigin == null ? null : SupabaseNicknameApi(apiOrigin),
       passwordLoginApi: apiOrigin == null
           ? null
