@@ -10,6 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../auth/domain/session_repository.dart';
 import '../../app/localization/app_language.dart';
+import '../../app/app_version_setting.dart';
 import '../../app/web_app_features.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../prayer_feed/feed_member_page.dart';
@@ -3063,7 +3064,7 @@ class _SettingsPageState extends State<_SettingsPage> {
             if (webAppRelease().isNotEmpty)
               _SettingsSection(
                 title: '앱 버전',
-                children: [Text(webAppRelease())],
+                children: const [AppVersionSetting()],
               ),
             _SettingsSection(
               title: '알림',

@@ -7,6 +7,12 @@ Future<void> stopBrowserPush() async {}
 
 String webAppRelease() => '';
 
+String webAppVersion() => '';
+
+Future<String> checkWebAppRelease() async => '';
+
+bool applyLatestWebAppRelease() => false;
+
 bool isWebStartupPending() => false;
 void finishWebStartup() {}
 

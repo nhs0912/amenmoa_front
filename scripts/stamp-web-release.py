@@ -7,11 +7,18 @@ from pathlib import Path
 release = sys.argv[1]
 if not re.fullmatch(r"[a-f0-9]{40}", release):
     raise SystemExit("Expected a full Git commit SHA")
+manifest = Path("pubspec.yaml").read_text()
+version = re.search(r"^version:\s*([^\s]+)", manifest, re.MULTILINE)
+if version is None:
+    raise SystemExit("Flutter app version missing from pubspec.yaml")
 web = Path("build/web")
 index = web / "index.html"
-index.write_text(index.read_text().replace('data-release="local"', f'data-release="{release}"').replace(
-    "?release=local", f"?release={release}"
-))
+index.write_text(
+    index.read_text()
+    .replace('data-release="local"', f'data-release="{release}"')
+    .replace('data-version="local"', f'data-version="{version.group(1)}"')
+    .replace("?release=local", f"?release={release}")
+)
 bootstrap = web / "flutter_bootstrap.js"
 source = bootstrap.read_text()
 if '"mainJsPath":"main.dart.js"' not in source:

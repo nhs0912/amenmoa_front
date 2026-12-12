@@ -29,8 +29,29 @@ Future<void> stopBrowserPush() async {
 @JS('amenmoaRelease')
 external JSString _release();
 
+@JS('amenmoaVersion')
+external JSString _version();
+
+@JS('amenmoaCheckRelease')
+external JSPromise<JSString> _checkRelease();
+
+@JS('amenmoaApplyLatestRelease')
+external JSBoolean _applyLatestRelease();
+
 String webAppRelease() =>
     globalContext.has('amenmoaRelease') ? _release().toDart : '';
+
+String webAppVersion() =>
+    globalContext.has('amenmoaVersion') ? _version().toDart : '';
+
+Future<String> checkWebAppRelease() async =>
+    globalContext.has('amenmoaCheckRelease')
+    ? (await _checkRelease().toDart).toDart
+    : '';
+
+bool applyLatestWebAppRelease() =>
+    globalContext.has('amenmoaApplyLatestRelease') &&
+    _applyLatestRelease().toDart;
 
 @JS('amenmoaStartupPending')
 external JSBoolean _startupPending();

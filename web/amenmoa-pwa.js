@@ -2,15 +2,49 @@
   let installPrompt;
   let registration;
   let deferredRelease;
+  let latestRelease;
   let checkingRelease = false;
   const currentRelease = document.documentElement.dataset.release;
+  const appVersion = document.documentElement.dataset.version;
   window.amenmoaRelease = () => currentRelease === 'local' ? '' : currentRelease.slice(0, 7);
+  window.amenmoaVersion = () => appVersion === 'local' ? '' : appVersion;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches ||
     navigator.standalone === true;
   const timerActive = () => document.documentElement.hasAttribute('data-prayer-timer');
   const authCallback = () => new URL(location.href).searchParams.has('code');
+
+  async function fetchLatestRelease() {
+    const url = new URL('amenmoa-release.json', document.baseURI);
+    url.searchParams.set('check', Date.now().toString());
+    const response = await fetch(url, {cache: 'no-store'});
+    if (!response.ok) throw new Error('Release check failed');
+    const {release} = await response.json();
+    if (!/^[a-f0-9]{40}$/.test(release)) throw new Error('Invalid release');
+    latestRelease = release;
+    return release;
+  }
+
+  window.amenmoaCheckRelease = async () => {
+    if (currentRelease === 'local') return '';
+    try {
+      return await fetchLatestRelease();
+    } catch (_) {
+      return '';
+    }
+  };
+
+  window.amenmoaApplyLatestRelease = () => {
+    if (!latestRelease || latestRelease === currentRelease || timerActive() || authCallback()) {
+      return false;
+    }
+    const target = new URL(location.href);
+    target.searchParams.set('amenmoaVersion', latestRelease);
+    window.amenmoaShowStartup?.(true);
+    location.replace(target);
+    return true;
+  };
 
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
@@ -217,12 +251,8 @@
         timerActive() || authCallback()) return;
     checkingRelease = true;
     try {
-      const url = new URL('amenmoa-release.json', document.baseURI);
-      url.searchParams.set('check', Date.now().toString());
-      const response = await fetch(url, {cache: 'no-store'});
-      if (!response.ok) return;
-      const {release} = await response.json();
-      if (!/^[a-f0-9]{40}$/.test(release) || release === currentRelease ||
+      const release = await fetchLatestRelease();
+      if (release === currentRelease ||
           release === deferredRelease || timerActive() || authCallback()) return;
       dialog('아멘모아 새 버전', '새 버전이 준비됐어요. 지금 업데이트하면 이 화면을 다시 열어요.', [
         ['나중에', () => deferredRelease = release],
