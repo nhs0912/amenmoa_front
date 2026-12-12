@@ -39,6 +39,17 @@ const englishCopy = <String, String>{
   "이름 또는 userName으로 검색할 수 있어요.": "People can find you by name or username.",
   "사진을 눌러 프로필 사진을 바꿀 수 있어요.": "Tap the photo to change it.",
   "목표 기도 진행률": "Prayer goal progress",
+  "로그인 이메일 변경": "Change sign-in email",
+  "현재 로그인 이메일과 다른 주소를 입력해 주세요.":
+      "Enter an address different from your current sign-in email.",
+  "새 이메일로 받은 8자리 인증번호를 입력해 주세요.":
+      "Enter the 8-digit code sent to your new email.",
+  "인증하고 저장": "Verify and save",
+  "인증번호가 올바르지 않거나 만료됐어요. 필요하면 다시 보내 주세요.":
+      "The code is invalid or expired. Request another email if needed.",
+  "1분 후에 인증 메일을 다시 요청해 주세요.":
+      "Wait one minute before requesting another verification email.",
+  "인증 메일을 보냈어요. 새 이메일을 확인하고, 기존 이메일에도 메일이 오면 두 주소 모두에서 인증해 주세요.": "We sent a verification email. Check your new address and confirm at both addresses if your current address also receives a message.",
   "연락처 이메일": "Contact email",
   "이메일 주소 추가": "Add an email address",
   "이메일을 저장하지 못했어요. 다시 시도해 주세요.": "Couldn’t save your email. Please try again.",

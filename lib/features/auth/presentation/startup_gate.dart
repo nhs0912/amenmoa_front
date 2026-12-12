@@ -487,10 +487,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
             ? () => _requestWithdrawal(repository)
             : null,
         contactEmailSetting:
-            _session != null &&
-                repository is SupabaseEmailAuthRepository &&
-                !repository.isLinked('email')
+            _session != null && repository is SupabaseEmailAuthRepository
             ? SocialContactEmailTile(
+                loginEmail: repository.isLinked('email'),
                 key: ValueKey(_session!.userId),
                 repository: repository,
                 userId: _session!.userId,

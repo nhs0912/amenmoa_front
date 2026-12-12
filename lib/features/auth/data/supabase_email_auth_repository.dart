@@ -95,7 +95,44 @@ class SupabaseEmailAuthRepository
     return user.email?.isNotEmpty == true ? user.email : null;
   }
 
-  Future<void> saveContactEmail(String userId, String email) async {
+  Future<void> requestLoginEmailChange(String userId, String email) async {
+    final normalized = email.trim().toLowerCase();
+    final validation = validateEmail(normalized);
+    if (validation != null) throw AuthFailure(validation);
+    final generation = _logoutGeneration;
+    try {
+      final session = await _nicknameSession(generation);
+      if (session.user.id != userId || !isLinked('email')) {
+        throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
+      }
+      if (session.user.email?.toLowerCase() == normalized) {
+        throw const AuthFailure('현재 로그인 이메일과 다른 주소를 입력해 주세요.');
+      }
+      await client.auth
+          .updateUser(
+            UserAttributes(email: normalized),
+            emailRedirectTo: kIsWeb
+                ? '${Uri.base.origin}/'
+                : 'com.amenmoa.app://auth/callback',
+          )
+          .timeout(_requestTimeout);
+      _requireCurrentGeneration(generation);
+    } catch (error) {
+      throw _failureFor(error);
+    }
+  }
+
+  Future<void> requestContactEmail(String userId, String email) =>
+      _changeContactEmail(userId, email);
+
+  Future<void> verifyContactEmail(String userId, String email, String code) =>
+      _changeContactEmail(userId, email, code: code);
+
+  Future<void> _changeContactEmail(
+    String userId,
+    String email, {
+    String? code,
+  }) async {
     final normalized = email.trim().toLowerCase();
     final validation = validateEmail(normalized);
     if (validation != null) throw AuthFailure(validation);
@@ -109,7 +146,11 @@ class SupabaseEmailAuthRepository
       if (session.user.id != userId || isLinked('email')) {
         throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
       }
-      await api.saveContactEmail(session.accessToken, normalized);
+      if (code == null) {
+        await api.requestContactEmail(session.accessToken, normalized);
+        return;
+      }
+      await api.verifyContactEmail(session.accessToken, normalized, code);
       _requireCurrentGeneration(generation);
       _nicknameRevision++;
       _serverContactEmail = (userId: userId, email: normalized);

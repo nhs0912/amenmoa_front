@@ -62,18 +62,40 @@ class SupabaseNicknameApi {
     return _profileNickname(response, userId) ?? (throw _profileUnavailable);
   }
 
-  Future<void> saveContactEmail(String token, String email) async {
+  Future<void> requestContactEmail(String token, String email) =>
+      _changeContactEmail('/api/v1/me/contact-email/request', token, {
+        'email': email,
+      });
+
+  Future<void> verifyContactEmail(String token, String email, String code) =>
+      _changeContactEmail('/api/v1/me/contact-email/verify', token, {
+        'email': email,
+        'code': code,
+      });
+
+  Future<void> _changeContactEmail(
+    String path,
+    String token,
+    Map<String, String> body,
+  ) async {
     final response = await _request(
-      'PUT',
-      '/api/v1/me/contact-email',
+      'POST',
+      path,
       token,
-      body: {'email': email},
+      body: body,
+      timeout: const Duration(seconds: 18),
     );
     _checkWithdrawal(response);
     if (response.statusCode == 204) return;
     if (response.statusCode == 409 &&
         _readBody(response)?['code'] == 'EMAIL_TAKEN') {
       throw const AuthFailure('기존 이메일 계정이 있습니다. 다른 이메일 주소를 입력해 주세요.');
+    }
+    if (_readBody(response)?['code'] == 'INVALID_CONTACT_EMAIL_CODE') {
+      throw const AuthFailure('인증번호가 올바르지 않거나 만료됐어요. 필요하면 다시 보내 주세요.');
+    }
+    if (response.statusCode == 429) {
+      throw const AuthFailure('1분 후에 인증 메일을 다시 요청해 주세요.');
     }
     if (response.statusCode == 400) {
       throw const AuthFailure('이메일 주소를 확인해 주세요.');
@@ -100,6 +122,7 @@ class SupabaseNicknameApi {
     String path,
     String token, {
     Map<String, String>? body,
+    Duration timeout = const Duration(seconds: 5),
   }) async {
     final request = http.Request(method, origin.resolve(path))
       ..followRedirects = false
@@ -112,7 +135,7 @@ class SupabaseNicknameApi {
     return _client
         .send(request)
         .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 5));
+        .timeout(timeout);
   }
 
   static String? _profileNickname(http.Response response, String userId) {
