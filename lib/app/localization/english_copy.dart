@@ -1,4 +1,5 @@
 const englishCopy = <String, String>{
+  "프로필 사진": "Profile photo",
   "{hours}시간 {duration}": "{hours}h {duration}",
   "함께 기도할 사람": "People to pray with",
   "@{userName} 님이 들어왔어요.": "@{userName} joined the prayer room.",

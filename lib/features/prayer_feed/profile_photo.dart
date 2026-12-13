@@ -48,6 +48,61 @@ Future<Uint8List?> pickProfilePhoto() async {
   }
 }
 
+Future<void> showProfilePhoto(
+  BuildContext context,
+  PrayerFeedRepository repository,
+  FeedMember member,
+) async {
+  final version = member.avatarVersion;
+  if (version == null) return;
+  final photo = repository.loadMemberAvatar(member.id, version);
+  await showDialog<void>(
+    context: context,
+    builder: (context) => Dialog(
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const UiText('프로필 사진'),
+              trailing: IconButton(
+                tooltip: AppCopy.text(context, '닫기'),
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+            Flexible(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: FutureBuilder<Uint8List>(
+                  future: photo,
+                  builder: (context, snapshot) {
+                    const error = Center(child: UiText('사진을 읽지 못했어요.'));
+                    if (snapshot.hasError) return error;
+                    final bytes = snapshot.data;
+                    if (bytes == null) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    return InteractiveViewer(
+                      child: Image.memory(
+                        bytes,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => error,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class ProfilePhotoButton extends StatefulWidget {
   const ProfilePhotoButton({
     super.key,
@@ -92,49 +147,46 @@ class _ProfilePhotoButtonState extends State<ProfilePhotoButton> {
     future: _member,
     builder: (context, snapshot) {
       final member = snapshot.data;
-      final onTap = _uploading ? null : _upload;
-      return Semantics(
-        container: true,
-        button: true,
-        enabled: !_uploading,
-        excludeSemantics: true,
-        label: _uploading ? '프로필 사진 저장 중' : '프로필 사진 변경',
-        onTap: onTap,
-        child: Tooltip(
-          message: '프로필 사진 변경',
-          child: Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              FeedAvatar(
-                repository: widget.repository,
-                memberId: member?.id,
-                version: member?.avatarVersion,
-                size: widget.size,
-                onTap: onTap,
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: CircleAvatar(
-                    radius: 10,
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                    child: _uploading
-                        ? const SizedBox.square(
-                            dimension: 11,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.photo_camera_outlined, size: 12),
-                  ),
-                ),
-              ),
-            ],
+      final hasPhoto = member != null && member.avatarVersion != null;
+      return Stack(
+        alignment: Alignment.bottomRight,
+        children: [
+          Tooltip(
+            message: AppCopy.text(context, hasPhoto ? '프로필 사진' : '프로필 사진 변경'),
+            child: FeedAvatar(
+              repository: widget.repository,
+              memberId: member?.id,
+              version: member?.avatarVersion,
+              size: widget.size,
+              onTap: hasPhoto
+                  ? () => showProfilePhoto(context, widget.repository, member)
+                  : _uploading
+                  ? null
+                  : _upload,
+            ),
           ),
-        ),
+          if (hasPhoto || _uploading)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: IconButton.filled(
+                style: IconButton.styleFrom(
+                  fixedSize: const Size.square(28),
+                  minimumSize: const Size.square(28),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                tooltip: AppCopy.text(context, '프로필 사진 변경'),
+                onPressed: _uploading ? null : _upload,
+                icon: _uploading
+                    ? const SizedBox.square(
+                        dimension: 12,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.photo_camera_outlined, size: 16),
+              ),
+            ),
+        ],
       );
     },
   );

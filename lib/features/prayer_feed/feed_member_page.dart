@@ -132,7 +132,15 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                     memberId: member.id,
                     version: member.avatarVersion,
                     size: 44,
-                    onTap: member.mine && !_savingPhoto ? _changePhoto : null,
+                    onTap: member.avatarVersion != null
+                        ? () => showProfilePhoto(
+                            context,
+                            widget.repository,
+                            member,
+                          )
+                        : member.mine && !_savingPhoto
+                        ? _changePhoto
+                        : null,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
