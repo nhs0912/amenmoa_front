@@ -257,6 +257,7 @@ void main() {
       'groupInvite': true,
       'comments': true,
       'roomStart': false,
+      'roomInvite': true,
       'mentions': true,
       'mentionDigest': true,
       'followAlerts': true,
@@ -266,6 +267,13 @@ void main() {
       'heartAlerts': true,
       'timerStartAlerts': true,
     });
+    final invite = find.widgetWithText(SwitchListTile, '라이브 기도방 초대');
+    await tester.ensureVisible(invite);
+    await tester.tap(invite);
+    await tester.pumpAndSettle();
+    expect(settings['roomInvite'], isFalse);
+    expect(settings['roomStart'], isFalse);
+
     final lockScreen = find.byType(DropdownButton<PushPreviewMode>);
     await tester.ensureVisible(lockScreen);
     await tester.tap(lockScreen);
