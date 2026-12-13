@@ -307,6 +307,7 @@ class _PrayerCalendarState extends State<_PrayerCalendar> {
   late DateTime _month = DateTime.utc(_today.year, _today.month);
   DateTime get _today => widget.data.today;
   DateTime? _selected;
+  final _dayDetails = GlobalKey();
 
   int? _goal(DateTime day) {
     final saved =
@@ -314,8 +315,9 @@ class _PrayerCalendarState extends State<_PrayerCalendar> {
     if (saved != null) return saved;
     DateTime? latest;
     for (final date in widget.data.goalHistory.keys) {
-      if (!date.isAfter(day) && (latest == null || date.isAfter(latest)))
+      if (!date.isAfter(day) && (latest == null || date.isAfter(latest))) {
         latest = date;
+      }
     }
     return widget.data.goalHistory[latest];
   }
@@ -329,7 +331,19 @@ class _PrayerCalendarState extends State<_PrayerCalendar> {
       reached: goal > 0 && (record?.seconds ?? 0) >= goal * 60,
       today: day == _today,
       selected: day == _selected,
-      onTap: day.isAfter(_today) ? null : () => setState(() => _selected = day),
+      onTap: day.isAfter(_today)
+          ? null
+          : () {
+              setState(() => _selected = day);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (_dayDetails.currentContext case final details?) {
+                  Scrollable.ensureVisible(
+                    details,
+                    duration: const Duration(milliseconds: 180),
+                  );
+                }
+              });
+            },
     );
   }
 
@@ -481,6 +495,7 @@ class _PrayerCalendarState extends State<_PrayerCalendar> {
               )
             else
               const UiText('저장된 기도 목표가 없어요.'),
+            SizedBox(key: _dayDetails),
           ],
         ],
       ),

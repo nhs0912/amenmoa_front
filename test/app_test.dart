@@ -1,12 +1,36 @@
 import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/experience/experience.dart';
 import 'package:amenmoa_front/features/prayer_feed/home_feed_page.dart';
+import 'package:amenmoa_front/features/prayer_feed/prayer_activity_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('a prayer calendar date shows its goal and recorded time', (
+    tester,
+  ) async {
+    final store = PrayerStore();
+    addTearDown(store.dispose);
+    await store.setDailyPrayerGoal(5);
+    final today = DateTime.now();
+    store.entries.add(
+      PrayerEntry('calendar-day', '기도', 360, today, '', '개인 기도'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(children: [OwnPrayerCalendar(store: store)]),
+        ),
+      ),
+    );
+    await tester.tap(find.text('${today.day}'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('기도 시간 · 6분'), findsOneWidget);
+    expect(find.textContaining('목표 시간 · 5분'), findsOneWidget);
+  });
+
   testWidgets('the timer topic menu adds and removes basket entries', (
     tester,
   ) async {
