@@ -1624,7 +1624,7 @@ class _TopicCard extends StatelessWidget {
                     ),
                   ),
                 if (onOpen != null)
-                  TextButton.icon(
+                  FilledButton.tonalIcon(
                     onPressed: onPray,
                     icon: const Icon(
                       Icons.volunteer_activism_outlined,
