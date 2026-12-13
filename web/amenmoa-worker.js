@@ -22,6 +22,17 @@ function notificationCopy(payload, english) {
         body: t(`${handle} 님이 팔로우했어요.`, `${handle} started following you.`),
       };
     }
+    case 'TOPIC_HEART': {
+      const actor = compactText(payload.actor);
+      if (!actor) return general;
+      const handle = actor.startsWith('@') ? actor : `@${actor}`;
+      return {
+        title: t('내 기도제목에 새 하트', 'New heart on your prayer'),
+        body: subject
+          ? t(`${handle} 님이 ${quoted}에 하트를 눌렀어요.`, `${handle} liked your prayer ${quoted}.`)
+          : t(`${handle} 님이 내 기도제목에 하트를 눌렀어요.`, `${handle} liked your prayer.`),
+      };
+    }
     case 'COMMENT':
     case 'REPLY':
       return {

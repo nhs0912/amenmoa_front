@@ -53,3 +53,9 @@ test('short comment previews include the prayer title and excerpt', async () => 
   assert.equal(result.title, 'New comment');
   assert.equal(result.body, '“Prayer request” · Thinking of you. I’m praying.');
 });
+
+test('heart previews name the person and the prayer in the selected language', async () => {
+  const payload = {kind: 'TOPIC_HEART', actor: 'grace', subject: 'Peace'};
+  assert.equal((await showNotification(payload, 'en')).body, '@grace liked your prayer “Peace”.');
+  assert.equal((await showNotification(payload, 'ko')).body, '@grace 님이 “Peace”에 하트를 눌렀어요.');
+});

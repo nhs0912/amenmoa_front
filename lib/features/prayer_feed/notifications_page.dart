@@ -169,6 +169,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
               store: widget.store,
             ),
           );
+        case PrayerNotificationKind.topicHeart:
         case PrayerNotificationKind.topicTimerStart:
         case PrayerNotificationKind.mention:
           await openFeedTopic(
@@ -307,6 +308,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                     PrayerNotificationKind.reply => Icons.reply,
                     PrayerNotificationKind.follow =>
                       Icons.person_add_alt_1_outlined,
+                    PrayerNotificationKind.topicHeart => Icons.favorite_border,
                     PrayerNotificationKind.topicTimerStart =>
                       Icons.timer_outlined,
                     PrayerNotificationKind.mention => Icons.alternate_email,

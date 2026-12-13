@@ -489,13 +489,18 @@ class ApiPrayerTopicRepository
     return data['publicKey'] as String;
   }
 
-  Future<bool> isPushSubscriptionRegistered(String endpoint) async {
+  Future<({bool registered, bool previewReady})> pushSubscriptionStatus(
+    String endpoint,
+  ) async {
     final data = await _request(
       'POST',
       '$_feed/notifications/subscription/status',
       body: {'endpoint': endpoint},
     ) as Map;
-    return data['registered'] as bool;
+    return (
+      registered: data['registered'] as bool,
+      previewReady: data['previewReady'] as bool? ?? false,
+    );
   }
 
   Future<void> savePushSubscription(String endpoint) async {

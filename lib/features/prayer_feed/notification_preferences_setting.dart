@@ -109,6 +109,17 @@ class _NotificationPreferencesSettingState
                 : (enabled) =>
                       _update(preferences.copyWith(sharePrayerStart: enabled)),
           ),
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const UiText('내 기도제목에 새 하트'),
+            subtitle: const UiText('누군가 내 기도제목에 하트를 누르면 알려드려요.'),
+            value: preferences.heartAlerts,
+            onChanged: _busy
+                ? null
+                : (enabled) =>
+                      _update(preferences.copyWith(heartAlerts: enabled)),
+          ),
           const SizedBox(height: 16),
         ],
         const UiText('받을 푸시 알림', style: TextStyle(fontWeight: FontWeight.bold)),

@@ -1099,4 +1099,7 @@ const englishCopy = <String, String>{
   "기도글 전체 보기": "View full prayer",
   "잠금 화면 알림 미리보기": "Lock screen previews",
   "기기의 푸시 알림에 팔로워 이름, 기도제목, 댓글 일부를 표시해요.": "Show follower names, prayer titles, and comment excerpts in device notifications.",
+  "내 기도제목에 새 하트": "New heart on my prayer",
+  "누군가 내 기도제목에 하트를 누르면 알려드려요.": "Get notified when someone hearts your prayer.",
+  "상세 알림 연결 다시 확인": "Reconnect detailed notifications",
 };

@@ -396,11 +396,17 @@
   window.amenmoaPushDetails = async () => {
     if (['install', 'denied', 'unsupported'].includes(window.amenmoaPushStatus())) return '{}';
     const active = await readyPushWorker();
-    const subscription = (await active.pushManager.getSubscription())?.toJSON();
-    const {p256dh, auth} = subscription?.keys ?? {};
-    return subscription?.endpoint && p256dh && auth
-      ? JSON.stringify({endpoint: subscription.endpoint, p256dh, auth})
-      : '{}';
+    const subscription = await active.pushManager.getSubscription();
+    if (!subscription) return '{}';
+    const keys = subscription.toJSON?.().keys ?? {};
+    const encode = name => {
+      const raw = subscription.getKey?.(name);
+      return raw ? btoa(String.fromCharCode(...new Uint8Array(raw)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
+    };
+    const p256dh = keys.p256dh || encode('p256dh');
+    const auth = keys.auth || encode('auth');
+    return p256dh && auth ? JSON.stringify({endpoint: subscription.endpoint, p256dh, auth}) : '{}';
   };
 
   window.amenmoaSubscribePush = async publicKey => {

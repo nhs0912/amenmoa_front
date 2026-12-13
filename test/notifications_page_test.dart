@@ -246,6 +246,7 @@ void main() {
       'sharePrayerStart': true,
       'notificationPreviews': true,
       'pushPreviews': false,
+      'heartAlerts': true,
     });
     final lockScreen = find.widgetWithText(SwitchListTile, '잠금 화면 알림 미리보기');
     await tester.ensureVisible(lockScreen);

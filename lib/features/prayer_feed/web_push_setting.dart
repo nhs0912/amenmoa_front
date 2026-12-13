@@ -23,6 +23,7 @@ class _WebPushSettingState extends State<WebPushSetting>
   String _endpoint = '';
   String? _error;
   bool _registered = false;
+  bool _previewReady = false;
   bool _busy = false;
 
   @override
@@ -64,14 +65,20 @@ class _WebPushSettingState extends State<WebPushSetting>
       failure = '브라우저에서 알림 기능을 준비하지 못했어요. 앱을 다시 열고 시도해 주세요.';
       final endpoint = await currentBrowserPush(key);
       failure = '이 기기의 알림 등록을 확인하지 못했어요. 다시 시도해 주세요.';
-      final registered =
-          endpoint.isNotEmpty &&
-          await widget.repository.isPushSubscriptionRegistered(endpoint);
+      var status = (registered: false, previewReady: false);
+      if (endpoint.isNotEmpty) {
+        status = await widget.repository.pushSubscriptionStatus(endpoint);
+        if (status.registered && !status.previewReady) {
+          await widget.repository.refreshExistingPushKeys();
+          status = await widget.repository.pushSubscriptionStatus(endpoint);
+        }
+      }
       if (mounted) {
         setState(() {
           _key = key;
           _endpoint = endpoint;
-          _registered = registered;
+          _registered = status.registered;
+          _previewReady = status.previewReady;
         });
       }
     } on Object {
@@ -118,6 +125,8 @@ class _WebPushSettingState extends State<WebPushSetting>
       }
       await widget.repository.savePushSubscription(_endpoint);
       if (mounted) setState(() => _registered = true);
+      final status = await widget.repository.pushSubscriptionStatus(_endpoint);
+      if (mounted) setState(() => _previewReady = status.previewReady);
     } on Object {
       if (mounted) setState(() => _error = failure);
     } finally {
@@ -150,6 +159,12 @@ class _WebPushSettingState extends State<WebPushSetting>
             )
           else ...[
             UiText(_registered ? '이 기기에 알림이 켜져 있어요.' : '앱을 닫아도 알림을 받을 수 있어요.'),
+            if (_registered && !_previewReady)
+              TextButton.icon(
+                onPressed: _busy ? null : _refresh,
+                icon: const Icon(Icons.refresh),
+                label: const UiText('상세 알림 연결 다시 확인'),
+              ),
             if (_error case final error?) UiErrorText(error),
             OutlinedButton(
               onPressed: _busy ? null : (_key == null ? _refresh : _toggle),

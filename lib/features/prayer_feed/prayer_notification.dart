@@ -6,7 +6,8 @@ enum PrayerNotificationKind {
   mention('MENTION', '기도제목에 나를 태그했어요'),
   mentionDigest('MENTION_DIGEST', '어제 나를 위한 기도'),
   follow('FOLLOW', '새 팔로워가 생겼어요'),
-  topicTimerStart('TOPIC_TIMER_START', '누군가 내 기도제목으로 기도를 시작했어요');
+  topicTimerStart('TOPIC_TIMER_START', '누군가 내 기도제목으로 기도를 시작했어요'),
+  topicHeart('TOPIC_HEART', '내 기도제목에 새 하트');
 
   const PrayerNotificationKind(this.code, this.label);
   final String code, label;
@@ -61,6 +62,7 @@ class PrayerNotificationPreferences {
     this.sharePrayerStart = true,
     this.notificationPreviews = true,
     this.pushPreviews = false,
+    this.heartAlerts = true,
   });
 
   PrayerNotificationPreferences.fromJson(Map<String, dynamic> data)
@@ -72,10 +74,15 @@ class PrayerNotificationPreferences {
       followAlerts = data['followAlerts'] as bool? ?? true,
       sharePrayerStart = data['sharePrayerStart'] as bool? ?? true,
       notificationPreviews = data['notificationPreviews'] as bool? ?? true,
-      pushPreviews = data['pushPreviews'] as bool? ?? false;
+      pushPreviews = data['pushPreviews'] as bool? ?? false,
+      heartAlerts = data['heartAlerts'] as bool? ?? true;
 
   final bool groupInvite, comments, roomStart, mentions, mentionDigest;
-  final bool followAlerts, sharePrayerStart, notificationPreviews, pushPreviews;
+  final bool followAlerts,
+      sharePrayerStart,
+      notificationPreviews,
+      pushPreviews,
+      heartAlerts;
 
   PrayerNotificationPreferences copyWith({
     bool? groupInvite,
@@ -87,6 +94,7 @@ class PrayerNotificationPreferences {
     bool? sharePrayerStart,
     bool? notificationPreviews,
     bool? pushPreviews,
+    bool? heartAlerts,
   }) => PrayerNotificationPreferences(
     groupInvite: groupInvite ?? this.groupInvite,
     comments: comments ?? this.comments,
@@ -97,6 +105,7 @@ class PrayerNotificationPreferences {
     sharePrayerStart: sharePrayerStart ?? this.sharePrayerStart,
     notificationPreviews: notificationPreviews ?? this.notificationPreviews,
     pushPreviews: pushPreviews ?? this.pushPreviews,
+    heartAlerts: heartAlerts ?? this.heartAlerts,
   );
 
   Map<String, bool> toJson() => {
@@ -109,6 +118,7 @@ class PrayerNotificationPreferences {
     'sharePrayerStart': sharePrayerStart,
     'notificationPreviews': notificationPreviews,
     'pushPreviews': pushPreviews,
+    'heartAlerts': heartAlerts,
   };
 }
 
