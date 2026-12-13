@@ -71,19 +71,24 @@ class _NotificationPreferencesSettingState
                   ),
           ),
           const Divider(height: 1),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const UiText('잠금 화면 알림 미리보기'),
-            subtitle: const UiText('기기의 푸시 알림에 팔로워 이름, 기도제목, 댓글 일부를 표시해요.'),
-            value: preferences.pushPreviews,
+          DropdownButtonFormField<PushPreviewMode>(
+            key: ValueKey(preferences.effectivePushPreviewMode),
+            initialValue: preferences.effectivePushPreviewMode,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: AppCopy.text(context, '잠금 화면 알림 미리보기'),
+            ),
+            items: [
+              for (final mode in PushPreviewMode.values)
+                DropdownMenuItem(value: mode, child: UiText(mode.label)),
+            ],
             onChanged: _busy
                 ? null
-                : (enabled) {
-                    if (enabled) {
-                      unawaited(widget.repository.refreshExistingPushKeys());
-                    }
+                : (mode) {
+                    if (mode == null) return;
+                    unawaited(widget.repository.refreshExistingPushKeys());
                     unawaited(
-                      _update(preferences.copyWith(pushPreviews: enabled)),
+                      _update(preferences.copyWith(pushPreviewMode: mode)),
                     );
                   },
           ),

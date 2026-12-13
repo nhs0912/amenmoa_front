@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:amenmoa_front/features/experience/experience.dart';
+import 'package:amenmoa_front/features/prayer_feed/prayer_notification.dart';
 import 'package:amenmoa_front/features/prayer_feed/notification_preferences_setting.dart';
 import 'package:amenmoa_front/features/prayer_feed/notifications_page.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
@@ -215,7 +216,7 @@ void main() {
   testWidgets('push preferences save the selected notification category', (
     tester,
   ) async {
-    var settings = {
+    Map<String, Object> settings = {
       'groupInvite': true,
       'comments': false,
       'roomStart': false,
@@ -224,7 +225,7 @@ void main() {
     final api = repository((request) async {
       expect(request.url.path, '$feed/notifications/preferences');
       if (request.method == 'PUT') {
-        settings = (jsonDecode(request.body) as Map).cast<String, bool>();
+        settings = (jsonDecode(request.body) as Map).cast<String, Object>();
       }
       return jsonResponse(settings);
     });
@@ -256,10 +257,13 @@ void main() {
       'heartAlerts': true,
       'timerStartAlerts': true,
     });
-    final lockScreen = find.widgetWithText(SwitchListTile, '잠금 화면 알림 미리보기');
+    final lockScreen = find.byType(DropdownButton<PushPreviewMode>);
     await tester.ensureVisible(lockScreen);
     await tester.tap(lockScreen);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('제목만 표시').last);
+    await tester.pumpAndSettle();
+    expect(settings['pushPreviewMode'], 'TITLE');
     expect(settings['pushPreviews'], isTrue);
     expect(settings['notificationPreviews'], isTrue);
   });

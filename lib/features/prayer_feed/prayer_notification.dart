@@ -51,6 +51,15 @@ typedef PrayerNotificationPage = ({
   String? nextBefore,
 });
 
+enum PushPreviewMode {
+  full('FULL', '전체 내용 표시'),
+  title('TITLE', '제목만 표시'),
+  hidden('HIDDEN', '내용 숨기기');
+
+  const PushPreviewMode(this.code, this.label);
+  final String code, label;
+}
+
 class PrayerNotificationPreferences {
   const PrayerNotificationPreferences({
     required this.groupInvite,
@@ -62,6 +71,7 @@ class PrayerNotificationPreferences {
     this.sharePrayerStart = true,
     this.notificationPreviews = true,
     this.pushPreviews = true,
+    this.pushPreviewMode,
     this.timerStartAlerts = true,
     this.heartAlerts = true,
   });
@@ -76,8 +86,16 @@ class PrayerNotificationPreferences {
       sharePrayerStart = data['sharePrayerStart'] as bool? ?? true,
       notificationPreviews = data['notificationPreviews'] as bool? ?? true,
       pushPreviews = data['pushPreviews'] as bool? ?? true,
+      pushPreviewMode = PushPreviewMode.values
+          .where((mode) => mode.code == data['pushPreviewMode'])
+          .firstOrNull,
       timerStartAlerts = data['timerStartAlerts'] as bool? ?? true,
       heartAlerts = data['heartAlerts'] as bool? ?? true;
+
+  final PushPreviewMode? pushPreviewMode;
+  PushPreviewMode get effectivePushPreviewMode =>
+      pushPreviewMode ??
+      (pushPreviews ? PushPreviewMode.full : PushPreviewMode.hidden);
 
   final bool groupInvite, comments, roomStart, mentions, mentionDigest;
   final bool followAlerts,
@@ -97,6 +115,7 @@ class PrayerNotificationPreferences {
     bool? sharePrayerStart,
     bool? notificationPreviews,
     bool? pushPreviews,
+    PushPreviewMode? pushPreviewMode,
     bool? heartAlerts,
     bool? timerStartAlerts,
   }) => PrayerNotificationPreferences(
@@ -108,12 +127,16 @@ class PrayerNotificationPreferences {
     followAlerts: followAlerts ?? this.followAlerts,
     sharePrayerStart: sharePrayerStart ?? this.sharePrayerStart,
     notificationPreviews: notificationPreviews ?? this.notificationPreviews,
-    pushPreviews: pushPreviews ?? this.pushPreviews,
+    pushPreviews: pushPreviewMode != null
+        ? pushPreviewMode != PushPreviewMode.hidden
+        : pushPreviews ?? this.pushPreviews,
+    pushPreviewMode:
+        pushPreviewMode ?? (pushPreviews == null ? this.pushPreviewMode : null),
     heartAlerts: heartAlerts ?? this.heartAlerts,
     timerStartAlerts: timerStartAlerts ?? this.timerStartAlerts,
   );
 
-  Map<String, bool> toJson() => {
+  Map<String, Object> toJson() => {
     'groupInvite': groupInvite,
     'comments': comments,
     'roomStart': roomStart,
@@ -123,6 +146,7 @@ class PrayerNotificationPreferences {
     'sharePrayerStart': sharePrayerStart,
     'notificationPreviews': notificationPreviews,
     'pushPreviews': pushPreviews,
+    if (pushPreviewMode case final mode?) 'pushPreviewMode': mode.code,
     'heartAlerts': heartAlerts,
     'timerStartAlerts': timerStartAlerts,
   };

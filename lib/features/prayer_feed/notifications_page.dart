@@ -22,11 +22,13 @@ class NotificationsPage extends StatelessWidget {
     this.repository,
     this.onRead,
     this.onGroupChanged,
+    this.initialNotificationId,
   });
 
   final PrayerStore store;
   final PrayerFeedRepository? repository;
   final VoidCallback? onRead, onGroupChanged;
+  final String? initialNotificationId;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +41,7 @@ class NotificationsPage extends StatelessWidget {
           store: store,
           onRead: onRead,
           onGroupChanged: onGroupChanged,
+          initialNotificationId: initialNotificationId,
         ),
         final PrayerFeedRepository legacy => PageBody(
           title: '모임 초대',
@@ -58,11 +61,13 @@ class _NotificationInbox extends StatefulWidget {
     required this.store,
     this.onRead,
     this.onGroupChanged,
+    this.initialNotificationId,
   });
 
   final ApiPrayerTopicRepository repository;
   final PrayerStore store;
   final VoidCallback? onRead, onGroupChanged;
+  final String? initialNotificationId;
 
   @override
   State<_NotificationInbox> createState() => _NotificationInboxState();
@@ -76,7 +81,19 @@ class _NotificationInboxState extends State<_NotificationInbox> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    unawaited(_loadInitial());
+  }
+
+  Future<void> _loadInitial() async {
+    await _load();
+    final id = widget.initialNotificationId;
+    if (!mounted || id == null) return;
+    try {
+      final item = await widget.repository.loadNotification(id);
+      if (mounted) await _open(item);
+    } on Object {
+      if (mounted) _showError('알림을 열지 못했어요.');
+    }
   }
 
   Future<void> _load({bool more = false}) async {
@@ -239,6 +256,34 @@ class _NotificationInboxState extends State<_NotificationInbox> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: UiErrorText(message)));
 
+  String? _activityMessage(BuildContext context, PrayerNotification item) {
+    final actor = item.preview;
+    final topic = item.title;
+    return switch (item.kind) {
+      PrayerNotificationKind.follow => AppCopy.text(
+        context,
+        '{actor} 님이 팔로우했어요.',
+        {'actor': topic.startsWith('@') ? topic : '@$topic'},
+      ),
+      PrayerNotificationKind.topicTimerStart when actor != null => AppCopy.text(
+        context,
+        '{actor} 님이 “{topic}”으로 기도를 시작했어요.',
+        {'actor': actor, 'topic': topic},
+      ),
+      PrayerNotificationKind.topicTimerStart => AppCopy.text(
+        context,
+        '누군가 “{topic}”으로 기도를 시작했어요.',
+        {'topic': topic},
+      ),
+      PrayerNotificationKind.topicHeart when actor != null => AppCopy.text(
+        context,
+        '{actor} 님이 “{topic}”에 하트를 눌렀어요.',
+        {'actor': actor, 'topic': topic},
+      ),
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -365,15 +410,10 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                         if (item.previewEnabled &&
                             item.kind !=
                                 PrayerNotificationKind.mentionDigest) ...[
-                          if (item.kind ==
-                                  PrayerNotificationKind.topicTimerStart &&
-                              item.preview != null)
-                            UiText(
-                              '{actor} 님이 “{topic}”으로 기도를 시작했어요.',
-                              values: {
-                                'actor': item.preview!,
-                                'topic': item.title,
-                              },
+                          if (_activityMessage(context, item)
+                              case final message?)
+                            Text(
+                              message,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             )

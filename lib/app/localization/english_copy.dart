@@ -1115,4 +1115,10 @@ const englishCopy = <String, String>{
   "내 모임 소식": "My groups",
   "함께 기도하고, 끝까지 기도하는\n기도 커뮤니티 아멘모아":
       "Pray together and keep going.\nWelcome to AmenMoa.",
+  "전체 내용 표시": "Show full content",
+  "제목만 표시": "Show title only",
+  "내용 숨기기": "Hide content",
+  "{actor} 님이 팔로우했어요.": "{actor} started following you.",
+  "{actor} 님이 “{topic}”에 하트를 눌렀어요.": "{actor} liked your prayer “{topic}”.",
+  "누군가 “{topic}”으로 기도를 시작했어요.": "Someone started praying for “{topic}”.",
 };

@@ -30,7 +30,7 @@ async function showNotification(payload, appLanguage, browserLanguage = 'ko-KR')
 test('the selected app language controls detailed follower previews', async () => {
   const event = {id: '26', kind: 'FOLLOW', subject: 'prayerfriend'};
   const english = await showNotification(event, 'en', 'ko-KR');
-  assert.equal(english.title, 'New follower');
+  assert.equal(english.title, 'You have a new follower');
   assert.equal(english.body, '@prayerfriend started following you.');
   assert.equal(english.lang, 'en');
   assert.equal(english.tag, 'amenmoa-notification-26');
@@ -50,8 +50,8 @@ test('delivery without a preview displays a general notification in the app lang
 test('short comment previews include the prayer title and excerpt', async () => {
   const comment = {kind: 'COMMENT', subject: 'Prayer request', snippet: 'Thinking of you.\nI’m praying.'};
   const result = await showNotification(comment, 'en');
-  assert.equal(result.title, 'New comment');
-  assert.equal(result.body, '“Prayer request” · Thinking of you. I’m praying.');
+  assert.equal(result.title, 'New comment on your prayer request');
+  assert.equal(result.body, 'Prayer request\nThinking of you. I’m praying.');
 });
 
 test('heart previews name the person and the prayer in the selected language', async () => {
@@ -65,4 +65,27 @@ test('a prayer start preview names its sender when shared', async () => {
   assert.equal((await showNotification(payload, 'en')).body, '@eunhae started praying for “Peace”.');
   assert.equal((await showNotification(payload, 'ko')).body, '@eunhae 님이 “Peace”으로 기도를 시작했어요.');
   assert.equal((await showNotification({...payload, actor: null}, 'en')).body, 'Someone started praying for “Peace”.');
+});
+
+test('title-only and hidden previews never render supplied content', async () => {
+  const payload = {id: '37', kind: 'COMMENT', subject: 'private', snippet: 'private'};
+  const title = await showNotification({...payload, mode: 'TITLE'}, 'en');
+  assert.equal(title.title, 'New comment on your prayer request');
+  assert.equal(title.body, '');
+  const hidden = await showNotification({...payload, mode: 'HIDDEN'}, 'en');
+  assert.equal(hidden.body, 'You have a new notification.');
+  assert.equal(hidden.data.id, '37');
+});
+
+test('notification clicks pass only a numeric receipt ID to the same-origin inbox route', async () => {
+  const handlers = {};
+  const opened = [];
+  vm.runInNewContext(worker, {self: {
+    addEventListener: (name, handler) => { handlers[name] = handler; },
+    clients: {openWindow: path => { opened.push(path); return Promise.resolve(); }},
+  }});
+  for (const id of ['42', 'https://example.org/']) {
+    handlers.notificationclick({notification: {data: {id}, close() {}}, waitUntil() {}});
+  }
+  assert.deepEqual(opened, ['/?notifications=1&notification=42', '/?notifications=1']);
 });

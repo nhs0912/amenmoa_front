@@ -433,6 +433,16 @@ class ApiPrayerTopicRepository
     return (items: items, nextBefore: page['nextBefore'] as String?);
   }
 
+  Future<PrayerNotification> loadNotification(String id) async {
+    final row = await _request(
+      'GET',
+      '$_feed/notifications/${Uri.encodeComponent(id)}',
+    ) as Map<String, dynamic>;
+    final kind = PrayerNotificationKind.fromCode(row['kind']);
+    if (kind == null) throw StateError('Unknown notification type');
+    return PrayerNotification.fromJson(row, kind: kind);
+  }
+
   Future<PrayerMentionDigest> loadMentionDigest(String id) async =>
       PrayerMentionDigest.fromJson(
         await _request(

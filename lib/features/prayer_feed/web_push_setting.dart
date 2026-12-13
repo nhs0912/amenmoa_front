@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 
+import 'prayer_notification.dart';
+
 import '../../app/localization/app_language.dart';
 import '../../app/web_app_features.dart';
 import '../experience/experience.dart';
@@ -148,7 +150,7 @@ class _WebPushSettingState extends State<WebPushSetting>
     try {
       final preferences = await widget.repository.loadNotificationPreferences();
       await widget.repository.saveNotificationPreferences(
-        preferences.copyWith(pushPreviews: true),
+        preferences.copyWith(pushPreviewMode: PushPreviewMode.full),
       );
       if (mounted) {
         _busy = false;

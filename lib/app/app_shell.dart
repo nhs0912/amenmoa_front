@@ -118,7 +118,9 @@ class _AppShellState extends State<AppShell> {
     if (showNotifications) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _openNotifications();
+          _openNotifications(
+            notificationId: Uri.base.queryParameters['notification'],
+          );
         }
       });
     }
@@ -173,9 +175,10 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  void _openNotifications() => openPage(
+  void _openNotifications({String? notificationId}) => openPage(
     context,
     NotificationsPage(
+      initialNotificationId: notificationId,
       store: store,
       repository: widget.feedRepository,
       onRead: () => unawaited(_refreshNotifications()),
