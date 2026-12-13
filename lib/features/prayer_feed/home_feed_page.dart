@@ -714,6 +714,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               sliver: SliverList.list(
                 children: [
                   if (!isGroup && !isDetail) ...[
+                    const _PrayerLandscape(),
                     _PrayerSummary(
                       store: widget.store,
                       nickname: widget.nickname,
@@ -771,7 +772,40 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       ],
                     ),
                   if (hasFeed && !isGroup && !isDetail) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final (source, title) in [
+                          (FeedSource.all, '기도 나눔'),
+                          (FeedSource.groups, '내 모임 소식'),
+                        ])
+                          Expanded(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: _source == source
+                                        ? forest
+                                        : const Color(0xFFE1DBCF),
+                                    width: _source == source ? 3 : 1,
+                                  ),
+                                ),
+                              ),
+                              child: TextButton(
+                                onPressed: () => _select(source),
+                                child: UiText(
+                                  title,
+                                  style: TextStyle(
+                                    fontWeight: _source == source
+                                        ? FontWeight.w800
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                     Row(
                       children: [
                         DropdownButton<FeedSource>(
@@ -954,6 +988,73 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   );
 }
 
+class _PrayerLandscape extends StatelessWidget {
+  const _PrayerLandscape();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 86,
+    child: CustomPaint(
+      painter: const _LandscapePainter(),
+      child: const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(start: 12, end: 70),
+          child: UiText(
+            '함께 기도하고, 끝까지 기도하는\n기도 커뮤니티 아멘모아',
+            style: TextStyle(
+              color: Color(0xFF303B28),
+              fontSize: 15,
+              height: 1.55,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _LandscapePainter extends CustomPainter {
+  const _LandscapePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final paint = Paint();
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * .26, h)
+        ..cubicTo(w * .47, h * .96, w * .63, h * .64, w * .75, h * .49)
+        ..cubicTo(w * .83, h * .39, w * .85, h * .25, w, h * .56)
+        ..lineTo(w, h)
+        ..close(),
+      paint..color = const Color(0xFFDDE0D0),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * .42, h)
+        ..cubicTo(w * .60, h * .84, w * .76, h * .96, w * .84, h * .63)
+        ..quadraticBezierTo(w * .90, h * .40, w, h * .67)
+        ..lineTo(w, h)
+        ..close(),
+      paint..color = const Color(0xFFA9B395),
+    );
+    final x = w * .89;
+    canvas.drawLine(
+      Offset(x, h * .30),
+      Offset(x, h * .54),
+      paint
+        ..color = const Color(0xFF637453)
+        ..strokeWidth = 1.5,
+    );
+    canvas.drawLine(Offset(x - 6, h * .38), Offset(x + 6, h * .38), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LandscapePainter oldDelegate) => false;
+}
+
 class _PrayerSummary extends StatelessWidget {
   const _PrayerSummary({
     required this.store,
@@ -979,8 +1080,29 @@ class _PrayerSummary extends StatelessWidget {
         !store.recordsLoading &&
         store.recordError == null &&
         store.entries.isEmpty;
+    final start = FilledButton.icon(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 46),
+        backgroundColor: forest,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      onPressed: () => openPage(
+        context,
+        SetupPage(
+          store: store,
+          initialTitle: firstPrayer ? '첫 기도' : null,
+          onViewRecords: onViewRecords,
+          repository: repository,
+          onPublished: onPublished,
+        ),
+      ),
+      icon: const Icon(Icons.play_circle_fill),
+      label: const UiText('기도 시작'),
+    );
     return Paper(
-      color: const Color(0xFFE9EDDE),
+      color: const Color(0xFFF7F1E7),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1035,64 +1157,61 @@ class _PrayerSummary extends StatelessWidget {
           if (nickname case final name? when !firstPrayer)
             UiText('{name}님', values: {'name': name}),
           const SizedBox(height: 4),
-          Text(
-            prayerDurationText(context, seconds),
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(color: forest, fontWeight: FontWeight.w800),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final progressBlock = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prayerDurationText(context, seconds),
+                    style: Theme.of(context).textTheme.headlineMedium
+                        ?.copyWith(color: forest, fontWeight: FontWeight.w800),
+                  ),
+                  if (goal > 0) ...[
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 8,
+                      borderRadius: BorderRadius.circular(8),
+                      semanticsLabel: AppCopy.text(context, '하루 기도 목표'),
+                      semanticsValue: '$percent%',
+                    ),
+                    const SizedBox(height: 6),
+                    UiText(
+                      percent == 100
+                          ? '목표 {minutes}분 · 달성'
+                          : '목표 {minutes}분 · {percent}%',
+                      values: {'minutes': goal, 'percent': percent},
+                      style: const TextStyle(
+                        color: forest,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+              if (constraints.maxWidth < 268) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [progressBlock, start],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 14,
+                children: [
+                  Expanded(child: progressBlock),
+                  start,
+                ],
+              );
+            },
           ),
-          if (goal > 0) ...[
-            const SizedBox(height: 12),
-            LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(8),
-              semanticsLabel: AppCopy.text(context, '하루 기도 목표'),
-              semanticsValue: '$percent%',
-            ),
-            const SizedBox(height: 6),
-            UiText(
-              percent == 100
-                  ? '목표 {minutes}분 · 달성'
-                  : '목표 {minutes}분 · {percent}%',
-              values: {'minutes': goal, 'percent': percent},
-              style: const TextStyle(
-                color: forest,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
           if (firstPrayer) ...[
             const SizedBox(height: 10),
             uiHeading('첫 기도를 시작해 보세요'),
             uiNote('기도를 마치면 오늘 기록에서 확인할 수 있어요.'),
           ],
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52),
-              backgroundColor: forest,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            onPressed: () => openPage(
-              context,
-              SetupPage(
-                store: store,
-                initialTitle: firstPrayer ? '첫 기도' : null,
-                onViewRecords: onViewRecords,
-                repository: repository,
-                onPublished: onPublished,
-              ),
-            ),
-            icon: const Icon(Icons.play_circle_fill),
-            label: const UiText('기도 시작'),
-          ),
         ],
       ),
     );
@@ -1248,6 +1367,17 @@ class _TopicCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: UiText('{name}님이 리포스트했어요', values: {'name': person}),
             ),
+          if (onOpen == null) ...[
+            Text(
+              topic.title,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: forest,
+                fontWeight: FontWeight.w800,
+                fontFamily: 'serif',
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1273,7 +1403,10 @@ class _TopicCard extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    uiNote(label),
+                    if (onOpen == null)
+                      uiNote(label)
+                    else
+                      FeedTimestamp(topic.createdAt),
                   ],
                 ),
               ),
@@ -1290,182 +1423,227 @@ class _TopicCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          _HeartTap(
-            liked: liked,
-            onOpen: onOpen,
-            onReact: onReact,
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: onOpen != null ? 46 : 0),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (onOpen != null)
-                  Row(
+                _HeartTap(
+                  liked: liked,
+                  onOpen: onOpen,
+                  onReact: onReact,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: heading(topic.title)),
-                      const Icon(Icons.chevron_right, size: 20),
+                      if (onOpen != null)
+                        Row(
+                          children: [
+                            Expanded(child: heading(topic.title)),
+                            const Icon(Icons.chevron_right, size: 20),
+                          ],
+                        ),
+                      if (onOpen == null) ...[
+                        const Divider(color: Color(0xFFDED7CA)),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: AspectRatio(
+                            aspectRatio: 1.65,
+                            child: Image.asset(
+                              'assets/design/prayer-forest.jpg',
+                              fit: BoxFit.cover,
+                              excludeFromSemantics: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      if (topic.body.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        if (onOpen == null)
+                          SelectableText(
+                            topic.body,
+                            style: const TextStyle(height: 1.6),
+                          )
+                        else
+                          Text(
+                            topic.body,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(height: 1.6),
+                          ),
+                      ],
                     ],
-                  )
-                else
-                  Text(
-                    topic.title,
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(color: forest, fontWeight: FontWeight.w800),
                   ),
-                if (topic.body.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  if (onOpen == null)
-                    SelectableText(
-                      topic.body,
-                      style: const TextStyle(height: 1.6),
-                    )
-                  else
-                    Text(
-                      topic.body,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(height: 1.6),
+                ),
+                if (topic.tags.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [for (final tag in topic.tags) note('#$tag')],
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: AppCopy.text(
+                            context,
+                            liked ? '좋아요 취소' : '좋아요',
+                          ),
+                          icon: Icon(
+                            liked ? Icons.favorite : Icons.favorite_border,
+                          ),
+                          color: liked
+                              ? Theme.of(context).colorScheme.error
+                              : null,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 44,
+                            height: 48,
+                          ),
+                          padding: const EdgeInsets.only(right: 3),
+                          alignment: Alignment.centerRight,
+                          onPressed: onReact,
+                        ),
+                        if (!topic.hideLikeCount)
+                          Tooltip(
+                            message: AppCopy.text(context, '하트를 누른 사람'),
+                            child: TextButton(
+                              onPressed: heartCount > 0 ? onHearts : null,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(40, 48),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                alignment: Alignment.centerLeft,
+                                padding: const EdgeInsets.only(
+                                  left: 2,
+                                  right: 4,
+                                ),
+                              ),
+                              child: Text('$heartCount'),
+                            ),
+                          ),
+                      ],
                     ),
+                    _TopicAction(
+                      label: topic.commentsEnabled
+                          ? AppCopy.text(context, '댓글')
+                          : AppCopy.text(context, '댓글 꺼짐'),
+                      icon: Icons.chat_bubble_outline,
+                      count: interactions.commentCount,
+                      onPressed: onComments,
+                    ),
+                    if (topic.visibility != FeedVisibility.private)
+                      _TopicAction(
+                        label: interactions.reposted
+                            ? AppCopy.text(context, '리포스트 취소')
+                            : AppCopy.text(context, '리포스트'),
+                        icon: Icons.repeat,
+                        color: interactions.reposted ? forest : null,
+                        count: topic.hideShareCount
+                            ? null
+                            : interactions.repostCount,
+                        onPressed: onRepost,
+                      ),
+                    IconButton(
+                      tooltip: AppCopy.text(
+                        context,
+                        interactions.saved ? '저장 취소' : '기도제목 저장',
+                      ),
+                      icon: Icon(
+                        interactions.saved
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                      ),
+                      onPressed: onSave,
+                    ),
+                  ],
+                ),
+                if (!topic.hideLikeCount &&
+                    interactions.followedHearts.isNotEmpty)
+                  TextButton(
+                    onPressed: onHearts,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      alignment: Alignment.centerLeft,
+                    ),
+                    child: Row(
+                      children: [
+                        for (final person in interactions.followedHearts)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: FeedAvatar(
+                              repository: repository,
+                              memberId: person.id,
+                              version: person.avatarVersion,
+                              size: 23,
+                            ),
+                          ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: UiText(
+                            heartCount > interactions.followedHearts.length
+                                ? '{names}님 외 {count}명이 하트를 눌렀어요'
+                                : '{names}님이 하트를 눌렀어요',
+                            values: {
+                              'count':
+                                  heartCount -
+                                  interactions.followedHearts.length,
+                              'names': interactions.followedHearts
+                                  .map(
+                                    (person) => store.feedNameDisplay.format(
+                                      person.userName,
+                                      person.name,
+                                    ),
+                                  )
+                                  .join(', '),
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (interactions.prayerParticipantCount > 0)
+                  TextButton(
+                    onPressed: onParticipants,
+                    child: Text(
+                      AppCopy.text(context, '{count}명이 총 {time} 기도했어요', {
+                        'count': interactions.prayerParticipantCount,
+                        'time': prayerTimeLabel(
+                          interactions.prayerSeconds,
+                          english: AppCopy.isEnglish(context),
+                        ),
+                      }),
+                    ),
+                  ),
+                if (onOpen != null)
+                  TextButton.icon(
+                    onPressed: onPray,
+                    icon: const Icon(
+                      Icons.volunteer_activism_outlined,
+                      size: 17,
+                    ),
+                    label: const UiText('이 제목으로 기도하기'),
+                  )
+                else ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: onPray,
+                      icon: const Icon(Icons.volunteer_activism_outlined),
+                      label: const UiText('이 제목으로 기도하기'),
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
-          if (topic.tags.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [for (final tag in topic.tags) note('#$tag')],
-            ),
-          ],
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onPray,
-              icon: const Icon(Icons.volunteer_activism_outlined),
-              label: const UiText('이 제목으로 기도하기'),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: AppCopy.text(context, liked ? '좋아요 취소' : '좋아요'),
-                    icon: Icon(liked ? Icons.favorite : Icons.favorite_border),
-                    color: liked ? Theme.of(context).colorScheme.error : null,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 44,
-                      height: 48,
-                    ),
-                    padding: const EdgeInsets.only(right: 3),
-                    alignment: Alignment.centerRight,
-                    onPressed: onReact,
-                  ),
-                  if (!topic.hideLikeCount)
-                    Tooltip(
-                      message: AppCopy.text(context, '하트를 누른 사람'),
-                      child: TextButton(
-                        onPressed: heartCount > 0 ? onHearts : null,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(40, 48),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.only(left: 2, right: 4),
-                        ),
-                        child: Text('$heartCount'),
-                      ),
-                    ),
-                ],
-              ),
-              _TopicAction(
-                label: topic.commentsEnabled
-                    ? AppCopy.text(context, '댓글')
-                    : AppCopy.text(context, '댓글 꺼짐'),
-                icon: Icons.chat_bubble_outline,
-                count: interactions.commentCount,
-                onPressed: onComments,
-              ),
-              if (topic.visibility != FeedVisibility.private)
-                _TopicAction(
-                  label: interactions.reposted
-                      ? AppCopy.text(context, '리포스트 취소')
-                      : AppCopy.text(context, '리포스트'),
-                  icon: Icons.repeat,
-                  color: interactions.reposted ? forest : null,
-                  count: topic.hideShareCount ? null : interactions.repostCount,
-                  onPressed: onRepost,
-                ),
-              IconButton(
-                tooltip: AppCopy.text(
-                  context,
-                  interactions.saved ? '저장 취소' : '기도제목 저장',
-                ),
-                icon: Icon(
-                  interactions.saved ? Icons.bookmark : Icons.bookmark_border,
-                ),
-                onPressed: onSave,
-              ),
-            ],
-          ),
-          if (!topic.hideLikeCount && interactions.followedHearts.isNotEmpty)
-            TextButton(
-              onPressed: onHearts,
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                alignment: Alignment.centerLeft,
-              ),
-              child: Row(
-                children: [
-                  for (final person in interactions.followedHearts)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: FeedAvatar(
-                        repository: repository,
-                        memberId: person.id,
-                        version: person.avatarVersion,
-                        size: 23,
-                      ),
-                    ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: UiText(
-                      heartCount > interactions.followedHearts.length
-                          ? '{names}님 외 {count}명이 하트를 눌렀어요'
-                          : '{names}님이 하트를 눌렀어요',
-                      values: {
-                        'count':
-                            heartCount - interactions.followedHearts.length,
-                        'names': interactions.followedHearts
-                            .map(
-                              (person) => store.feedNameDisplay.format(
-                                person.userName,
-                                person.name,
-                              ),
-                            )
-                            .join(', '),
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (interactions.prayerParticipantCount > 0)
-            TextButton(
-              onPressed: onParticipants,
-              child: Text(
-                AppCopy.text(context, '{count}명이 총 {time} 기도했어요', {
-                  'count': interactions.prayerParticipantCount,
-                  'time': prayerTimeLabel(
-                    interactions.prayerSeconds,
-                    english: AppCopy.isEnglish(context),
-                  ),
-                }),
-              ),
-            ),
-          FeedTimestamp(topic.createdAt),
+          if (onOpen == null) FeedTimestamp(topic.createdAt),
         ],
       ),
     );

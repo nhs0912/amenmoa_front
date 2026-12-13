@@ -313,34 +313,43 @@ class _NotificationInboxState extends State<_NotificationInbox> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
-                color: item.read
-                    ? const Color(0xFFFFFCF6)
-                    : const Color(0xFFEAF0E2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant),
+                color: Colors.transparent,
+                shape: const Border(
+                  bottom: BorderSide(color: Color(0xFFE1DBCF)),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   enabled: !_changing && !_loading,
                   onTap: () => _open(item),
-                  leading: Icon(switch (item.kind) {
-                    PrayerNotificationKind.groupInvite =>
-                      Icons.group_add_outlined,
-                    PrayerNotificationKind.comment =>
-                      Icons.mode_comment_outlined,
-                    PrayerNotificationKind.reply => Icons.reply,
-                    PrayerNotificationKind.follow =>
-                      Icons.person_add_alt_1_outlined,
-                    PrayerNotificationKind.topicHeart => Icons.favorite_border,
-                    PrayerNotificationKind.topicTimerStart =>
-                      Icons.timer_outlined,
-                    PrayerNotificationKind.mention => Icons.alternate_email,
-                    PrayerNotificationKind.mentionDigest =>
-                      Icons.summarize_outlined,
-                    PrayerNotificationKind.roomStart =>
-                      Icons.volunteer_activism_outlined,
-                  }),
+                  leading: CircleAvatar(
+                    radius: 23,
+                    backgroundColor:
+                        item.kind == PrayerNotificationKind.topicHeart
+                        ? const Color(0xFFEBD8CC)
+                        : const Color(0xFFE3E5D3),
+                    foregroundColor:
+                        item.kind == PrayerNotificationKind.topicHeart
+                        ? const Color(0xFF935D45)
+                        : forest,
+                    child: Icon(switch (item.kind) {
+                      PrayerNotificationKind.groupInvite =>
+                        Icons.group_add_outlined,
+                      PrayerNotificationKind.comment =>
+                        Icons.mode_comment_outlined,
+                      PrayerNotificationKind.reply => Icons.reply,
+                      PrayerNotificationKind.follow =>
+                        Icons.person_add_alt_1_outlined,
+                      PrayerNotificationKind.topicHeart =>
+                        Icons.favorite_border,
+                      PrayerNotificationKind.topicTimerStart =>
+                        Icons.timer_outlined,
+                      PrayerNotificationKind.mention => Icons.alternate_email,
+                      PrayerNotificationKind.mentionDigest =>
+                        Icons.summarize_outlined,
+                      PrayerNotificationKind.roomStart =>
+                        Icons.volunteer_activism_outlined,
+                    }),
+                  ),
                   title: UiText(
                     item.kind.label,
                     style: TextStyle(
@@ -401,9 +410,14 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                   ),
                   trailing: item.read
                       ? const Icon(Icons.chevron_right)
-                      : Badge(
-                          label: const UiText('읽지 않음'),
-                          backgroundColor: theme.colorScheme.primary,
+                      : Semantics(
+                          container: true,
+                          label: AppCopy.text(context, '읽지 않음'),
+                          child: const Icon(
+                            Icons.circle,
+                            size: 10,
+                            color: forest,
+                          ),
                         ),
                 ),
               ),

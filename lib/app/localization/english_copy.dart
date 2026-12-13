@@ -1111,4 +1111,8 @@ const englishCopy = <String, String>{
   "읽지 않은 알림이 없어요.": "You’re all caught up.",
   "잠금 화면 미리보기 연결됨": "Lock screen previews are connected",
   "잠금 화면 미리보기 켜기": "Turn on lock screen previews",
+  "기도 나눔": "Prayer feed",
+  "내 모임 소식": "My groups",
+  "함께 기도하고, 끝까지 기도하는\n기도 커뮤니티 아멘모아":
+      "Pray together and keep going.\nWelcome to AmenMoa.",
 };

@@ -34,6 +34,8 @@ void main() {
   testWidgets('opening an invitation marks it read and loads just that group', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
     var read = false;
     var notificationChanges = 0;
     final api = repository((request) async {
@@ -76,7 +78,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('읽지 않음'), findsOneWidget);
+    expect(find.bySemanticsLabel('읽지 않음'), findsOneWidget);
     await tester.tap(find.text('새 모임 초대'));
     await tester.pumpAndSettle();
     expect(read, isTrue);
@@ -85,7 +87,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('읽지 않음'), findsNothing);
+    expect(find.bySemanticsLabel('읽지 않음'), findsNothing);
   });
 
   testWidgets('the tagged prayer digest shows per-topic prayer totals', (
