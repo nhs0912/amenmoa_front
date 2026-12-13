@@ -1016,6 +1016,7 @@ class _SetupPageState extends State<SetupPage> {
           onSaved: original ? widget.onSaved : null,
           onViewRecords: widget.onViewRecords,
           timerOptions: options,
+          repository: widget.repository,
           basket: basket ? List.of(_basketOrder) : const [],
         ),
       ),
@@ -1141,6 +1142,7 @@ class TimerPage extends StatefulWidget {
     this.roomGoalMinutes,
     this.timerOptions,
     this.restoredTimer,
+    this.repository,
     this.basket = const [],
   });
   final PrayerStore store;
@@ -1153,6 +1155,7 @@ class TimerPage extends StatefulWidget {
   final int? roomGoalMinutes;
   final ({PrayerTimerMode mode, int minutes})? timerOptions;
   final PrayerTimerDraft? restoredTimer;
+  final PrayerFeedRepository? repository;
   final List<BasketTopic> basket;
   @override
   State<TimerPage> createState() => _TimerPageState();
@@ -1187,6 +1190,8 @@ class _TimerPageState extends State<TimerPage>
   Duration _basketSwitchedAt = Duration.zero;
   late final _basketElapsed = List.filled(widget.basket.length, Duration.zero);
   final _savedBasketTopics = <String>{};
+  final _notifiedTopics = <String>{};
+  late final _timerSession = newFeedRequestId();
   double _basketDrag = 0;
   bool get _inBasket => widget.basket.isNotEmpty;
 
@@ -1208,6 +1213,25 @@ class _TimerPageState extends State<TimerPage>
       _basketIndex = next;
       _readingTopic = false;
     });
+    unawaited(_notifyTopicStart());
+  }
+
+  Future<void> _notifyTopicStart() async {
+    final repository = widget.repository;
+    final topic = _inBasket ? widget.basket[_basketIndex].id : widget.topicId;
+    if (repository == null ||
+        topic == null ||
+        !clock.running ||
+        widget.restoredTimer != null ||
+        !_notifiedTopics.add(topic)) {
+      return;
+    }
+    try {
+      await repository.startTopicTimer(topic, _timerSession);
+    } on Object {
+      // The timer and its record still work when notifications are unreachable.
+      _notifiedTopics.remove(topic);
+    }
   }
 
   bool get _canResumeInBrowser =>
@@ -1324,7 +1348,10 @@ class _TimerPageState extends State<TimerPage>
     );
     _startedAt = restored?.entry.startedAt ?? clock.now;
     id = restored?.entry.id ?? _newRecordId(_startedAt);
-    if (restored == null) clock.resume();
+    if (restored == null) {
+      clock.resume();
+      unawaited(_notifyTopicStart());
+    }
     if (_canResumeInBrowser) browserPrayerTimerId = id;
     store.beginTimer(id);
     unawaited(_checkpoint(force: true));
@@ -1425,6 +1452,7 @@ class _TimerPageState extends State<TimerPage>
     } else {
       clock.resume();
       awaitingConfirmation = false;
+      unawaited(_notifyTopicStart());
     }
     _reportActivity();
     _updateTabTitle();

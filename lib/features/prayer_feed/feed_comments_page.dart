@@ -20,6 +20,8 @@ class FeedCommentsPage extends StatefulWidget {
     required this.onChanged,
     this.onFollowChanged,
     this.nameDisplay = FeedNameDisplay.userName,
+    this.onViewTopic,
+    this.highlightedCommentId,
   });
 
   final FeedTopic topic;
@@ -27,6 +29,8 @@ class FeedCommentsPage extends StatefulWidget {
   final ValueChanged<int> onChanged;
   final ValueChanged<FeedMember>? onFollowChanged;
   final FeedNameDisplay nameDisplay;
+  final VoidCallback? onViewTopic;
+  final String? highlightedCommentId;
 
   @override
   State<FeedCommentsPage> createState() => _FeedCommentsPageState();
@@ -227,9 +231,17 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       ),
     );
     final colors = Theme.of(context).colorScheme;
-    return Padding(
+    final highlighted = comment.id == widget.highlightedCommentId;
+    return Container(
       key: ValueKey(comment.id),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: highlighted
+          ? BoxDecoration(
+              color: colors.primaryContainer.withValues(alpha: .50),
+              borderRadius: BorderRadius.circular(16),
+            )
+          : null,
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -257,7 +269,8 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                 'name': name,
                               })
                             : name,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                     if (isAuthor)
@@ -292,6 +305,8 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   ),
                 SelectableText.rich(
                   TextSpan(children: mentionSpans(comment.body)),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(height: 1.55),
                 ),
                 if ((widget.topic.commentsEnabled &&
                         comment.parentId == null) ||
@@ -359,18 +374,54 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
 
   @override
   Widget build(BuildContext context) => AnimatedPadding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    padding: EdgeInsets.only(
+      bottom: widget.onViewTopic == null
+          ? MediaQuery.viewInsetsOf(context).bottom
+          : 0,
+    ),
     duration: const Duration(milliseconds: 160),
     child: SafeArea(
       top: false,
       child: Column(
         children: [
-          UiText('댓글', style: Theme.of(context).textTheme.titleLarge),
+          if (widget.onViewTopic == null)
+            UiText('댓글', style: Theme.of(context).textTheme.titleLarge),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
+                if (widget.onViewTopic case final view?) ...[
+                  Paper(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          widget.topic.title,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        if (widget.topic.body.isNotEmpty)
+                          Text(
+                            widget.topic.body,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(height: 1.5),
+                          ),
+                        TextButton.icon(
+                          onPressed: view,
+                          icon: const Icon(Icons.article_outlined, size: 18),
+                          label: const UiText('기도글 전체 보기'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  UiText('댓글', style: Theme.of(context).textTheme.titleMedium),
+                ],
                 if (_loading && _comments.isEmpty)
                   const LinearProgressIndicator(),
                 if (!_loading && _comments.isEmpty && _loadError == null)

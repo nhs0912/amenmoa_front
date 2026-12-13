@@ -276,6 +276,14 @@ class ApiPrayerTopicRepository
   }
 
   @override
+  Future<void> startTopicTimer(String topicId, String sessionId) async {
+    await _request(
+      'PUT',
+      '$_feed/${Uri.encodeComponent(topicId)}/timer-starts/${Uri.encodeComponent(sessionId)}',
+    );
+  }
+
+  @override
   Future<void> editTopic(
     String topicId, {
     required String title,

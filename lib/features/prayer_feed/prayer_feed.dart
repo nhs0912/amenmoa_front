@@ -301,6 +301,8 @@ typedef PrayerParticipantPage = ({
 typedef FeedConnectionPage = ({List<FeedMember> items, String? nextBefore});
 
 abstract interface class PrayerFeedRepository {
+  Future<void> startTopicTimer(String topicId, String sessionId);
+
   Future<FeedPage> loadFeed(FeedSource source, {String? before});
   Future<FeedPage> loadGroupFeed(String id, {String? before});
   Future<FeedMember> loadMember(String? id);

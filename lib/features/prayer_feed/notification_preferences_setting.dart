@@ -58,6 +58,42 @@ class _NotificationPreferencesSettingState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (preferences != null) ...[
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const UiText('알림 미리보기'),
+            subtitle: const UiText('알림함에서 기도제목과 댓글 일부를 미리 보여드려요.'),
+            value: preferences.notificationPreviews,
+            onChanged: _busy
+                ? null
+                : (enabled) => _update(
+                    preferences.copyWith(notificationPreviews: enabled),
+                  ),
+          ),
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const UiText('새 팔로워 알림 받기'),
+            subtitle: const UiText('다른 사람이 나를 팔로우하면 알려드려요.'),
+            value: preferences.followAlerts,
+            onChanged: _busy
+                ? null
+                : (enabled) =>
+                      _update(preferences.copyWith(followAlerts: enabled)),
+          ),
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const UiText('기도 시작 알림 보내기'),
+            subtitle: const UiText('다른 사람의 기도제목으로 타이머를 시작하면 작성자에게 익명으로 알려드려요.'),
+            value: preferences.sharePrayerStart,
+            onChanged: _busy
+                ? null
+                : (enabled) =>
+                      _update(preferences.copyWith(sharePrayerStart: enabled)),
+          ),
+          const SizedBox(height: 16),
+        ],
         const UiText('받을 푸시 알림', style: TextStyle(fontWeight: FontWeight.bold)),
         const UiText('푸시를 꺼도 앱의 알림함에서 소식을 볼 수 있어요.'),
         if (preferences != null) ...[

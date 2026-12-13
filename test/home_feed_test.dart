@@ -782,12 +782,18 @@ void main() {
       'prayerSeconds': 195,
     };
     var refreshed = false;
+    var timerStarts = 0;
     final repository = ApiPrayerTopicRepository(
       baseUri: Uri.parse('https://amenmoa.example'),
       accessToken: () async => 'test-token',
       isSignedIn: () => true,
       httpClient: MockClient((request) async {
         const feed = '/api/v1/prayer-feed';
+        if (request.url.path.startsWith('$feed/31/timer-starts/')) {
+          expect(request.method, 'PUT');
+          timerStarts++;
+          return http.Response('', 204);
+        }
         final Object response = switch (request.url.path) {
           feed => {
             'items': [topic],
@@ -833,6 +839,12 @@ void main() {
     expect(find.text('기도 타이머 설정'), findsOneWidget);
     await tester.tap(find.text('기도 시작').hitTestable());
     await tester.pumpAndSettle();
+    expect(timerStarts, 1);
+    await tester.tap(find.text('일시정지').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기도 이어가기').hitTestable());
+    await tester.pumpAndSettle();
+    expect(timerStarts, 1);
     await tester.tap(find.text('기도 마치기'));
     await tester.pumpAndSettle();
     expect(records.entries.single.toJson()['topicId'], '31');

@@ -138,6 +138,78 @@ void main() {
     expect(find.text('2명 참여 · 3분 5초'), findsOneWidget);
   });
 
+  testWidgets(
+    'comment alerts show a preview and open a themed prayer and comments page',
+    (tester) async {
+      var showPreview = true;
+      final api = repository((request) async {
+        switch ((request.method, request.url.path)) {
+          case ('GET', '$feed/notifications'):
+            return jsonResponse({
+              'items': [
+                {
+                  'id': '9',
+                  'kind': 'COMMENT',
+                  'targetId': '41',
+                  'title': '기도 제목 예시',
+                  'createdAt': '2026-12-12T09:00:00Z',
+                  'read': true,
+                  'commentId': '7',
+                  'previewEnabled': showPreview,
+                  'preview': showPreview ? '함께 기도할게요' : null,
+                },
+              ],
+            });
+          case ('GET', '$feed/41'):
+            return jsonResponse({
+              'id': '41',
+              'author': '기도친구',
+              'title': '기도 제목 예시',
+              'body': '기도 내용입니다.',
+              'createdAt': '2026-12-12T08:00:00Z',
+              'mine': false,
+              'visibility': 'PUBLIC',
+            });
+          case ('GET', '$feed/41/comments'):
+            return jsonResponse({
+              'items': [
+                {
+                  'id': '7',
+                  'author': '함께기도',
+                  'body': '함께 기도할게요',
+                  'createdAt': '2026-12-12T09:00:00Z',
+                  'mine': false,
+                },
+              ],
+            });
+          default:
+            fail('Unexpected request: ${request.method} ${request.url}');
+        }
+      });
+      final store = PrayerStore();
+      addTearDown(store.dispose);
+      Widget app(int key) => MaterialApp(
+        key: ValueKey(key),
+        home: NotificationsPage(store: store, repository: api),
+      );
+      await tester.pumpWidget(app(1));
+      await tester.pumpAndSettle();
+      expect(find.text('함께 기도할게요'), findsOneWidget);
+
+      showPreview = false;
+      await tester.pumpWidget(app(2));
+      await tester.pumpAndSettle();
+      expect(find.text('함께 기도할게요'), findsNothing);
+      expect(find.text('기도 제목 예시'), findsNothing);
+      await tester.tap(find.text('내 기도제목에 새 댓글'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, '기도글과 댓글'), findsOneWidget);
+      expect(find.text('기도 내용입니다.'), findsOneWidget);
+      expect(find.text('함께 기도할게요', findRichText: true), findsOneWidget);
+      expect(find.text('기도글 전체 보기'), findsOneWidget);
+    },
+  );
+
   testWidgets('push preferences save the selected notification category', (
     tester,
   ) async {
@@ -151,12 +223,18 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: NotificationPreferencesSetting(repository: api)),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NotificationPreferencesSetting(repository: api),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(SwitchListTile, '댓글·답글'));
+    final comments = find.widgetWithText(SwitchListTile, '댓글·답글');
+    await tester.ensureVisible(comments);
+    await tester.tap(comments);
     await tester.pumpAndSettle();
     expect(settings, {
       'groupInvite': true,
@@ -164,6 +242,9 @@ void main() {
       'roomStart': false,
       'mentions': true,
       'mentionDigest': true,
+      'followAlerts': true,
+      'sharePrayerStart': true,
+      'notificationPreviews': true,
     });
   });
 }

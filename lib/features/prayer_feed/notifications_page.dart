@@ -7,6 +7,7 @@ import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_comments_page.dart';
+import 'feed_member_page.dart';
 import 'group_invitation_list.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
@@ -143,12 +144,32 @@ class _NotificationInboxState extends State<_NotificationInbox> {
           if (!mounted) return;
           openPage(
             context,
-            FeedCommentsPage(
-              topic: topic,
-              repository: widget.repository,
-              onChanged: (_) {},
+            DetailScaffold(
+              title: '기도글과 댓글',
+              child: FeedCommentsPage(
+                topic: topic,
+                repository: widget.repository,
+                onChanged: (_) {},
+                highlightedCommentId: item.commentId,
+                onViewTopic: () => openFeedTopic(
+                  context,
+                  store: widget.store,
+                  repository: widget.repository,
+                  topicId: topic.id,
+                ),
+              ),
             ),
           );
+        case PrayerNotificationKind.follow:
+          openPage(
+            context,
+            FeedMemberPage(
+              repository: widget.repository,
+              memberId: item.targetId,
+              store: widget.store,
+            ),
+          );
+        case PrayerNotificationKind.topicTimerStart:
         case PrayerNotificationKind.mention:
           await openFeedTopic(
             context,
@@ -284,6 +305,10 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                     PrayerNotificationKind.comment =>
                       Icons.mode_comment_outlined,
                     PrayerNotificationKind.reply => Icons.reply,
+                    PrayerNotificationKind.follow =>
+                      Icons.person_add_alt_1_outlined,
+                    PrayerNotificationKind.topicTimerStart =>
+                      Icons.timer_outlined,
                     PrayerNotificationKind.mention => Icons.alternate_email,
                     PrayerNotificationKind.mentionDigest =>
                       Icons.summarize_outlined,
@@ -296,11 +321,43 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                       fontWeight: item.read ? FontWeight.w500 : FontWeight.w700,
                     ),
                   ),
-                  subtitle: Text(
-                    item.kind == PrayerNotificationKind.mentionDigest
-                        ? MaterialLocalizations.of(context)
-                              .formatMediumDate(DateTime.parse(item.title))
-                        : '${item.title}\n${MaterialLocalizations.of(context).formatMediumDate(item.createdAt.toLocal())}',
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
+                      children: [
+                        if (item.previewEnabled &&
+                            item.kind !=
+                                PrayerNotificationKind.mentionDigest) ...[
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (item.preview case final preview?
+                              when preview.isNotEmpty)
+                            Text(
+                              preview,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                        Text(
+                          MaterialLocalizations.of(context).formatMediumDate(
+                            item.kind == PrayerNotificationKind.mentionDigest
+                                ? DateTime.parse(item.title)
+                                : item.createdAt.toLocal(),
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   trailing: item.read
                       ? const Icon(Icons.chevron_right)

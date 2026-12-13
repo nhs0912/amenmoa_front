@@ -4,7 +4,9 @@ enum PrayerNotificationKind {
   reply('REPLY', '내 댓글에 새 답글'),
   roomStart('ROOM_START', '기도방 시작'),
   mention('MENTION', '기도제목에 나를 태그했어요'),
-  mentionDigest('MENTION_DIGEST', '어제 나를 위한 기도');
+  mentionDigest('MENTION_DIGEST', '어제 나를 위한 기도'),
+  follow('FOLLOW', '새 팔로워가 생겼어요'),
+  topicTimerStart('TOPIC_TIMER_START', '누군가 내 기도제목으로 기도를 시작했어요');
 
   const PrayerNotificationKind(this.code, this.label);
   final String code, label;
@@ -19,7 +21,10 @@ class PrayerNotification {
       targetId = json['targetId'] as String,
       title = json['title'] as String,
       createdAt = DateTime.parse(json['createdAt'] as String),
-      read = json['read'] as bool;
+      read = json['read'] as bool,
+      previewEnabled = json['previewEnabled'] as bool? ?? true,
+      preview = json['preview'] as String?,
+      commentId = json['commentId'] as String?;
 
   PrayerNotification._read(PrayerNotification source)
     : id = source.id,
@@ -27,12 +32,16 @@ class PrayerNotification {
       title = source.title,
       createdAt = source.createdAt,
       kind = source.kind,
+      previewEnabled = source.previewEnabled,
+      preview = source.preview,
+      commentId = source.commentId,
       read = true;
 
   final String id, targetId, title;
   final DateTime createdAt;
   final PrayerNotificationKind kind;
-  final bool read;
+  final bool read, previewEnabled;
+  final String? preview, commentId;
   PrayerNotification markRead() => read ? this : PrayerNotification._read(this);
 }
 
@@ -48,6 +57,9 @@ class PrayerNotificationPreferences {
     required this.roomStart,
     this.mentions = true,
     this.mentionDigest = true,
+    this.followAlerts = true,
+    this.sharePrayerStart = true,
+    this.notificationPreviews = true,
   });
 
   PrayerNotificationPreferences.fromJson(Map<String, dynamic> data)
@@ -55,9 +67,13 @@ class PrayerNotificationPreferences {
       comments = data['comments'] as bool,
       roomStart = data['roomStart'] as bool,
       mentions = data['mentions'] as bool? ?? true,
-      mentionDigest = data['mentionDigest'] as bool? ?? true;
+      mentionDigest = data['mentionDigest'] as bool? ?? true,
+      followAlerts = data['followAlerts'] as bool? ?? true,
+      sharePrayerStart = data['sharePrayerStart'] as bool? ?? true,
+      notificationPreviews = data['notificationPreviews'] as bool? ?? true;
 
   final bool groupInvite, comments, roomStart, mentions, mentionDigest;
+  final bool followAlerts, sharePrayerStart, notificationPreviews;
 
   PrayerNotificationPreferences copyWith({
     bool? groupInvite,
@@ -65,12 +81,18 @@ class PrayerNotificationPreferences {
     bool? roomStart,
     bool? mentions,
     bool? mentionDigest,
+    bool? followAlerts,
+    bool? sharePrayerStart,
+    bool? notificationPreviews,
   }) => PrayerNotificationPreferences(
     groupInvite: groupInvite ?? this.groupInvite,
     comments: comments ?? this.comments,
     roomStart: roomStart ?? this.roomStart,
     mentions: mentions ?? this.mentions,
     mentionDigest: mentionDigest ?? this.mentionDigest,
+    followAlerts: followAlerts ?? this.followAlerts,
+    sharePrayerStart: sharePrayerStart ?? this.sharePrayerStart,
+    notificationPreviews: notificationPreviews ?? this.notificationPreviews,
   );
 
   Map<String, bool> toJson() => {
@@ -79,6 +101,9 @@ class PrayerNotificationPreferences {
     'roomStart': roomStart,
     'mentions': mentions,
     'mentionDigest': mentionDigest,
+    'followAlerts': followAlerts,
+    'sharePrayerStart': sharePrayerStart,
+    'notificationPreviews': notificationPreviews,
   };
 }
 

@@ -145,38 +145,12 @@
     }
     .amenmoa-install-guide header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .amenmoa-install-guide .guide-close { flex: 0 0 44px; padding: 0; font-size: 24px; }
-    .guide-step { margin-block: 12px 18px; }
-    .guide-count { display: block; margin-bottom: 8px; color: #49645a; font-weight: 700; }
-    .guide-preview {
-      position: relative;
-      min-height: 120px;
-      display: grid;
-      align-items: center;
-      grid-template-columns: minmax(40px, 1fr) auto minmax(34px, .42fr);
-      gap: 7px;
-      padding: 0 12px;
-      border: 1px solid #d5e6da;
-      border-radius: 14px;
-      background: linear-gradient(148deg, #f3f8ef, #dcece1);
-    }
-    .guide-surface { color: #436354; font-size: 12px; letter-spacing: .03em; overflow-wrap: anywhere; }
-    .guide-target {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      max-width: 200px;
-      padding: 8px;
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 0 0 2px #277659, 0 4px 14px #204e4320;
-      font-weight: 700;
-      font-size: 13px;
-    }
-    .guide-symbol { flex: 0 0 26px; font-size: 22px; line-height: 26px; text-align: center; }
-    .guide-symbol img { width: 32px; height: 32px; display: block; border-radius: 8px; }
+    .guide-step { margin-block: 14px 18px; }
+    .guide-progress { display: flex; align-items: center; gap: 12px; }
+    .guide-count { flex: none; color: #49645a; font-size: 13px; font-weight: 700; }
+    .guide-progress progress { width: 100%; height: 7px; accent-color: #19714c; }
     .guide-arrow { justify-self: start; color: #19714c; font-size: 30px; line-height: 1; animation: guide-point 1.2s ease-in-out infinite alternate; }
-    .guide-preview[hidden], .guide-safari-preview[hidden] { display: none; }
+    .amenmoa-install-guide [hidden] { display: none; }
     .guide-safari-preview {
       padding: 10px;
       border: 1px solid #d5e6da;
@@ -229,11 +203,14 @@
       line-height: 22px;
     }
     .guide-safari-target .guide-safari-icon { border: 1px solid currentColor; border-radius: 5px; }
+    .guide-safari-icon img { width: 28px; height: 28px; display: block; border-radius: 7px; }
+    .guide-share-icon { font-size: 23px; line-height: 21px; }
     .guide-safari-label { overflow-wrap: anywhere; }
     .guide-safari-label small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
     .guide-safari-target .guide-arrow { font-size: 26px; margin-right: 4px; }
     .guide-step h3 { margin: 14px 0 0; font-size: 17px; }
-    .guide-step p { margin: 6px 0 0; color: #39544b; }
+    .guide-step p { margin: 6px 0 14px; color: #39544b; overflow-wrap: break-word; word-break: keep-all; }
+    .guide-copy { margin-top: 10px; width: 100%; }
     .amenmoa-install-guide .guide-native { margin-top: 8px; width: 100%; }
     @keyframes guide-enter {
       from { opacity: 0; transform: translateY(10px); }

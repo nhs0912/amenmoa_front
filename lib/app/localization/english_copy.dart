@@ -1086,4 +1086,15 @@ const englishCopy = <String, String>{
   "기기의 설정 → 알림 → 아멘모아에서 알림을 허용해 주세요.": "On your device, go to Settings → Notifications → AmenMoa and allow notifications.",
   "이 기기에 알림이 켜져 있어요.": "Notifications are on for this device.",
   "앱을 닫아도 알림을 받을 수 있어요.": "Receive notifications even when the app is closed.",
+  "알림 미리보기": "Notification previews",
+  "알림함에서 기도제목과 댓글 일부를 미리 보여드려요.":
+      "See prayer titles and a short preview of comments in your inbox.",
+  "새 팔로워 알림 받기": "New follower alerts",
+  "다른 사람이 나를 팔로우하면 알려드려요.": "Get notified when someone follows you.",
+  "기도 시작 알림 보내기": "Let authors know when I start praying",
+  "다른 사람의 기도제목으로 타이머를 시작하면 작성자에게 익명으로 알려드려요.": "Send an anonymous alert to the author when you start a timer for their prayer.",
+  "새 팔로워가 생겼어요": "You have a new follower",
+  "누군가 내 기도제목으로 기도를 시작했어요": "Someone started praying for your request",
+  "기도글과 댓글": "Prayer and comments",
+  "기도글 전체 보기": "View full prayer",
 };
