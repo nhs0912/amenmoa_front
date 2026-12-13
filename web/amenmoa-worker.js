@@ -11,6 +11,7 @@ function notificationCopy(payload, english) {
   const t = (ko, en) => english ? en : ko;
   const general = {title: t('아멘모아', 'AmenMoa'), body: t('새 알림이 도착했어요.', 'You have a new notification.')};
   const titles = {
+    PRAYER_GOAL: t('기도 목표 달성', 'Prayer goal achieved'),
     FOLLOW: t('새 팔로워가 생겼어요', 'You have a new follower'),
     TOPIC_HEART: t('내 기도제목에 새 하트', 'New heart on my prayer'),
     COMMENT: t('내 기도제목에 새 댓글', 'New comment on your prayer request'),
@@ -28,6 +29,15 @@ function notificationCopy(payload, english) {
   const snippet = compactText(payload?.snippet);
   const quoted = subject ? `“${subject}”` : '';
   switch (payload?.kind) {
+    case 'PRAYER_GOAL': {
+      if (!subject || !/^\d+$/.test(snippet)) return {title, body: ''};
+      const handle = subject.startsWith('@') ? subject : `@${subject}`;
+      return {
+        title,
+        body: t(`${handle} 님이 오늘 기도 목표 ${snippet}분을 달성했어요.`,
+          `${handle} reached today’s ${snippet}-minute prayer goal.`),
+      };
+    }
     case 'FOLLOW': {
       if (!subject) return general;
       const handle = subject.startsWith('@') ? subject : `@${subject}`;

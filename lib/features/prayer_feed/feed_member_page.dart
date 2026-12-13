@@ -6,6 +6,7 @@ import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_presentation.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
+import 'prayer_activity_page.dart';
 import 'profile_photo.dart';
 import 'topic_composer_page.dart';
 
@@ -172,6 +173,19 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
               FeedFollowButton(
                 following: member.followed,
                 onPressed: _saving ? null : () => _follow(member),
+              ),
+            if (widget.repository case final ApiPrayerTopicRepository api
+                when !member.mine && member.followed)
+              OutlinedButton.icon(
+                onPressed: () => openPage(
+                  context,
+                  SharedPrayerCalendarPage(
+                    repository: api,
+                    memberId: member.id,
+                  ),
+                ),
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: const UiText('기도 캘린더 보기'),
               ),
             uiHeading('올린 기도제목'),
             _MemberTopics(

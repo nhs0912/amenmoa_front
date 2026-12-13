@@ -89,3 +89,16 @@ test('notification clicks pass only a numeric receipt ID to the same-origin inbo
   }
   assert.deepEqual(opened, ['/?notifications=1&notification=42', '/?notifications=1']);
 });
+
+test('prayer goal push shows the sender and target duration only in full previews', async () => {
+  const event = {id: '65', kind: 'PRAYER_GOAL', subject: 'grace', snippet: '20'};
+  const korean = await showNotification(event, 'ko', 'en-US');
+  assert.equal(korean.title, '기도 목표 달성');
+  assert.equal(korean.body, '@grace 님이 오늘 기도 목표 20분을 달성했어요.');
+  const english = await showNotification(event, 'en', 'ko-KR');
+  assert.equal(english.title, 'Prayer goal achieved');
+  assert.equal(english.body, '@grace reached today’s 20-minute prayer goal.');
+  assert.equal((await showNotification({...event, mode: 'TITLE'}, 'en')).body, '');
+  assert.equal((await showNotification({...event, mode: 'HIDDEN'}, 'en')).body,
+    'You have a new notification.');
+});

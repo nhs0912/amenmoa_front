@@ -624,6 +624,59 @@ class ApiPrayerTopicRepository
     );
   }
 
+  Future<({Set<String> recipients, bool shareCalendar})>
+  loadActivitySharing() async {
+    final data = await _request(
+      'GET',
+      '$_feed/activity/sharing',
+    ) as Map<String, dynamic>;
+    return (
+      recipients: (data['recipients'] as List).cast<String>().toSet(),
+      shareCalendar: data['shareCalendar'] as bool,
+    );
+  }
+
+  Future<void> saveActivitySharing({
+    required Set<String> recipients,
+    required bool shareCalendar,
+    required int minutes,
+    required int offsetMinutes,
+  }) async {
+    await _request(
+      'PUT',
+      '$_feed/activity/sharing',
+      body: {
+        'recipients': recipients.toList(),
+        'shareCalendar': shareCalendar,
+        'goal': {'minutes': minutes, 'offsetMinutes': offsetMinutes},
+      },
+    );
+  }
+
+  Future<void> saveActivityGoal(int minutes, int offsetMinutes) async {
+    await _request(
+      'PUT',
+      '$_feed/activity/goal',
+      body: {'minutes': minutes, 'offsetMinutes': offsetMinutes},
+    );
+  }
+
+  Future<({Set<DateTime> days, int currentStreak, int longestStreak})>
+  loadSharedPrayerCalendar(String memberId) async {
+    final data = await _request(
+      'GET',
+      '$_feed/members/${Uri.encodeComponent(memberId)}/prayer-calendar',
+    ) as Map<String, dynamic>;
+    return (
+      days: {
+        for (final day in (data['days'] as List).cast<String>())
+          DateTime.parse('${day}T00:00:00Z'),
+      },
+      currentStreak: data['currentStreak'] as int,
+      longestStreak: data['longestStreak'] as int,
+    );
+  }
+
   Future<void> updateIdentity(String userName, String name) async {
     await _request(
       'PUT',

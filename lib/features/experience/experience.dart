@@ -16,6 +16,7 @@ import '../../shared/widgets/content_frame.dart';
 import '../prayer_feed/feed_member_page.dart';
 import '../prayer_feed/notification_preferences_setting.dart';
 import '../prayer_feed/prayer_feed.dart';
+import '../prayer_feed/prayer_activity_page.dart';
 import '../prayer_feed/topic_composer_page.dart';
 import '../prayer_feed/prayer_rooms.dart';
 import '../prayer_feed/profile_search_privacy.dart';
@@ -80,12 +81,39 @@ enum PrayerDayBasis {
 }
 
 class PrayerStore extends ChangeNotifier {
-  PrayerStore({String? userId, PrayerRecordRepository? recordRepository})
-    : assert(recordRepository == null || userId != null),
-      _recordRepository = recordRepository,
-      _prefix = userId == null ? '' : 'account:$userId:',
-      name = userId == null ? '서윤' : '나';
+  PrayerStore({
+    String? userId,
+    PrayerRecordRepository? recordRepository,
+    this.onDailyGoalChanged,
+  }) : assert(recordRepository == null || userId != null),
+       _recordRepository = recordRepository,
+       _prefix = userId == null ? '' : 'account:$userId:',
+       name = userId == null ? '서윤' : '나';
   final String _prefix;
+  final Future<void> Function(int minutes, int offsetMinutes)?
+  onDailyGoalChanged;
+  Future<void> _activityGoalWrites = Future<void>.value();
+
+  int get activityOffsetMinutes => prayerDayBasis == PrayerDayBasis.korea
+      ? 540
+      : DateTime.now().timeZoneOffset.inMinutes;
+
+  Future<void> syncActivityGoal() {
+    final write = onDailyGoalChanged;
+    if (write == null) return Future<void>.value();
+    final minutes = dailyPrayerGoalMinutes;
+    final offset = activityOffsetMinutes;
+    return _activityGoalWrites = _activityGoalWrites.then((_) async {
+      try {
+        await write(minutes, offset);
+      } on Exception {
+        if (_disposed) return;
+        error = '기도 목표 알림 설정을 동기화하지 못했어요. 설정에서 다시 저장해 주세요.';
+        _notify();
+      }
+    });
+  }
+
   final PrayerRecordRepository? _recordRepository;
   bool _disposed = false;
   late final _timerJournal = PrayerTimerJournal(_prefix);
@@ -197,7 +225,7 @@ class PrayerStore extends ChangeNotifier {
   Future<void> setDailyPrayerGoal(int minutes) {
     dailyPrayerGoalMinutes = minutes;
     _dailyGoalHistory[_goalDayKey(prayerDate(DateTime.now()))] = minutes;
-    return save();
+    return Future.wait([save(), syncActivityGoal()]);
   }
 
   bool loaded = false;
@@ -824,6 +852,7 @@ class PrayerScreen extends StatelessWidget {
           ],
         ),
       ),
+      OwnPrayerCalendar(store: store),
       if (repository case final feed?)
         PrayerRoomDirectory(repository: feed, store: store)
       else
@@ -3527,6 +3556,19 @@ class _SettingsPageState extends State<_SettingsPage> {
                 children: [
                   if (kIsWeb) WebPushSetting(repository: repository),
                   NotificationPreferencesSetting(repository: repository),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.flag_outlined),
+                    title: const UiText('기도 목표 알림과 캘린더 공유'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => openPage(
+                      context,
+                      PrayerActivitySettingsPage(
+                        repository: repository,
+                        store: widget.store,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             _SettingsSection(
@@ -3549,6 +3591,7 @@ class _SettingsPageState extends State<_SettingsPage> {
                     if (basis == null) return;
                     widget.store.prayerDayBasis = basis;
                     unawaited(widget.store.save());
+                    unawaited(widget.store.syncActivityGoal());
                   },
                 ),
                 ListTile(

@@ -82,7 +82,11 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    final feed = widget.feedRepository;
     store = PrayerStore(
+      onDailyGoalChanged: feed is ApiPrayerTopicRepository
+          ? feed.saveActivityGoal
+          : null,
       userId: widget.userId,
       recordRepository: widget.recordRepository,
     );

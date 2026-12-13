@@ -7,7 +7,8 @@ enum PrayerNotificationKind {
   mentionDigest('MENTION_DIGEST', '어제 나를 위한 기도'),
   follow('FOLLOW', '새 팔로워가 생겼어요'),
   topicTimerStart('TOPIC_TIMER_START', '누군가 내 기도제목으로 기도를 시작했어요'),
-  topicHeart('TOPIC_HEART', '내 기도제목에 새 하트');
+  topicHeart('TOPIC_HEART', '내 기도제목에 새 하트'),
+  prayerGoal('PRAYER_GOAL', '기도 목표 달성');
 
   const PrayerNotificationKind(this.code, this.label);
   final String code, label;

@@ -178,6 +178,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
             ),
           );
         case PrayerNotificationKind.follow:
+        case PrayerNotificationKind.prayerGoal:
           openPage(
             context,
             FeedMemberPage(
@@ -264,6 +265,11 @@ class _NotificationInboxState extends State<_NotificationInbox> {
         context,
         '{actor} 님이 팔로우했어요.',
         {'actor': topic.startsWith('@') ? topic : '@$topic'},
+      ),
+      PrayerNotificationKind.prayerGoal when actor != null => AppCopy.text(
+        context,
+        '{actor} 님이 오늘 기도 목표 {minutes}분을 달성했어요.',
+        {'actor': topic.startsWith('@') ? topic : '@$topic', 'minutes': actor},
       ),
       PrayerNotificationKind.topicTimerStart when actor != null => AppCopy.text(
         context,
@@ -384,6 +390,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                       PrayerNotificationKind.reply => Icons.reply,
                       PrayerNotificationKind.follow =>
                         Icons.person_add_alt_1_outlined,
+                      PrayerNotificationKind.prayerGoal => Icons.flag_outlined,
                       PrayerNotificationKind.topicHeart =>
                         Icons.favorite_border,
                       PrayerNotificationKind.topicTimerStart =>
