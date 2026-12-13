@@ -65,6 +65,11 @@ void openTopicPrayer(
 
 typedef BasketTopic = ({String id, String title, String body, String author});
 
+const _localBasketPrefix = 'local:';
+
+String? _feedTopicId(BasketTopic topic) =>
+    topic.id.startsWith(_localBasketPrefix) ? null : topic.id;
+
 const dailyPrayerGoals = [0, 5, 10, 15, 20, 30, 45, 60, 90];
 
 enum PrayerDayBasis {
@@ -929,6 +934,7 @@ class _SetupPageState extends State<SetupPage> {
     text: '${widget.store.prayerTimerGoalMinutes}',
   );
   final _basketOrder = <BasketTopic>[];
+  late final _basketOptions = {...widget.store.prayerBasket};
 
   @override
   void dispose() {
@@ -944,6 +950,91 @@ class _SetupPageState extends State<SetupPage> {
       unawaited(widget.store.save());
     }
     setState(() => _selected = title);
+  }
+
+  BasketTopic _option(String title) {
+    final topicId = title == widget.initialTitle ? widget.topicId : null;
+    return (
+      id: topicId ?? '$_localBasketPrefix$title',
+      title: title,
+      body: topicId == null ? '' : widget.body,
+      author: topicId == null ? '' : widget.topicAuthor ?? '',
+    );
+  }
+
+  void _removeBasketTopic(BasketTopic topic) {
+    widget.store.prayerBasket.remove(topic.id);
+    _basketOrder.removeWhere((entry) => entry.id == topic.id);
+  }
+
+  void _toggleBasketTopic(BasketTopic? topic) {
+    if (topic == null) return;
+    setState(() {
+      if (widget.store.prayerBasket.containsKey(topic.id)) {
+        _removeBasketTopic(topic);
+      } else {
+        widget.store.prayerBasket[topic.id] = topic;
+        _basketOrder.add(topic);
+      }
+    });
+    unawaited(widget.store.save());
+  }
+
+  Widget _topicPicker(BuildContext context) {
+    final basket = widget.store.prayerBasket;
+    final titles = {?widget.initialTitle, '오늘의 감사', ...widget.store.topics};
+    final options = {
+      for (final topic in titles.map(_option)) topic.id: topic,
+      ..._basketOptions,
+      ...basket,
+    };
+    String displayTitle(String title) =>
+        title == '오늘의 감사' || title == '첫 기도' ? AppCopy.text(context, title) : title;
+    return InputDecorator(
+      decoration: InputDecoration(
+        labelText: AppCopy.text(context, '기도제목'),
+        prefixIcon: const Icon(Icons.subject),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<BasketTopic>(
+          key: const ValueKey('setup-prayer-topic'),
+          isExpanded: true,
+          isDense: true,
+          hint: Text(
+            displayTitle(_selected),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          items: [
+            for (final topic in options.values)
+              DropdownMenuItem(
+                value: topic,
+                child: Row(
+                  children: [
+                    Icon(
+                      basket.containsKey(topic.id)
+                          ? Icons.check_circle_outline
+                          : Icons.add_circle_outline,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        topic.author.isEmpty
+                            ? displayTitle(topic.title)
+                            : '${topic.title} · ${topic.author}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          onChanged: _toggleBasketTopic,
+        ),
+      ),
+    );
   }
 
   Future<void> _addBasketTopic() async {
@@ -968,6 +1059,7 @@ class _SetupPageState extends State<SetupPage> {
       author: topic.author,
     );
     setState(() {
+      _basketOptions[item.id] = item;
       widget.store.prayerBasket[item.id] = item;
       _basketOrder.removeWhere((entry) => entry.id == item.id);
       _basketOrder.add(item);
@@ -994,8 +1086,8 @@ class _SetupPageState extends State<SetupPage> {
       ),
       uiNote(
         widget.store.prayerBasket.isEmpty
-            ? '피드에서 담거나 새 기도제목을 추가해 보세요.'
-            : '체크한 순서대로 기도해요.',
+            ? '기도제목을 누르면 담기고, 다시 누르면 빠져요.'
+            : '기도제목을 누르면 담기고, 다시 누르면 빠져요. 체크한 순서대로 기도해요.',
       ),
       for (final topic in widget.store.prayerBasket.values)
         CheckboxListTile(
@@ -1012,10 +1104,7 @@ class _SetupPageState extends State<SetupPage> {
             tooltip: AppCopy.text(context, '기도바구니에서 빼기'),
             icon: const Icon(Icons.remove_circle_outline),
             onPressed: () {
-              setState(() {
-                widget.store.prayerBasket.remove(topic.id);
-                _basketOrder.remove(topic);
-              });
+              setState(() => _removeBasketTopic(topic));
               unawaited(widget.store.save());
             },
           ),
@@ -1069,34 +1158,7 @@ class _SetupPageState extends State<SetupPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                DropdownButtonFormField<String>(
-                  initialValue: _selected,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: AppCopy.text(context, '기도제목'),
-                    prefixIcon: const Icon(Icons.subject),
-                  ),
-                  items: [
-                    for (final title in {
-                      ?widget.initialTitle,
-                      '오늘의 감사',
-                      ...widget.store.topics,
-                    })
-                      DropdownMenuItem(
-                        value: title,
-                        child: Text(
-                          title == '오늘의 감사' || title == '첫 기도'
-                              ? AppCopy.text(context, title)
-                              : title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _selected = value);
-                  },
-                ),
+                _topicPicker(context),
                 if (widget.repository == null)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -1251,7 +1313,9 @@ class _TimerPageState extends State<TimerPage>
 
   Future<void> _notifyTopicStart() async {
     final repository = widget.repository;
-    final topic = _inBasket ? widget.basket[_basketIndex].id : widget.topicId;
+    final topic = _inBasket
+        ? _feedTopicId(widget.basket[_basketIndex])
+        : widget.topicId;
     if (repository == null ||
         topic == null ||
         !clock.running ||
@@ -1536,8 +1600,8 @@ class _TimerPageState extends State<TimerPage>
           entry.date,
           '',
           widget.kind,
-          topicId: topic.id,
-          topicAuthor: topic.author,
+          topicId: _feedTopicId(topic),
+          topicAuthor: topic.author.isEmpty ? null : topic.author,
           startedAt: _startedAt,
         );
         final checkpointed = await store.checkpointTimer(

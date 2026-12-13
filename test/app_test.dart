@@ -7,6 +7,37 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('the timer topic menu adds and removes basket entries', (
+    tester,
+  ) async {
+    final store = PrayerStore();
+    addTearDown(store.dispose);
+    const title = '평안을 위한 기도';
+    store.topics.add(title);
+
+    await tester.pumpWidget(MaterialApp(home: SetupPage(store: store)));
+    final picker = find.byKey(const ValueKey('setup-prayer-topic'));
+    final option = find.descendant(
+      of: find.byType(DropdownMenuItem<BasketTopic>),
+      matching: find.text(title),
+    );
+
+    Future<void> chooseTitle() async {
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      await tester.tap(option.hitTestable());
+      await tester.pumpAndSettle();
+    }
+
+    await chooseTitle();
+    expect(store.prayerBasket.values.single.title, title);
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+
+    await chooseTitle();
+    expect(store.prayerBasket, isEmpty);
+    expect(find.byType(CheckboxListTile), findsNothing);
+  });
+
   testWidgets('home sets a prayer goal and tracks recorded time', (
     tester,
   ) async {
