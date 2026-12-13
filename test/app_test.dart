@@ -31,7 +31,10 @@ void main() {
 
     await chooseTitle();
     expect(store.prayerBasket.values.single.title, title);
-    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
 
     await chooseTitle();
     expect(store.prayerBasket, isEmpty);

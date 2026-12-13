@@ -989,7 +989,9 @@ class _SetupPageState extends State<SetupPage> {
       ...basket,
     };
     String displayTitle(String title) =>
-        title == '오늘의 감사' || title == '첫 기도' ? AppCopy.text(context, title) : title;
+        title == '오늘의 감사' || title == '첫 기도'
+        ? AppCopy.text(context, title)
+        : title;
     return InputDecorator(
       decoration: InputDecoration(
         labelText: AppCopy.text(context, '기도제목'),
