@@ -210,6 +210,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
             ),
           );
         case PrayerNotificationKind.roomStart:
+        case PrayerNotificationKind.roomInvite:
           openPage(
             context,
             DetailScaffold(
@@ -265,6 +266,11 @@ class _NotificationInboxState extends State<_NotificationInbox> {
         context,
         '{actor} 님이 팔로우했어요.',
         {'actor': topic.startsWith('@') ? topic : '@$topic'},
+      ),
+      PrayerNotificationKind.roomInvite when actor != null => AppCopy.text(
+        context,
+        '{actor} 님이 “{room}” 기도방에 초대했어요.',
+        {'actor': actor, 'room': topic},
       ),
       PrayerNotificationKind.prayerGoal when actor != null => AppCopy.text(
         context,
@@ -398,6 +404,8 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                       PrayerNotificationKind.mention => Icons.alternate_email,
                       PrayerNotificationKind.mentionDigest =>
                         Icons.summarize_outlined,
+                      PrayerNotificationKind.roomInvite =>
+                        Icons.person_add_alt_1_outlined,
                       PrayerNotificationKind.roomStart =>
                         Icons.volunteer_activism_outlined,
                     }),

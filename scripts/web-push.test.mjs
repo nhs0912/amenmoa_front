@@ -102,3 +102,12 @@ test('prayer goal push shows the sender and target duration only in full preview
   assert.equal((await showNotification({...event, mode: 'HIDDEN'}, 'en')).body,
     'You have a new notification.');
 });
+
+test('live prayer invitations use the sender and room name only in full previews', async () => {
+  const payload = {kind: 'ROOM_INVITE', subject: 'Evening Prayer', actor: 'grace'};
+  const english = await showNotification(payload, 'en');
+  assert.equal(english.title, 'Live prayer room invitation');
+  assert.equal(english.body, '@grace invited you to the prayer room “Evening Prayer”.');
+  assert.equal((await showNotification(payload, 'ko')).body, '@grace 님이 “Evening Prayer” 기도방에 초대했어요.');
+  assert.equal((await showNotification({...payload, mode: 'TITLE'}, 'en')).body, '');
+});

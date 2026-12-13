@@ -206,7 +206,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
   Widget build(BuildContext context) {
     final rooms = _rooms.where(
       (room) => switch (_filter) {
-        _RoomFilter.live => room.open && room.activeCount > 0,
+        _RoomFilter.live => room.live,
         _RoomFilter.goals => room.goalMinutes != null,
         _RoomFilter.all => true,
       },
@@ -265,6 +265,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                   Row(
                     children: [
                       Expanded(child: heading(room.title)),
+                      if (room.live) const _LiveBadge(),
                       if (room.mine)
                         PopupMenuButton<String>(
                           tooltip: AppCopy.text(context, '기도방 관리'),
@@ -286,14 +287,26 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                   ),
                   if (room.goalMinutes case final minutes?)
                     UiText('목표 {minutes}분', values: {'minutes': minutes}),
-                  UiText(
-                    room.open
-                        ? '{count}명 기도 중'
-                        : (room.endsAt?.isAfter(DateTime.now()) == false
-                              ? '종료됨'
-                              : '시작 예정'),
-                    values: {'count': room.activeCount},
-                  ),
+                  if (widget.repository case final ApiPrayerTopicRepository api
+                      when room.open)
+                    TextButton.icon(
+                      onPressed: () =>
+                          _showLiveParticipants(context, api, room),
+                      icon: const Icon(Icons.people_outline),
+                      label: UiText(
+                        '참여자 {count}명',
+                        values: {'count': room.activeCount},
+                      ),
+                    )
+                  else
+                    UiText(
+                      room.open
+                          ? '참여자 {count}명'
+                          : room.endsAt?.isAfter(DateTime.now()) == false
+                          ? '종료됨'
+                          : '시작 예정',
+                      values: {'count': room.activeCount},
+                    ),
                   if (room.startsAt case final start?)
                     UiText(
                       '시작 {time}',
@@ -342,16 +355,76 @@ class _RoomTimer extends StatefulWidget {
 
 class _RoomTimerState extends State<_RoomTimer> {
   late final Timer _heartbeat;
-  bool _active = true;
+  late final Timer _rosterPoll;
+  late int _activeCount = widget.room.activeCount;
+  bool _loadingRoster = false;
+  bool _inviting = false;
   bool _disposed = false;
   Future<void> _pending = Future.value();
 
   @override
   void initState() {
     super.initState();
-    _heartbeat = Timer.periodic(const Duration(seconds: 35), (_) {
-      if (_active) _send(true);
-    });
+    unawaited(_loadCount());
+    _heartbeat = Timer.periodic(
+      const Duration(seconds: 35),
+      (_) => _send(true),
+    );
+    _rosterPoll = Timer.periodic(
+      const Duration(seconds: 12),
+      (_) => _loadCount(),
+    );
+  }
+
+  Future<void> _loadCount() async {
+    final repository = widget.repository;
+    if (_loadingRoster || repository is! ApiPrayerTopicRepository) return;
+    _loadingRoster = true;
+    try {
+      final room = await repository.loadRoom(widget.room.id);
+      if (mounted) setState(() => _activeCount = room.activeCount);
+    } on Object {
+      // Keep the most recently confirmed count while reconnecting.
+    } finally {
+      _loadingRoster = false;
+    }
+  }
+
+  Future<void> _invite(ApiPrayerTopicRepository repository) async {
+    if (_inviting) return;
+    setState(() => _inviting = true);
+    try {
+      final people = await pickCommunityMembers(
+        context,
+        repository,
+        {},
+        followingOnly: true,
+      );
+      if (!mounted || people == null || people.isEmpty) return;
+      final invited = await repository.inviteToLiveRoom(
+        widget.room.id,
+        people.keys,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: invited == 0
+              ? const UiText('이미 참여했거나 초대한 친구예요.')
+              : UiText('{count}명에게 기도방 초대를 보냈어요.', values: {'count': invited}),
+        ),
+      );
+    } on Object catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: UiErrorText(
+              error is PrayerTopicFailure ? error.message : '기도방 초대를 보내지 못했어요.',
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _inviting = false);
+    }
   }
 
   void _send(bool active) {
@@ -359,7 +432,7 @@ class _RoomTimerState extends State<_RoomTimer> {
     final room = widget.room.id;
     final session = widget.session;
     _pending = _pending.then((_) async {
-      if (active && (_disposed || !_active)) return;
+      if (active && _disposed) return;
       try {
         await repository.setRoomPresence(room, session, active);
       } on Object {
@@ -372,21 +445,199 @@ class _RoomTimerState extends State<_RoomTimer> {
   void dispose() {
     _disposed = true;
     _heartbeat.cancel();
+    _rosterPoll.cancel();
     _send(false);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => TimerPage(
-    store: widget.store,
-    title: widget.room.title,
-    kind: '기도방',
-    roomGoalMinutes: widget.room.goalMinutes,
-    onActivityChanged: (active) {
-      _active = active;
-      _send(active);
-    },
+  Widget build(BuildContext context) {
+    final repository = widget.repository;
+    return TimerPage(
+      store: widget.store,
+      title: widget.room.title,
+      kind: '기도방',
+      roomGoalMinutes: widget.room.goalMinutes,
+      roomActions: [
+        if (repository is ApiPrayerTopicRepository) ...[
+          IconButton(
+            tooltip: AppCopy.text(context, '참여자 {count}명', {
+              'count': _activeCount,
+            }),
+            onPressed: () =>
+                _showLiveParticipants(context, repository, widget.room),
+            icon: Badge.count(
+              count: _activeCount,
+              child: const Icon(Icons.people_outline),
+            ),
+          ),
+          if (!widget.room.restricted || widget.room.mine)
+            IconButton(
+              tooltip: AppCopy.text(context, '기도방 친구 초대'),
+              onPressed: _inviting ? null : () => _invite(repository),
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _LiveBadge extends StatelessWidget {
+  const _LiveBadge();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFE7E7),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5,
+        children: [
+          Icon(Icons.circle, color: Color(0xFFAD2529), size: 7),
+          Text(
+            'LIVE',
+            style: TextStyle(
+              color: Color(0xFFAD2529),
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    ),
   );
+}
+
+void _showLiveParticipants(
+  BuildContext context,
+  ApiPrayerTopicRepository repository,
+  PrayerRoom room,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => _LiveParticipantsSheet(repository: repository, room: room),
+  );
+}
+
+class _LiveParticipantsSheet extends StatefulWidget {
+  const _LiveParticipantsSheet({required this.repository, required this.room});
+  final ApiPrayerTopicRepository repository;
+  final PrayerRoom room;
+
+  @override
+  State<_LiveParticipantsSheet> createState() => _LiveParticipantsSheetState();
+}
+
+class _LiveParticipantsSheetState extends State<_LiveParticipantsSheet> {
+  late final Timer _poll;
+  LiveRoomParticipants? _participants;
+  bool _loading = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+    _poll = Timer.periodic(const Duration(seconds: 12), (_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (_loading) return;
+    _loading = true;
+    try {
+      final people = await widget.repository.loadLiveRoomParticipants(
+        widget.room.id,
+      );
+      if (mounted)
+        setState(() {
+          _participants = people;
+          _failed = false;
+        });
+    } on Object {
+      if (mounted)
+        setState(() {
+          _participants = null;
+          _failed = true;
+        });
+    } finally {
+      _loading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _poll.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = _participants;
+    return FractionallySizedBox(
+      heightFactor: .72,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            ListTile(
+              title: UiText(
+                '참여자 {count}명',
+                values: {'count': data?.activeCount ?? widget.room.activeCount},
+              ),
+              subtitle: Text(widget.room.title),
+              trailing: IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                tooltip: AppCopy.text(context, '닫기'),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+            if (_failed)
+              ListTile(
+                title: const UiErrorText('참여자 목록을 불러오지 못했어요.'),
+                trailing: TextButton(
+                  onPressed: _load,
+                  child: const UiText('다시 시도'),
+                ),
+              )
+            else if (data == null)
+              const LinearProgressIndicator()
+            else if (data.people.isEmpty)
+              const ListTile(title: UiText('현재 참여 중인 사람이 없어요.'))
+            else
+              Expanded(
+                child: ListView.builder(
+                  itemCount: data.people.length,
+                  itemBuilder: (context, index) {
+                    final person = data.people[index];
+                    return ListTile(
+                      leading: const Icon(Icons.person_outline),
+                      title: Text('@${person.userName}'),
+                      subtitle: person.name == null ? null : Text(person.name!),
+                    );
+                  },
+                ),
+              ),
+            if (data != null && data.activeCount > data.people.length)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: UiText(
+                  '외 {count}명 참여 중',
+                  values: {'count': data.activeCount - data.people.length},
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _RoomEditorPage extends StatefulWidget {

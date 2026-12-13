@@ -1244,7 +1244,7 @@ class TimerPage extends StatefulWidget {
     this.topicAuthor,
     this.onSaved,
     this.onViewRecords,
-    this.onActivityChanged,
+    this.roomActions,
     this.roomGoalMinutes,
     this.timerOptions,
     this.restoredTimer,
@@ -1257,7 +1257,7 @@ class TimerPage extends StatefulWidget {
   final String? topicId;
   final String? topicAuthor;
   final VoidCallback? onSaved, onViewRecords;
-  final ValueChanged<bool>? onActivityChanged;
+  final List<Widget>? roomActions;
   final int? roomGoalMinutes;
   final ({PrayerTimerMode mode, int minutes})? timerOptions;
   final PrayerTimerDraft? restoredTimer;
@@ -1282,7 +1282,6 @@ class _TimerPageState extends State<TimerPage>
   PrayerEntry? completed;
   bool finishing = false;
   bool awaitingConfirmation = false;
-  bool _reportedActivity = true;
   bool _keepScreenOn = false;
   bool _dimScreen = false;
   bool _readingTopic = false;
@@ -1343,7 +1342,7 @@ class _TimerPageState extends State<TimerPage>
   }
 
   bool get _canResumeInBrowser =>
-      !_inBasket && kIsWeb && widget.onActivityChanged == null;
+      !_inBasket && kIsWeb && widget.roomActions == null;
 
   PrayerEntry _entry(DateTime date) => PrayerEntry(
     id,
@@ -1419,12 +1418,6 @@ class _TimerPageState extends State<TimerPage>
     }
   }
 
-  void _reportActivity() {
-    if (_reportedActivity == clock.running) return;
-    _reportedActivity = clock.running;
-    widget.onActivityChanged?.call(_reportedActivity);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -1491,7 +1484,6 @@ class _TimerPageState extends State<TimerPage>
       unawaited(_checkpoint(force: true));
       liveActivity?.update(clock);
     }
-    _reportActivity();
     _updateTabTitle();
     setState(() {});
   }
@@ -1562,7 +1554,6 @@ class _TimerPageState extends State<TimerPage>
       awaitingConfirmation = false;
       unawaited(_notifyTopicStart());
     }
-    _reportActivity();
     _updateTabTitle();
     liveActivity?.update(clock);
     unawaited(_checkpoint(force: true));
@@ -1591,7 +1582,6 @@ class _TimerPageState extends State<TimerPage>
     final end =
         _goalCompletedAt ?? (clock.goalReached ? clock.goalDeadline : null);
     clock.pause();
-    _reportActivity();
     liveActivity?.end();
     final entry = completed ??= _entry(end ?? clock.now);
     final store = widget.store;
@@ -1710,6 +1700,7 @@ class _TimerPageState extends State<TimerPage>
             overflow: TextOverflow.ellipsis,
           ),
           actions: [
+            ...?widget.roomActions,
             if (_readingTopic)
               Container(
                 margin: const EdgeInsetsDirectional.only(end: 16),

@@ -1,4 +1,22 @@
 const englishCopy = <String, String>{
+  "참여자 {count}명": "{count} participants",
+  "기도방 친구 초대": "Invite friends to the prayer room",
+  "팔로잉 목록에서 초대할 친구를 선택해 주세요.": "Choose people you follow to invite.",
+  "초대 보내기": "Send invitation",
+  "이미 참여했거나 초대한 친구예요.": "These friends have already joined or been invited.",
+  "{count}명에게 기도방 초대를 보냈어요.": "Prayer room invitations sent: {count}.",
+  "기도방 초대를 보내지 못했어요.": "Couldn’t send prayer room invitations.",
+  "참여자 목록을 불러오지 못했어요.": "Couldn’t load the participant list.",
+  "현재 참여 중인 사람이 없어요.": "No one is in this room right now.",
+  "외 {count}명 참여 중": "{count} more participants",
+  "라이브 기도방 초대": "Live prayer room invitation",
+  "진행 중인 기도방으로 초대받으면 푸시 알림을 보내드려요.": "Get a push notification when someone invites you to an ongoing prayer room.",
+  "{actor} 님이 “{room}” 기도방에 초대했어요.":
+      "{actor} invited you to the prayer room “{room}”.",
+  "초대할 팔로잉 계정을 확인해 주세요.":
+      "Check the accounts you selected from your following list.",
+  "현재 기도방에서 초대할 권한이 없어요.":
+      "You can’t invite people to this prayer room right now.",
   "서로 팔로우한 친구에게 기도 시간과 목표 달성 여부를 보여줘요.": "Show prayer time and goal progress to people you follow who also follow you.",
   "팔로워 공개 기도제목": "Prayer requests shared with followers",
   "기도 시간 · {time}": "Prayer time · {time}",

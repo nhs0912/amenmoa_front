@@ -858,6 +858,37 @@ class ApiPrayerTopicRepository
           .map((row) => PrayerRoom.fromJson(row as Map<String, dynamic>))
           .toList();
 
+  Future<LiveRoomParticipants> loadLiveRoomParticipants(String roomId) async {
+    final data = await _request(
+      'GET',
+      '$_feed/rooms/${Uri.encodeComponent(roomId)}/participants',
+    ) as Map<String, dynamic>;
+    return (
+      activeCount: data['activeCount'] as int,
+      people: [
+        for (final member
+            in (data['people'] as List).cast<Map<String, dynamic>>())
+          (
+            id: member['id'] as String,
+            userName: member['userName'] as String,
+            name: member['name'] as String?,
+          ),
+      ],
+    );
+  }
+
+  Future<int> inviteToLiveRoom(
+    String roomId,
+    Iterable<String> accountIds,
+  ) async {
+    final data = await _request(
+      'POST',
+      '$_feed/rooms/${Uri.encodeComponent(roomId)}/live-invites',
+      body: {'accountIds': accountIds.toList()},
+    ) as Map<String, dynamic>;
+    return data['invited'] as int;
+  }
+
   @override
   Future<RoomAudience> loadRoomAudience(String roomId) async {
     final result = await _request(

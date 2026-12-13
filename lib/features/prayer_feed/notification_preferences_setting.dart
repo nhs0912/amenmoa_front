@@ -177,6 +177,17 @@ class _NotificationPreferencesSettingState
           const Divider(height: 1),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
+            title: const UiText('라이브 기도방 초대'),
+            subtitle: const UiText('진행 중인 기도방으로 초대받으면 푸시 알림을 보내드려요.'),
+            value: preferences.roomInvite,
+            onChanged: _busy
+                ? null
+                : (enabled) =>
+                      _update(preferences.copyWith(roomInvite: enabled)),
+          ),
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
             title: const UiText('기도제목 태그'),
             subtitle: const UiText('기도제목, 내용 또는 태그에서 내 @userName을 언급하면 알려드려요.'),
             value: preferences.mentions,

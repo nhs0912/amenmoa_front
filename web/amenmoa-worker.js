@@ -18,6 +18,7 @@ function notificationCopy(payload, english) {
     REPLY: t('내 댓글에 새 답글', 'New reply to your comment'),
     GROUP_INVITE: t('새 모임 초대', 'New group invitation'),
     ROOM_START: t('기도방 시작', 'Prayer room opened'),
+    ROOM_INVITE: t('라이브 기도방 초대', 'Live prayer room invitation'),
     MENTION: t('기도제목에 나를 태그했어요', 'You were mentioned in a prayer request'),
     MENTION_DIGEST: t('어제 나를 위한 기도', 'Yesterday’s prayers for you'),
     TOPIC_TIMER_START: t('누군가 내 기도제목으로 기도를 시작했어요', 'Someone started praying for your request'),
@@ -55,6 +56,16 @@ function notificationCopy(payload, english) {
         body: subject
           ? t(`${handle} 님이 ${quoted}에 하트를 눌렀어요.`, `${handle} liked your prayer ${quoted}.`)
           : t(`${handle} 님이 내 기도제목에 하트를 눌렀어요.`, `${handle} liked your prayer.`),
+      };
+    }
+    case 'ROOM_INVITE': {
+      const actor = compactText(payload.actor);
+      const handle = actor && !actor.startsWith('@') ? `@${actor}` : actor;
+      return {
+        title,
+        body: handle && subject
+          ? t(`${handle} 님이 ${quoted} 기도방에 초대했어요.`, `${handle} invited you to the prayer room ${quoted}.`)
+          : subject || general.body,
       };
     }
     case 'COMMENT':

@@ -3,6 +3,7 @@ enum PrayerNotificationKind {
   comment('COMMENT', '내 기도제목에 새 댓글'),
   reply('REPLY', '내 댓글에 새 답글'),
   roomStart('ROOM_START', '기도방 시작'),
+  roomInvite('ROOM_INVITE', '라이브 기도방 초대'),
   mention('MENTION', '기도제목에 나를 태그했어요'),
   mentionDigest('MENTION_DIGEST', '어제 나를 위한 기도'),
   follow('FOLLOW', '새 팔로워가 생겼어요'),
@@ -66,6 +67,7 @@ class PrayerNotificationPreferences {
     required this.groupInvite,
     required this.comments,
     required this.roomStart,
+    this.roomInvite = true,
     this.mentions = true,
     this.mentionDigest = true,
     this.followAlerts = true,
@@ -81,6 +83,7 @@ class PrayerNotificationPreferences {
     : groupInvite = data['groupInvite'] as bool,
       comments = data['comments'] as bool,
       roomStart = data['roomStart'] as bool,
+      roomInvite = data['roomInvite'] as bool? ?? true,
       mentions = data['mentions'] as bool? ?? true,
       mentionDigest = data['mentionDigest'] as bool? ?? true,
       followAlerts = data['followAlerts'] as bool? ?? true,
@@ -98,7 +101,12 @@ class PrayerNotificationPreferences {
       pushPreviewMode ??
       (pushPreviews ? PushPreviewMode.full : PushPreviewMode.hidden);
 
-  final bool groupInvite, comments, roomStart, mentions, mentionDigest;
+  final bool groupInvite,
+      comments,
+      roomStart,
+      roomInvite,
+      mentions,
+      mentionDigest;
   final bool followAlerts,
       sharePrayerStart,
       notificationPreviews,
@@ -110,6 +118,7 @@ class PrayerNotificationPreferences {
     bool? groupInvite,
     bool? comments,
     bool? roomStart,
+    bool? roomInvite,
     bool? mentions,
     bool? mentionDigest,
     bool? followAlerts,
@@ -123,6 +132,7 @@ class PrayerNotificationPreferences {
     groupInvite: groupInvite ?? this.groupInvite,
     comments: comments ?? this.comments,
     roomStart: roomStart ?? this.roomStart,
+    roomInvite: roomInvite ?? this.roomInvite,
     mentions: mentions ?? this.mentions,
     mentionDigest: mentionDigest ?? this.mentionDigest,
     followAlerts: followAlerts ?? this.followAlerts,
@@ -141,6 +151,7 @@ class PrayerNotificationPreferences {
     'groupInvite': groupInvite,
     'comments': comments,
     'roomStart': roomStart,
+    'roomInvite': roomInvite,
     'mentions': mentions,
     'mentionDigest': mentionDigest,
     'followAlerts': followAlerts,

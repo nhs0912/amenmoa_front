@@ -11,18 +11,27 @@ typedef CommunitySelection = Map<String, String>;
 Future<CommunitySelection?> pickCommunityMembers(
   BuildContext context,
   PrayerFeedRepository repository,
-  CommunitySelection selected,
-) => Navigator.of(context).push<CommunitySelection>(
+  CommunitySelection selected, {
+  bool followingOnly = false,
+}) => Navigator.of(context).push<CommunitySelection>(
   MaterialPageRoute(
-    builder: (_) =>
-        _CommunityPicker(repository: repository, selected: selected),
+    builder: (_) => _CommunityPicker(
+      repository: repository,
+      selected: selected,
+      followingOnly: followingOnly,
+    ),
   ),
 );
 
 class _CommunityPicker extends StatefulWidget {
-  const _CommunityPicker({required this.repository, required this.selected});
+  const _CommunityPicker({
+    required this.repository,
+    required this.selected,
+    required this.followingOnly,
+  });
   final PrayerFeedRepository repository;
   final CommunitySelection selected;
+  final bool followingOnly;
 
   @override
   State<_CommunityPicker> createState() => _CommunityPickerState();
@@ -64,10 +73,12 @@ class _CommunityPickerState extends State<_CommunityPicker> {
 
   Future<void> _load(String query, int generation) async {
     try {
-      final members = query.isEmpty
+      final term = query.toLowerCase().replaceFirst('@', '');
+      final members = query.isEmpty || widget.followingOnly
           ? {
               for (final member in await widget.repository.loadFollowing())
-                member.id: member.nickname,
+                if (member.nickname.toLowerCase().contains(term))
+                  member.id: member.nickname,
             }
           : {
               for (final member in await widget.repository.searchFeedMembers(
@@ -91,7 +102,7 @@ class _CommunityPickerState extends State<_CommunityPicker> {
 
   @override
   Widget build(BuildContext context) => DetailScaffold(
-    title: '친구 추가',
+    title: widget.followingOnly ? '기도방 친구 초대' : '친구 추가',
     child: Column(
       children: [
         Padding(
@@ -110,7 +121,13 @@ class _CommunityPickerState extends State<_CommunityPicker> {
           child: ListView(
             children: [
               if (!_loading && _matches.isEmpty && _error == null)
-                const ListTile(title: UiText('userName을 입력해 친구를 찾아보세요.')),
+                ListTile(
+                  title: UiText(
+                    widget.followingOnly
+                        ? '팔로잉 목록에서 초대할 친구를 선택해 주세요.'
+                        : 'userName을 입력해 친구를 찾아보세요.',
+                  ),
+                ),
               for (final member in {..._selected, ..._matches}.entries)
                 CheckboxListTile(
                   title: Text('@${member.value}'),
@@ -130,7 +147,9 @@ class _CommunityPickerState extends State<_CommunityPicker> {
           padding: const EdgeInsets.all(12),
           child: FilledButton(
             onPressed: () => Navigator.pop(context, _selected),
-            child: Text('${_selected.length}명 선택 완료'),
+            child: widget.followingOnly
+                ? const UiText('초대 보내기')
+                : Text('${_selected.length}명 선택 완료'),
           ),
         ),
       ],
