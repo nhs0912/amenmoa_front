@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/prayer_text_scale.dart';
+
 import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
@@ -337,7 +339,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
               children: [WebPushSetting(repository: widget.repository)],
             ),
           const SizedBox(height: 12),
-          SegmentedButton<bool>(
+          ResponsiveSegments<bool>(
             segments: const [
               ButtonSegment(value: false, label: UiText('전체')),
               ButtonSegment(value: true, label: UiText('읽지 않은 알림')),

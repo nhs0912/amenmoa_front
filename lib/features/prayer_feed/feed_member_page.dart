@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/prayer_text_scale.dart';
+
 import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
@@ -309,10 +311,10 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
     child: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        SegmentedButton<ConnectionList>(
+        ResponsiveSegments<ConnectionList>(
           segments: [
             for (final list in ConnectionList.values)
-              ButtonSegment(value: list, label: Text(list.label)),
+              ButtonSegment(value: list, label: UiText(list.label)),
           ],
           selected: {_list},
           onSelectionChanged: (selection) => _select(selection.single),

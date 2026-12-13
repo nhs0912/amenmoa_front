@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/prayer_text_scale.dart';
+
 import '../../../app/localization/app_language.dart';
 import '../../../shared/widgets/content_frame.dart';
 import '../data/prayer_topic_repository.dart';
@@ -363,7 +365,7 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                     ),
                                     if (_visibility == '친구만 공개') ...[
                                       const SizedBox(height: 18),
-                                      SegmentedButton<bool>(
+                                      ResponsiveSegments<bool>(
                                         style: segmentStyle,
                                         showSelectedIcon: false,
                                         expandedInsets: EdgeInsets.zero,

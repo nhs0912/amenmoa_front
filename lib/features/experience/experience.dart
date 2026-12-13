@@ -13,6 +13,7 @@ import '../../app/localization/app_language.dart';
 import '../../app/app_version_setting.dart';
 import '../../app/web_app_features.dart';
 import '../../shared/widgets/content_frame.dart';
+import '../../shared/widgets/prayer_text_scale.dart';
 import '../prayer_feed/feed_member_page.dart';
 import '../prayer_feed/notification_preferences_setting.dart';
 import '../prayer_feed/prayer_feed.dart';
@@ -1182,7 +1183,7 @@ class _SetupPageState extends State<SetupPage> {
                 _basketPicker(),
                 const Divider(height: 1),
                 uiHeading('시간 재는 방법'),
-                SegmentedButton<PrayerTimerMode>(
+                ResponsiveSegments<PrayerTimerMode>(
                   segments: const [
                     ButtonSegment(
                       value: PrayerTimerMode.countUp,
@@ -1736,148 +1737,176 @@ class _TimerPageState extends State<TimerPage>
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final content = Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: _buildTimerToggle(
-                            label: '화면 유지',
-                            emoji: '☀️',
-                            selected: _keepScreenOn,
-                            changing: _changingScreenOption,
-                            foreground: foreground,
-                            accent: accent,
-                            onSelected: (enabled) =>
-                                unawaited(_setKeepScreenOn(enabled)),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildTimerToggle(
-                            label: '어두운 모드',
-                            emoji: '🌙',
-                            selected: _dimScreen,
-                            foreground: foreground,
-                            accent: accent,
-                            onSelected: (enabled) {
-                              setState(() {
-                                _dimScreen = enabled;
-                                _readingTopic = false;
-                              });
-                              setPrayerPageColor(active: true, dimmed: enabled);
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    if (_inBasket)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            tooltip: AppCopy.text(context, '이전 기도제목'),
-                            color: foreground,
-                            onPressed: _basketIndex == 0
-                                ? null
-                                : () => _moveBasket(-1),
-                            icon: const Icon(Icons.chevron_left),
-                          ),
-                          Text(
-                            AppCopy.text(
-                              context,
-                              '{index} / {count} · 총 {time}',
-                              {
-                                'index': _basketIndex + 1,
-                                'count': widget.basket.length,
-                                'time': clockLabel(clock.displaySeconds),
-                              },
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildTimerToggle(
+                                label: '화면 유지',
+                                emoji: '☀️',
+                                selected: _keepScreenOn,
+                                changing: _changingScreenOption,
+                                foreground: foreground,
+                                accent: accent,
+                                onSelected: (enabled) =>
+                                    unawaited(_setKeepScreenOn(enabled)),
+                              ),
                             ),
-                            style: TextStyle(color: foreground),
-                          ),
-                          IconButton(
-                            tooltip: AppCopy.text(context, '다음 기도제목'),
-                            color: foreground,
-                            onPressed: _basketIndex + 1 == widget.basket.length
-                                ? null
-                                : () => _moveBasket(1),
-                            icon: const Icon(Icons.chevron_right),
-                          ),
-                        ],
-                      ),
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: _inBasket
-                            ? HitTestBehavior.opaque
-                            : HitTestBehavior.deferToChild,
-                        onHorizontalDragStart: _inBasket
-                            ? (_) => _basketDrag = 0
-                            : null,
-                        onHorizontalDragUpdate: _inBasket
-                            ? (details) => _basketDrag += details.delta.dx
-                            : null,
-                        onHorizontalDragEnd: _inBasket
-                            ? (_) {
-                                if (_basketDrag.abs() >= 42) {
-                                  _moveBasket(_basketDrag < 0 ? 1 : -1);
-                                }
-                              }
-                            : null,
-                        child: _readingTopic
-                            ? PrayerTimerTopicReader(title: title, body: body)
-                            : LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final sideBySide =
-                                      !_dimScreen &&
-                                      constraints.maxWidth >= 500 &&
-                                      constraints.maxHeight < 425;
-                                  final topic = PrayerTimerTopic(
-                                    title: title,
-                                    body: body,
-                                    onRead: () =>
-                                        setState(() => _readingTopic = true),
-                                  );
-                                  final dial = _buildDial(foreground, accent);
-                                  if (sideBySide) {
-                                    return Row(
-                                      children: [
-                                        Expanded(child: Center(child: topic)),
-                                        const SizedBox(width: 20),
-                                        Expanded(child: dial),
-                                      ],
-                                    );
-                                  }
-                                  if (_dimScreen) return dial;
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          maxHeight: min(
-                                            235,
-                                            constraints.maxHeight * .57,
-                                          ),
-                                        ),
-                                        child: topic,
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Expanded(child: dial),
-                                    ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildTimerToggle(
+                                label: '어두운 모드',
+                                emoji: '🌙',
+                                selected: _dimScreen,
+                                foreground: foreground,
+                                accent: accent,
+                                onSelected: (enabled) {
+                                  setState(() {
+                                    _dimScreen = enabled;
+                                    _readingTopic = false;
+                                  });
+                                  setPrayerPageColor(
+                                    active: true,
+                                    dimmed: enabled,
                                   );
                                 },
                               ),
-                      ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        if (_inBasket)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              IconButton(
+                                tooltip: AppCopy.text(context, '이전 기도제목'),
+                                color: foreground,
+                                onPressed: _basketIndex == 0
+                                    ? null
+                                    : () => _moveBasket(-1),
+                                icon: const Icon(Icons.chevron_left),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  AppCopy.text(
+                                    context,
+                                    '{index} / {count} · 총 {time}',
+                                    {
+                                      'index': _basketIndex + 1,
+                                      'count': widget.basket.length,
+                                      'time': clockLabel(clock.displaySeconds),
+                                    },
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: foreground),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: AppCopy.text(context, '다음 기도제목'),
+                                color: foreground,
+                                onPressed:
+                                    _basketIndex + 1 == widget.basket.length
+                                    ? null
+                                    : () => _moveBasket(1),
+                                icon: const Icon(Icons.chevron_right),
+                              ),
+                            ],
+                          ),
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: _inBasket
+                                ? HitTestBehavior.opaque
+                                : HitTestBehavior.deferToChild,
+                            onHorizontalDragStart: _inBasket
+                                ? (_) => _basketDrag = 0
+                                : null,
+                            onHorizontalDragUpdate: _inBasket
+                                ? (details) => _basketDrag += details.delta.dx
+                                : null,
+                            onHorizontalDragEnd: _inBasket
+                                ? (_) {
+                                    if (_basketDrag.abs() >= 42) {
+                                      _moveBasket(_basketDrag < 0 ? 1 : -1);
+                                    }
+                                  }
+                                : null,
+                            child: _readingTopic
+                                ? PrayerTimerTopicReader(
+                                    title: title,
+                                    body: body,
+                                  )
+                                : LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final sideBySide =
+                                          !_dimScreen &&
+                                          constraints.maxWidth >= 500 &&
+                                          constraints.maxHeight < 425;
+                                      final topic = PrayerTimerTopic(
+                                        title: title,
+                                        body: body,
+                                        onRead: () => setState(
+                                          () => _readingTopic = true,
+                                        ),
+                                      );
+                                      final dial = _buildDial(
+                                        foreground,
+                                        accent,
+                                      );
+                                      if (sideBySide) {
+                                        return Row(
+                                          children: [
+                                            Expanded(
+                                              child: Center(child: topic),
+                                            ),
+                                            const SizedBox(width: 20),
+                                            Expanded(child: dial),
+                                          ],
+                                        );
+                                      }
+                                      if (_dimScreen) return dial;
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                              maxHeight: min(
+                                                235,
+                                                constraints.maxHeight * .57,
+                                              ),
+                                            ),
+                                            child: topic,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Expanded(child: dial),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ),
+                        if (widget.roomGoalMinutes == null)
+                          _timerAdjustments(foreground),
+                        _buildControls(foreground, accent),
+                      ],
                     ),
-                    if (widget.roomGoalMinutes == null)
-                      _timerAdjustments(foreground),
-                    _buildControls(foreground, accent),
-                  ],
-                ),
+                  );
+                  final scaledBody = MediaQuery.textScalerOf(context).scale(14);
+                  final minHeight = scaledBody <= 16
+                      ? 0.0
+                      : 320.0 + (scaledBody - 16) * 10;
+                  if (constraints.maxHeight >= minHeight) return content;
+                  return SingleChildScrollView(
+                    child: SizedBox(height: minHeight, child: content),
+                  );
+                },
               ),
             ),
           ),
@@ -2472,9 +2501,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final hours = seconds ~/ 3600;
     return hours == 0
         ? prayerDurationText(context, seconds)
-        : AppCopy.isEnglish(context)
-        ? '${hours}h ${prayerDurationText(context, seconds % 3600)}'
-        : '$hours시간 ${durationLabel(seconds % 3600)}';
+        : AppCopy.text(context, '{hours}시간 {duration}', {
+            'hours': hours,
+            'duration': prayerDurationText(context, seconds % 3600),
+          });
   }
 
   String _periodLabel(
@@ -2487,7 +2517,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
       return AppCopy.text(context, '{year}년', {'year': start.year});
     }
     if (_period == _PrayerSummaryPeriod.month) {
-      return AppCopy.isEnglish(context)
+      return !AppCopy.isKorean(context)
           ? MaterialLocalizations.of(context).formatMonthYear(start)
           : '${start.year}년 ${start.month}월';
     }
@@ -2545,7 +2575,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<_PrayerSummaryPeriod>(
+              ResponsiveSegments<_PrayerSummaryPeriod>(
                 expandedInsets: EdgeInsets.zero,
                 showSelectedIcon: false,
                 style: SegmentedButton.styleFrom(
@@ -2649,7 +2679,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: heading(
-                  AppCopy.isEnglish(context)
+                  !AppCopy.isKorean(context)
                       ? MaterialLocalizations.of(context).formatMonthYear(month)
                       : '${month.year}년 ${month.month}월',
                 ),
@@ -2668,10 +2698,19 @@ class _RecordsScreenState extends State<RecordsScreen> {
         ),
         Row(
           children: [
-            for (final d
-                in AppCopy.isEnglish(context)
-                    ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-                    : ['일', '월', '화', '수', '목', '금', '토'])
+            for (final d in switch (AppCopy.languageOf(context)) {
+              'en' when MediaQuery.textScalerOf(context).scale(14) <= 17 => [
+                'Sun',
+                'Mon',
+                'Tue',
+                'Wed',
+                'Thu',
+                'Fri',
+                'Sat',
+              ],
+              'ko' => ['일', '월', '화', '수', '목', '금', '토'],
+              _ => MaterialLocalizations.of(context).narrowWeekdays,
+            })
               Expanded(child: Center(child: Text(d))),
           ],
         ),
@@ -2679,9 +2718,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: count + offset,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            mainAxisExtent: 48,
+            mainAxisExtent: max(
+              48.0,
+              MediaQuery.textScalerOf(context).scale(16) + 30,
+            ),
           ),
           itemBuilder: (context, i) {
             if (i < offset) return const SizedBox.shrink();
@@ -2701,7 +2743,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             return Semantics(
               label: [
                 if (isToday) AppCopy.text(context, '오늘'),
-                AppCopy.isEnglish(context)
+                !AppCopy.isKorean(context)
                     ? MaterialLocalizations.of(context).formatMediumDate(day)
                     : '${day.month}월 ${day.day}일',
                 AppCopy.text(
@@ -2808,7 +2850,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
         ),
         if (!canRecordSelectedDay) uiNote('2020년부터 오늘까지의 날짜에 기록할 수 있어요.'),
         heading(
-          AppCopy.isEnglish(context)
+          !AppCopy.isKorean(context)
               ? AppCopy.text(context, '{date}의 기도', {
                   'date': selectedDay == null
                       ? MaterialLocalizations.of(context).formatMonthYear(month)
@@ -3037,7 +3079,7 @@ class _PrayerRecordDetailsState extends State<_PrayerRecordDetails> {
                   leading: const Icon(Icons.calendar_today_outlined),
                   title: const UiText('기도한 날짜'),
                   subtitle: Text(
-                    AppCopy.isEnglish(context)
+                    !AppCopy.isKorean(context)
                         ? '${MaterialLocalizations.of(context).formatFullDate(day)} · $time'
                         : '${day.year}년 ${day.month}월 ${day.day}일 · $time',
                   ),
@@ -3523,16 +3565,15 @@ class _SettingsPageState extends State<_SettingsPage> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.store,
-    builder: (context, _) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(
-          MediaQuery.textScalerOf(context).scale(1) * widget.store.textScale,
-        ),
-      ),
+    builder: (context, _) => PrayerTextScale(
+      factor: widget.store.textScale,
       child: DetailScaffold(
         title: '설정',
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+          padding: EdgeInsets.symmetric(
+            horizontal: pageGutter(MediaQuery.sizeOf(context).width),
+            vertical: 16,
+          ),
           children: [
             if (canInstallWebApp())
               _SettingsSection(
@@ -3597,7 +3638,7 @@ class _SettingsPageState extends State<_SettingsPage> {
                   },
                 ),
                 uiHeading('글씨 크기'),
-                SegmentedButton<double>(
+                ResponsiveSegments<double>(
                   segments: const [
                     ButtonSegment(value: 1, label: UiText('기본')),
                     ButtonSegment(value: 1.2, label: UiText('크게')),
@@ -3699,7 +3740,7 @@ class _SettingsPageState extends State<_SettingsPage> {
               children: [
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: SegmentedButton<PrayerTimerMode>(
+                  child: ResponsiveSegments<PrayerTimerMode>(
                     segments: const [
                       ButtonSegment(
                         value: PrayerTimerMode.countUp,

@@ -4,10 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../web_app_features.dart';
 import 'english_copy.dart';
+import 'japanese_copy.dart';
 
 class AppLanguage extends ValueNotifier<Locale> {
   AppLanguage() : super(const Locale('ko'));
-  static const supported = [Locale('ko'), Locale('en')];
+  static const supported = [Locale('ko'), Locale('en'), Locale('ja')];
   static const _storageKey = 'appLanguage';
   bool _changed = false;
   bool _disposed = false;
@@ -18,10 +19,12 @@ class AppLanguage extends ValueNotifier<Locale> {
   Future<void> restore() async {
     try {
       final preferences = await SharedPreferences.getInstance();
-      if (!_disposed &&
-          !_changed &&
-          preferences.getString(_storageKey) == 'en') {
-        value = const Locale('en');
+      final stored = preferences.getString(_storageKey);
+      if (!_disposed && !_changed) {
+        value = supported.firstWhere(
+          (locale) => locale.languageCode == stored,
+          orElse: () => const Locale('ko'),
+        );
       }
     } on Object {
       // Keep the default language if device preferences are unavailable.
@@ -72,6 +75,7 @@ class AppLanguagePicker extends StatelessWidget {
       items: const [
         DropdownMenuItem(value: Locale('ko'), child: Text('한국어')),
         DropdownMenuItem(value: Locale('en'), child: Text('English')),
+        DropdownMenuItem(value: Locale('ja'), child: Text('日本語')),
       ],
       onChanged: (locale) {
         if (locale != null) language.choose(locale);
@@ -90,19 +94,29 @@ class AppLanguagePicker extends StatelessWidget {
 }
 
 class AppCopy {
-  const AppCopy(this.english);
-  final bool english;
+  const AppCopy(this.language);
+  final String language;
 
   static const delegate = _AppCopyDelegate();
 
-  static bool isEnglish(BuildContext context) =>
-      Localizations.of<AppCopy>(context, AppCopy)?.english == true;
+  static String languageOf(BuildContext context) =>
+      Localizations.of<AppCopy>(context, AppCopy)?.language ?? 'ko';
+
+  static bool isKorean(BuildContext context) => languageOf(context) == 'ko';
+  static bool isEnglish(BuildContext context) => languageOf(context) == 'en';
+
+  static String? _translation(BuildContext context, String korean) =>
+      switch (languageOf(context)) {
+        'ja' => japaneseCopy[korean] ?? englishCopy[korean],
+        'en' => englishCopy[korean],
+        _ => null,
+      };
 
   static String error(BuildContext context, String message) {
-    if (!isEnglish(context)) return message;
-    return englishCopy[message] ??
+    if (isKorean(context)) return message;
+    return _translation(context, message) ??
         (RegExp(r'[가-힣]').hasMatch(message)
-            ? englishCopy['문제가 발생했어요. 잠시 후 다시 시도해 주세요.']!
+            ? text(context, '문제가 발생했어요. 잠시 후 다시 시도해 주세요.')
             : message);
   }
 
@@ -111,9 +125,7 @@ class AppCopy {
     String korean, [
     Map<String, Object> values = const {},
   ]) {
-    final template = isEnglish(context)
-        ? englishCopy[korean] ?? korean
-        : korean;
+    final template = _translation(context, korean) ?? korean;
     if (values.isEmpty) return template;
     return template.replaceAllMapped(
       RegExp(r'\{(\w+)\}'),
@@ -130,7 +142,7 @@ class _AppCopyDelegate extends LocalizationsDelegate<AppCopy> {
 
   @override
   Future<AppCopy> load(Locale locale) =>
-      SynchronousFuture(AppCopy(locale.languageCode == 'en'));
+      SynchronousFuture(AppCopy(locale.languageCode));
 
   @override
   bool shouldReload(_AppCopyDelegate old) => false;

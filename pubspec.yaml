@@ -38,3 +38,6 @@ flutter:
     - family: AmenMoaHangul
       fonts:
         - asset: assets/fonts/AmenMoaHangul.otf
+    - family: AmenMoaJapanese
+      fonts:
+        - asset: assets/fonts/AmenMoaJapanese.ttf

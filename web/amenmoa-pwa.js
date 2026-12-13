@@ -102,20 +102,26 @@
     return true;
   }
 
-  function openInstallGuide({recommended = false} = {}) {
-    if (standalone() || document.querySelector('.amenmoa-pwa-dialog[open]')) return;
-    let en = document.documentElement.lang === 'en';
+  function appLanguage() {
     try {
       const selected = JSON.parse(localStorage.getItem('flutter.appLanguage'));
-      if (selected === 'en' || selected === 'ko') en = selected === 'en';
-    } catch (_) { /* Keep the current app language. */ }
-    const t = (ko, english) => en ? english : ko;
+      if (['ko', 'en', 'ja'].includes(selected)) return selected;
+    } catch (_) { /* Use the current document language. */ }
+    return document.documentElement.lang;
+  }
+
+  function openInstallGuide({recommended = false} = {}) {
+    if (standalone() || document.querySelector('.amenmoa-pwa-dialog[open]')) return;
+    const language = appLanguage();
+    const en = language === 'en';
+    const ja = language === 'ja';
+    const t = (ko, english, japanese) => ja ? japanese ?? english : en ? english : ko;
     const browser = ios && !iosChrome ? 'Safari' : /Edg/i.test(navigator.userAgent) ? 'Edge' : 'Chrome';
     const steps = [];
     if (inApp || (ios && /FxiOS|EdgiOS/i.test(navigator.userAgent))) {
       steps.push({
-        surface: t('브라우저에서 열기', 'Open in a browser'),
-        title: t(`${browser}에서 아멘모아 열기`, `Open AmenMoa in ${browser}`),
+        surface: t('브라우저에서 열기', 'Open in a browser', 'ブラウザで開く'),
+        title: t(`${browser}에서 아멘모아 열기`, `Open AmenMoa in ${browser}`, `${browser}でアーメンモアを開く`),
         detail: t('지금 열린 화면의 더보기 메뉴에서 브라우저로 열기를 찾으세요. 메뉴에 없으면 주소를 복사해 브라우저에 붙여넣으세요.',
           'Use the current app’s More menu to open this page in your browser. If that option is missing, copy the link and paste it into your browser.'),
         rows: [['↗', t(`${browser}에서 열기`, `Open in ${browser}`), true]],
@@ -124,63 +130,63 @@
     }
     if (ios) {
       steps.push({
-        surface: t(`${browser} 도구 막대`, `${browser} toolbar`),
-        title: t('공유 버튼 누르기', 'Tap Share'),
+        surface: t(`${browser} 도구 막대`, `${browser} toolbar`, `${browser}のツールバー`),
+        title: t('공유 버튼 누르기', 'Tap Share', '共有ボタンをタップ'),
         detail: iosChrome
           ? t('Chrome 주소창 오른쪽에 있는 공유 버튼(네모 위 화살표)을 누르세요.',
-            'Tap Share (the square with an upward arrow) on the right of the Chrome address bar.')
+            'Tap Share (the square with an upward arrow) on the right of the Chrome address bar.', 'Chromeのアドレスバー右側にある共有ボタン（上向き矢印）をタップします。')
           : t('Safari 주소창 근처의 공유 버튼(네모 위 화살표)을 누르세요. 안 보이면 더보기(…)에서 ‘공유’를 찾으세요.',
-            'Tap Share (the square with an upward arrow) near the Safari address bar. If it’s hidden, look for Share under More (…).'),
-        rows: [['⇧', t('공유', 'Share'), true, 'Share']],
+            'Tap Share (the square with an upward arrow) near the Safari address bar. If it’s hidden, look for Share under More (…).', 'Safariのアドレスバーの近くにある共有ボタンをタップします。見つからない場合は「…」から「共有」を選びます。'),
+        rows: [['⇧', t('공유', 'Share', '共有'), true, 'Share']],
       }, {
-        surface: t(`${browser} 공유 메뉴`, `${browser} Share menu`),
-        title: t('홈 화면에 추가 선택', 'Choose Add to Home Screen'),
+        surface: t(`${browser} 공유 메뉴`, `${browser} Share menu`, `${browser}の共有メニュー`),
+        title: t('홈 화면에 추가 선택', 'Choose Add to Home Screen', '「ホーム画面に追加」を選ぶ'),
         detail: iosChrome
           ? t('공유 메뉴를 아래로 스크롤해 ‘홈 화면에 추가’를 누르세요. 항목이 없으면 Safari에서 같은 주소를 열고 공유 버튼을 누르세요.',
-            'Scroll down and tap Add to Home Screen. If it’s missing, open the same address in Safari and tap Share.')
+            'Scroll down and tap Add to Home Screen. If it’s missing, open the same address in Safari and tap Share.', '共有メニューを下にスクロールして「ホーム画面に追加」をタップします。項目がなければ同じページをSafariで開いて「共有」をタップします。')
           : t('공유 메뉴를 아래로 스크롤해 ‘홈 화면에 추가’를 누르세요.',
-            'Scroll down in the Share menu and tap Add to Home Screen.'),
-        rows: [['♧', t('책갈피 추가', 'Add Bookmark')], ['⌕', t('페이지에서 찾기', 'Find on Page')],
-          ['+', t('홈 화면에 추가', 'Add to Home Screen'), true, 'Add to Home Screen']],
+            'Scroll down in the Share menu and tap Add to Home Screen.', '共有メニューを下にスクロールして「ホーム画面に追加」をタップします。'),
+        rows: [['♧', t('책갈피 추가', 'Add Bookmark', 'ブックマークに追加')], ['⌕', t('페이지에서 찾기', 'Find on Page', 'ページ内検索')],
+          ['+', t('홈 화면에 추가', 'Add to Home Screen', 'ホーム画面に追加'), true, 'Add to Home Screen']],
       }, {
-        surface: t('설치 확인 화면', 'Installation confirmation'),
-        title: t('오른쪽 위의 추가 누르기', 'Tap Add in the upper-right'),
+        surface: t('설치 확인 화면', 'Installation confirmation', 'インストールの確認'),
+        title: t('오른쪽 위의 추가 누르기', 'Tap Add in the upper-right', '右上の「追加」をタップ'),
         detail: t('‘웹 앱으로 열기’가 보이면 켜고, 오른쪽 위에 있는 ‘추가’를 누르세요.',
-          'If you see Open as Web App, turn it on. Then tap Add in the upper-right corner.'),
-        rows: [['✓', t('웹 앱으로 열기', 'Open as Web App')], ['+', t('추가', 'Add'), true, 'Add']],
+          'If you see Open as Web App, turn it on. Then tap Add in the upper-right corner.', '「Webアプリとして開く」が表示されたらオンにし、右上の「追加」をタップします。'),
+        rows: [['✓', t('웹 앱으로 열기', 'Open as Web App', 'Webアプリとして開く')], ['+', t('추가', 'Add', '追加'), true, 'Add']],
       });
     } else {
       steps.push({
         surface: browser,
-        title: t(`${browser} 메뉴 열기`, `Open the ${browser} menu`),
+        title: t(`${browser} 메뉴 열기`, `Open the ${browser} menu`, `${browser}のメニューを開く`),
         detail: android
           ? t('주소창 옆의 점 세 개(⋮)를 누르세요. 버튼이 화면 아래에 있을 수도 있어요.',
-            'Tap the three-dot menu (⋮) near the address bar. It may be at the bottom of your screen.')
+            'Tap the three-dot menu (⋮) near the address bar. It may be at the bottom of your screen.', 'アドレスバーの横にあるメニュー（⋮）をタップします。画面下部にある場合もあります。')
           : t('주소 표시줄에 설치 아이콘이 있으면 누르세요. 그 외에는 브라우저 메뉴를 여세요.',
             'If the address bar shows an install icon, click it. You can also open the browser menu.'),
-        rows: [['⋮', t('브라우저 메뉴', 'Browser menu'), true]],
+        rows: [['⋮', t('브라우저 메뉴', 'Browser menu', 'ブラウザのメニュー'), true]],
       }, {
         surface: t(`${browser} 메뉴`, `${browser} menu`),
-        title: t('앱 설치 선택하고 확인', 'Choose Install app and confirm'),
+        title: t('앱 설치 선택하고 확인', 'Choose Install app and confirm', '「インストール」を選んで確認'),
         detail: android
           ? t('‘홈 화면에 추가’ → ‘설치’를 누르세요. 메뉴에 ‘앱 설치’가 바로 보이면 그 항목을 누르세요.',
-            'Choose Add to Home screen, then Install. If the menu shows Install app directly, choose it.')
+            'Choose Add to Home screen, then Install. If the menu shows Install app directly, choose it.', '「ホーム画面に追加」から「インストール」をタップします。「アプリをインストール」が直接表示されている場合は、その項目を選びます。')
           : t('‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요. 확인 창에서 ‘설치’를 누르세요.',
-            'Choose Install app or Add to Home screen. Confirm with Install.'),
-        rows: [['+', t('앱 설치 / 홈 화면에 추가', 'Install app / Add to Home screen'), true]],
+            'Choose Install app or Add to Home screen. Confirm with Install.', '「インストール」または「ホーム画面に追加」を選び、確認画面でインストールします。'),
+        rows: [['+', t('앱 설치 / 홈 화면에 추가', 'Install app / Add to Home screen', 'インストール／ホーム画面に追加'), true]],
       });
     }
     steps.push({
-      surface: android || ios ? t('홈 화면', 'Home screen') : t('앱 목록', 'Apps'),
-      title: t('아멘모아 아이콘 열기', 'Open the AmenMoa icon'),
+      surface: android || ios ? t('홈 화면', 'Home screen', 'ホーム画面') : t('앱 목록', 'Apps', 'アプリ一覧'),
+      title: t('아멘모아 아이콘 열기', 'Open the AmenMoa icon', 'アーメンモアのアイコンを開く'),
       detail: t('설치된 아이콘으로 아멘모아를 열고 로그인하세요. 알림을 받으려면 설정에서 ‘알림 켜기’를 누르세요.',
-        'Open the installed app and sign in. In Settings, choose Turn on notifications if you’d like to receive alerts.'),
-      rows: [[null, t('아멘모아', 'AmenMoa'), true]],
+        'Open the installed app and sign in. In Settings, choose Turn on notifications if you’d like to receive alerts.', 'ホーム画面のアイコンからアプリを開いてログインします。通知を受け取るには、設定で「通知をオンにする」を選びます。'),
+      rows: [[null, t('아멘모아', 'AmenMoa', 'アーメンモア'), true]],
     });
 
     const guide = document.createElement('dialog');
     guide.className = 'amenmoa-pwa-dialog amenmoa-install-guide';
-    guide.lang = en ? 'en' : 'ko';
+    guide.lang = language;
     guide.setAttribute('aria-labelledby', 'amenmoa-install-heading');
     guide.innerHTML = `
       <header><h2 id="amenmoa-install-heading"></h2><button type="button" class="guide-close">×</button></header>
@@ -208,8 +214,8 @@
     const copy = guide.querySelector('.guide-copy');
     const progress = guide.querySelector('progress');
     const rows = guide.querySelector('.guide-safari-rows');
-    guide.querySelector('h2').textContent = t('아멘모아 앱 설치', 'Install AmenMoa');
-    close.setAttribute('aria-label', t('설치 안내 닫기', 'Close installation guide'));
+    guide.querySelector('h2').textContent = t('아멘모아 앱 설치', 'Install AmenMoa', 'アーメンモアをインストール');
+    close.setAttribute('aria-label', t('설치 안내 닫기', 'Close installation guide', 'インストールガイドを閉じる'));
     const dismiss = () => {
       if (recommended) {
         installDismissed = true;
@@ -225,28 +231,28 @@
     if (recommended) {
       const intro = guide.querySelector('.guide-intro');
       intro.textContent = t('아멘모아를 홈 화면에 추가하고 설정에서 알림을 켜면, 앱을 닫아도 새 소식을 받을 수 있어요.',
-        'Add AmenMoa to your Home Screen and turn on notifications in Settings to receive alerts even when the app is closed.');
+        'Add AmenMoa to your Home Screen and turn on notifications in Settings to receive alerts even when the app is closed.', 'アーメンモアをホーム画面に追加し、設定で通知をオンにすると、アプリを閉じていてもお知らせを受け取れます。');
       intro.hidden = false;
       guide.querySelector('.guide-reminder-actions').hidden = false;
       const snooze = guide.querySelector('.guide-snooze');
-      snooze.textContent = t('일주일 동안 보지 않기', 'Don’t show for a week');
+      snooze.textContent = t('일주일 동안 보지 않기', 'Don’t show for a week', '1週間表示しない');
       snooze.onclick = () => {
         installSnoozedUntil = Date.now() + installSnoozeDuration;
         try { localStorage.setItem(installSnoozeKey, String(installSnoozedUntil)); } catch (_) { /* This page still remembers. */ }
         guide.close();
       };
       const dismissButton = guide.querySelector('.guide-dismiss');
-      dismissButton.textContent = t('닫기', 'Close');
+      dismissButton.textContent = t('닫기', 'Close', '閉じる');
       dismissButton.onclick = dismiss;
     }
-    previous.textContent = t('이전', 'Back');
-    native.textContent = t('바로 설치', 'Install now');
+    previous.textContent = t('이전', 'Back', '戻る');
+    native.textContent = t('바로 설치', 'Install now', '今すぐインストール');
     progress.max = steps.length;
-    progress.setAttribute('aria-label', t('설치 안내 진행률', 'Installation guide progress'));
+    progress.setAttribute('aria-label', t('설치 안내 진행률', 'Installation guide progress', 'インストール手順の進み具合'));
     copy.onclick = async () => {
       try {
         await navigator.clipboard.writeText(new URL('/', location.href).href);
-        copy.textContent = t('주소를 복사했어요', 'Link copied');
+        copy.textContent = t('주소를 복사했어요', 'Link copied', 'リンクをコピーしました');
       } catch (_) {
         copy.textContent = t('주소창에서 amenmoa.com을 복사해 주세요', 'Copy amenmoa.com from the address bar');
       }
@@ -255,7 +261,7 @@
     function renderStep() {
       const {surface, title, detail, rows: menuRows, copyLink} = steps[step];
       const last = step === steps.length - 1;
-      guide.querySelector('.guide-count').textContent = t(`${steps.length}단계 중 ${step + 1}단계`, `Step ${step + 1} of ${steps.length}`);
+      guide.querySelector('.guide-count').textContent = t(`${steps.length}단계 중 ${step + 1}단계`, `Step ${step + 1} of ${steps.length}`, `${steps.length}ステップ中 ${step + 1}`);
       progress.value = step + 1;
       guide.querySelector('h3').textContent = title;
       guide.querySelector('.guide-step p').textContent = detail;
@@ -281,7 +287,7 @@
         name.className = 'guide-safari-label';
         name.textContent = label;
         row.append(symbol, name);
-        if (!en && english) {
+        if (language === 'ko' && english) {
           const translation = document.createElement('small');
           translation.lang = 'en';
           translation.textContent = english;
@@ -297,10 +303,10 @@
       }
       previous.hidden = step === 0;
       next.hidden = last && recommended;
-      next.textContent = last ? t('닫기', 'Close') : t('다음 단계', 'Next step');
+      next.textContent = last ? t('닫기', 'Close', '閉じる') : t('다음 단계', 'Next step', '次の手順');
       native.hidden = !installPrompt || ios || inApp || last;
       copy.hidden = !copyLink;
-      copy.textContent = t('아멘모아 주소 복사', 'Copy AmenMoa link');
+      copy.textContent = t('아멘모아 주소 복사', 'Copy AmenMoa link', 'アーメンモアのリンクをコピー');
     }
 
     previous.onclick = () => {
@@ -348,16 +354,15 @@
       if (release === currentRelease ||
           (!mandatory && release === deferredRelease) || timerActive() || authCallback()) return;
       if (mandatory) {
-        const english = (() => {
-          try { return JSON.parse(localStorage.getItem('flutter.appLanguage')) === 'en'; }
-          catch (_) { return false; }
-        })();
+        const language = appLanguage();
+        const english = language === 'en';
+        const japanese = language === 'ja';
         dialog(
-          english ? 'A required update is needed' : '긴급 업데이트가 필요해요',
-          english
-            ? 'Install this security or stability update to continue using AmenMoa.'
+          japanese ? 'アップデートが必要です' : english ? 'A required update is needed' : '긴급 업데이트가 필요해요',
+          japanese ? '引き続きご利用いただくには、アップデートを適用してください。'
+            : english ? 'Install this security or stability update to continue using AmenMoa.'
             : '보안과 안정성을 위한 업데이트예요. 업데이트를 마친 뒤 아멘모아를 계속 이용할 수 있어요.',
-          [[english ? 'Update now' : '업데이트하기', () => {
+          [[japanese ? '今すぐ更新' : english ? 'Update now' : '업데이트하기', () => {
             if (timerActive()) return;
             const target = new URL(location.href);
             target.searchParams.set('amenmoaVersion', release);
@@ -368,9 +373,15 @@
         );
         return;
       }
-      dialog('아멘모아 새 버전', '새 버전이 준비됐어요. 지금 업데이트하면 이 화면을 다시 열어요.', [
-        ['나중에', () => deferredRelease = release],
-        ['지금 업데이트', () => {
+      const updates = {
+        en: ['New AmenMoa version', 'An update is available. Updating now will reopen this page.', 'Later', 'Update now'],
+        ja: ['アーメンモアの新しいバージョン', 'アップデートが利用できます。更新するとこのページが開き直ります。', '後で', '今すぐ更新'],
+        ko: ['아멘모아 새 버전', '새 버전이 준비됐어요. 지금 업데이트하면 이 화면을 다시 열어요.', '나중에', '지금 업데이트'],
+      };
+      const [title, description, later, now] = updates[appLanguage()] ?? updates.ko;
+      dialog(title, description, [
+        [later, () => deferredRelease = release],
+        [now, () => {
           if (timerActive()) return;
           const target = new URL(location.href);
           target.searchParams.set('amenmoaVersion', release);

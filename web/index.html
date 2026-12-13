@@ -318,15 +318,27 @@
       const label = document.getElementById('amenmoa-startup-label');
       const retry = document.getElementById('amenmoa-startup-retry');
       const pendingUpdate = new URL(location.href).searchParams.get('amenmoaVersion');
+      const messages = {
+        ko: ['아멘모아를 여는 중…', '업데이트 적용 중…', '불러오는 데 시간이 걸리고 있어요.', '다시 불러오기'],
+        en: ['Opening AmenMoa…', 'Applying the update…', 'Loading is taking longer than usual.', 'Reload'],
+        ja: ['アーメンモアを起動しています…', 'アップデートを適用しています…', '読み込みに時間がかかっています。', '再読み込み'],
+      };
+      try {
+        const language = JSON.parse(localStorage.getItem('flutter.appLanguage'));
+        if (Object.hasOwn(messages, language)) document.documentElement.lang = language;
+      } catch (_) { /* Keep the default language. */ }
+      const copy = () => messages[document.documentElement.lang] ?? messages.ko;
       let delay;
       window.amenmoaStartupPending = () => !startup.hidden;
       window.amenmoaShowStartup = (updating) => {
         clearTimeout(delay);
-        label.textContent = updating ? '업데이트 적용 중…' : '아멘모아를 여는 중…';
+        label.textContent = copy()[updating ? 1 : 0];
+        retry.textContent = copy()[3];
         retry.hidden = true;
         startup.hidden = false;
         delay = setTimeout(() => {
-          label.textContent = '불러오는 데 시간이 걸리고 있어요.';
+          label.textContent = copy()[2];
+          retry.textContent = copy()[3];
           retry.hidden = false;
         }, 8000);
       };

@@ -1,4 +1,5 @@
 const englishCopy = <String, String>{
+  "{hours}시간 {duration}": "{hours}h {duration}",
   "함께 기도할 사람": "People to pray with",
   "@{userName} 님이 들어왔어요.": "@{userName} joined the prayer room.",
   "@{userName} 님 외 {count}명이 들어왔어요.":

@@ -30,6 +30,7 @@ class StartupGate extends StatefulWidget {
     this.nicknameAvailabilityChecker =
         const UnconfiguredNicknameAvailabilityChecker(),
     this.showGuestBrowsing = false,
+    this.textScale,
     this.minimumSplashDuration = const Duration(milliseconds: 1600),
   });
 
@@ -38,6 +39,7 @@ class StartupGate extends StatefulWidget {
   final NicknameAvailabilityChecker nicknameAvailabilityChecker;
   final Duration minimumSplashDuration;
   final bool showGuestBrowsing;
+  final ValueNotifier<double>? textScale;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -494,6 +496,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       final repository = widget.sessionRepository;
       final userId = _session?.userId;
       return AppShell(
+        textScale: widget.textScale,
         key: ValueKey(userId ?? 'guest'),
         userId: userId,
         recordRepository: userId == null

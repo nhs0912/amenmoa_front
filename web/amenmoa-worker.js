@@ -7,21 +7,21 @@ function compactText(value) {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
-function notificationCopy(payload, english) {
-  const t = (ko, en) => english ? en : ko;
-  const general = {title: t('아멘모아', 'AmenMoa'), body: t('새 알림이 도착했어요.', 'You have a new notification.')};
+function notificationCopy(payload, language) {
+  const t = (ko, en, ja) => language === 'ja' ? ja : language === 'en' ? en : ko;
+  const general = {title: t('아멘모아', 'AmenMoa', 'アーメンモア'), body: t('새 알림이 도착했어요.', 'You have a new notification.', '新しい通知が届きました。')};
   const titles = {
-    PRAYER_GOAL: t('기도 목표 달성', 'Prayer goal achieved'),
-    FOLLOW: t('새 팔로워가 생겼어요', 'You have a new follower'),
-    TOPIC_HEART: t('내 기도제목에 새 하트', 'New heart on my prayer'),
-    COMMENT: t('내 기도제목에 새 댓글', 'New comment on your prayer request'),
-    REPLY: t('내 댓글에 새 답글', 'New reply to your comment'),
-    GROUP_INVITE: t('새 모임 초대', 'New group invitation'),
-    ROOM_START: t('기도방 시작', 'Prayer room opened'),
-    ROOM_INVITE: t('라이브 기도방 초대', 'Live prayer room invitation'),
-    MENTION: t('기도제목에 나를 태그했어요', 'You were mentioned in a prayer request'),
-    MENTION_DIGEST: t('어제 나를 위한 기도', 'Yesterday’s prayers for you'),
-    TOPIC_TIMER_START: t('누군가 내 기도제목으로 기도를 시작했어요', 'Someone started praying for your request'),
+    PRAYER_GOAL: t('기도 목표 달성', 'Prayer goal achieved', '祈りの目標達成'),
+    FOLLOW: t('새 팔로워가 생겼어요', 'You have a new follower', '新しいフォロワー'),
+    TOPIC_HEART: t('내 기도제목에 새 하트', 'New heart on my prayer', '祈りのリクエストに新しいハート'),
+    COMMENT: t('내 기도제목에 새 댓글', 'New comment on your prayer request', '祈りのリクエストに新しいコメント'),
+    REPLY: t('내 댓글에 새 답글', 'New reply to your comment', 'コメントに新しい返信'),
+    GROUP_INVITE: t('새 모임 초대', 'New group invitation', 'グループへの招待'),
+    ROOM_START: t('기도방 시작', 'Prayer room opened', '祈りの部屋が開始'),
+    ROOM_INVITE: t('라이브 기도방 초대', 'Live prayer room invitation', 'ライブ祈りの部屋への招待'),
+    MENTION: t('기도제목에 나를 태그했어요', 'You were mentioned in a prayer request', '祈りのリクエストでメンションされました'),
+    MENTION_DIGEST: t('어제 나를 위한 기도', 'Yesterday’s prayers for you', 'あなたのための昨日の祈り'),
+    TOPIC_TIMER_START: t('누군가 내 기도제목으로 기도를 시작했어요', 'Someone started praying for your request', 'あなたのリクエストのために祈りが始まりました'),
   };
   const title = Object.hasOwn(titles, payload?.kind) ? titles[payload.kind] : general.title;
   if (payload?.mode === 'HIDDEN') return general;
@@ -36,7 +36,7 @@ function notificationCopy(payload, english) {
       return {
         title,
         body: t(`${handle} 님이 오늘 기도 목표 ${snippet}분을 달성했어요.`,
-          `${handle} reached today’s ${snippet}-minute prayer goal.`),
+          `${handle} reached today’s ${snippet}-minute prayer goal.`, `${handle} さんが今日の目標 ${snippet}分を達成しました。`),
       };
     }
     case 'FOLLOW': {
@@ -44,7 +44,7 @@ function notificationCopy(payload, english) {
       const handle = subject.startsWith('@') ? subject : `@${subject}`;
       return {
         title,
-        body: t(`${handle} 님이 팔로우했어요.`, `${handle} started following you.`),
+        body: t(`${handle} 님이 팔로우했어요.`, `${handle} started following you.`, `${handle} さんがあなたをフォローしました。`),
       };
     }
     case 'TOPIC_HEART': {
@@ -54,8 +54,8 @@ function notificationCopy(payload, english) {
       return {
         title,
         body: subject
-          ? t(`${handle} 님이 ${quoted}에 하트를 눌렀어요.`, `${handle} liked your prayer ${quoted}.`)
-          : t(`${handle} 님이 내 기도제목에 하트를 눌렀어요.`, `${handle} liked your prayer.`),
+          ? t(`${handle} 님이 ${quoted}에 하트를 눌렀어요.`, `${handle} liked your prayer ${quoted}.`, `${handle} さんが祈りのリクエスト「${subject}」にハートを送りました。`)
+          : t(`${handle} 님이 내 기도제목에 하트를 눌렀어요.`, `${handle} liked your prayer.`, `${handle} さんがあなたの祈りのリクエストにハートを送りました。`),
       };
     }
     case 'ROOM_INVITE': {
@@ -64,7 +64,7 @@ function notificationCopy(payload, english) {
       return {
         title,
         body: handle && subject
-          ? t(`${handle} 님이 ${quoted} 기도방에 초대했어요.`, `${handle} invited you to the prayer room ${quoted}.`)
+          ? t(`${handle} 님이 ${quoted} 기도방에 초대했어요.`, `${handle} invited you to the prayer room ${quoted}.`, `${handle} さんが祈りの部屋「${subject}」に招待しました。`)
           : subject || general.body,
       };
     }
@@ -81,7 +81,7 @@ function notificationCopy(payload, english) {
     case 'MENTION_DIGEST': {
       const day = /^\d{4}-\d{2}-\d{2}$/.test(subject) ? new Date(subject + 'T00:00:00Z') : null;
       const body = day && !Number.isNaN(day.valueOf())
-        ? new Intl.DateTimeFormat(english ? 'en' : 'ko', {dateStyle: 'medium', timeZone: 'UTC'}).format(day)
+        ? new Intl.DateTimeFormat(language, {dateStyle: 'medium', timeZone: 'UTC'}).format(day)
         : general.body;
       return {title, body};
     }
@@ -91,9 +91,9 @@ function notificationCopy(payload, english) {
       return {
         title,
         body: handle && subject
-          ? t(`${handle} 님이 ${quoted}으로 기도를 시작했어요.`, `${handle} started praying for ${quoted}.`)
+          ? t(`${handle} 님이 ${quoted}으로 기도를 시작했어요.`, `${handle} started praying for ${quoted}.`, `${handle} さんが「${subject}」のために祈り始めました。`)
           : subject
-            ? t(`누군가 ${quoted}으로 기도를 시작했어요.`, `Someone started praying for ${quoted}.`)
+            ? t(`누군가 ${quoted}으로 기도를 시작했어요.`, `Someone started praying for ${quoted}.`, `「${subject}」のために祈りが始まりました。`)
             : general.body,
       };
     }
@@ -107,16 +107,16 @@ self.addEventListener('push', event => {
     const cache = await caches.open('amenmoa-preferences').catch(() => null);
     const response = await cache?.match('/amenmoa-language').catch(() => null);
     const language = (await response?.text().catch(() => null)) ?? self.navigator.language;
-    const english = /^en\b/i.test(language ?? '');
+    const locale = /^ja\b/i.test(language ?? '') ? 'ja' : /^en\b/i.test(language ?? '') ? 'en' : 'ko';
     let payload;
     try {
       payload = event.data?.json();
     } catch (_) { /* Display a general notification if details are unavailable. */ }
-    const {title, body} = notificationCopy(payload, english);
+    const {title, body} = notificationCopy(payload, locale);
     const id = typeof payload?.id === 'string' && /^\d+$/.test(payload.id) ? payload.id : 'general';
     await self.registration.showNotification(title, {
       body,
-      lang: english ? 'en' : 'ko',
+      lang: locale,
       icon: '/icons/amenmoa-192.png',
       tag: `amenmoa-notification-${id}`,
       data: {id},

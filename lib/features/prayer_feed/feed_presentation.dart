@@ -101,6 +101,17 @@ String _englishRelativeTime(DateTime date, DateTime now) {
   return '${age.inDays ~/ 365}y ago';
 }
 
+String _japaneseRelativeTime(DateTime date, DateTime now) {
+  final age = now.difference(date);
+  if (age.inMinutes < 1) return 'たった今';
+  if (age.inHours < 1) return '${age.inMinutes}分前';
+  if (age.inDays < 1) return '${age.inHours}時間前';
+  if (age.inDays < 7) return '${age.inDays}日前';
+  if (age.inDays < 30) return '${age.inDays ~/ 7}週間前';
+  if (age.inDays < 365) return '${age.inDays ~/ 30}か月前';
+  return '${age.inDays ~/ 365}年前';
+}
+
 class FeedTimestamp extends StatefulWidget {
   const FeedTimestamp(this.date, {super.key});
   final DateTime date;
@@ -127,12 +138,14 @@ class _FeedTimestampState extends State<FeedTimestamp> {
       ),
       child: Text(
         _expanded
-            ? (AppCopy.isEnglish(context)
+            ? (!AppCopy.isKorean(context)
                   ? '${MaterialLocalizations.of(context).formatMediumDate(date)} $hours:$minutes'
                   : '${date.year}년 ${date.month}월 ${date.day}일 $hours:$minutes')
-            : (AppCopy.isEnglish(context)
-                  ? _englishRelativeTime(date, DateTime.now())
-                  : relativeFeedTime(date, DateTime.now())),
+            : switch (AppCopy.languageOf(context)) {
+                'en' => _englishRelativeTime(date, DateTime.now()),
+                'ja' => _japaneseRelativeTime(date, DateTime.now()),
+                _ => relativeFeedTime(date, DateTime.now()),
+              },
       ),
     );
   }

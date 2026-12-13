@@ -8,6 +8,7 @@ import '../features/auth/domain/nickname_availability.dart';
 import '../features/auth/domain/session_repository.dart';
 import '../features/auth/presentation/startup_gate.dart';
 import 'theme/app_theme.dart';
+import '../shared/widgets/prayer_text_scale.dart';
 import 'localization/app_language.dart';
 import 'web_safe_area.dart';
 import 'browser_history.dart';
@@ -36,6 +37,7 @@ class AmenMoaApp extends StatefulWidget {
 
 class _AmenMoaAppState extends State<AmenMoaApp> {
   late final AppLanguage _language;
+  final _textScale = ValueNotifier<double>(1);
   late final BrowserHistory _browserHistory;
 
   @override
@@ -49,6 +51,7 @@ class _AmenMoaAppState extends State<AmenMoaApp> {
   @override
   void dispose() {
     _language.dispose();
+    _textScale.dispose();
     _browserHistory.dispose();
     super.dispose();
   }
@@ -69,8 +72,16 @@ class _AmenMoaAppState extends State<AmenMoaApp> {
           AppCopy.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
-        builder: (context, child) => WebSafeArea(child: child!),
+        builder: (context, child) => WebSafeArea(
+          child: ValueListenableBuilder<double>(
+            valueListenable: _textScale,
+            child: child,
+            builder: (context, factor, child) =>
+                PrayerTextScale(factor: factor, child: child!),
+          ),
+        ),
         home: StartupGate(
+          textScale: _textScale,
           sessionRepository: widget.sessionRepository,
           emailAvailabilityChecker: widget.emailAvailabilityChecker,
           nicknameAvailabilityChecker: widget.nicknameAvailabilityChecker,

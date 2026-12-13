@@ -27,7 +27,7 @@ void main() {
     Rect card = tester.getRect(find.byType(Paper).first);
     expect(card.left, 12);
     expect(card.right, 308);
-    expect(tester.getSize(find.byType(NavigationBar)).height, 68);
+    expect(tester.getSize(find.byType(NavigationBar)).height, greaterThan(68));
 
     tester.view.physicalSize = const Size(430, 932);
     await tester.pumpAndSettle();

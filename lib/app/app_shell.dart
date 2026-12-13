@@ -15,6 +15,7 @@ import '../features/prayer_feed/prayer_feed.dart';
 import '../features/prayer_feed/topic_composer_page.dart';
 import '../features/prayer_topics/data/prayer_topic_repository.dart';
 import '../shared/widgets/content_frame.dart';
+import '../shared/widgets/prayer_text_scale.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -22,6 +23,7 @@ class AppShell extends StatefulWidget {
     this.onExitToLogin,
     this.userId,
     this.recordRepository,
+    this.textScale,
     this.feedRepository,
     this.accountEmail,
     this.accountNickname,
@@ -36,6 +38,7 @@ class AppShell extends StatefulWidget {
   final Future<void> Function()? onExitToLogin;
   final String? userId;
   final PrayerRecordRepository? recordRepository;
+  final ValueNotifier<double>? textScale;
   final PrayerFeedRepository? feedRepository;
   final String? accountEmail;
   final String? accountNickname;
@@ -93,6 +96,7 @@ class _AppShellState extends State<AppShell> {
       userId: widget.userId,
       recordRepository: widget.recordRepository,
     );
+    store.addListener(_updateTextScale);
     final showNotifications =
         kIsWeb &&
         Uri.base.queryParameters['notifications'] == '1' &&
@@ -155,10 +159,19 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  void _updateTextScale() {
+    final scale = widget.textScale;
+    if (scale == null || scale.value == store.textScale) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) scale.value = store.textScale;
+    });
+  }
+
   @override
   void dispose() {
     if (_shellRoute case final route?) _browserHistory?.clearTabs(route);
     _notificationPoll?.cancel();
+    store.removeListener(_updateTextScale);
     store.dispose();
     super.dispose();
   }
@@ -271,12 +284,8 @@ class _AppShellState extends State<AppShell> {
     },
     child: ListenableBuilder(
       listenable: store,
-      builder: (context, _) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(
-            MediaQuery.textScalerOf(context).scale(1) * store.textScale,
-          ),
-        ),
+      builder: (context, _) => PrayerTextScale(
+        factor: store.textScale,
         child: Builder(builder: _buildScaffold),
       ),
     ),
@@ -284,6 +293,23 @@ class _AppShellState extends State<AppShell> {
 
   Widget _buildScaffold(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final menuLabelSize = scaler.scale(13);
+    final availableLabelWidth = size.width / _destinations.length - 10;
+    final labelPainter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    );
+    final fitsAllLabels = _destinations.every((destination) {
+      labelPainter.text = TextSpan(
+        text: AppCopy.text(context, destination.label),
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      );
+      labelPainter.layout(maxWidth: availableLabelWidth);
+      return !labelPainter.didExceedMaxLines;
+    });
+    labelPainter.dispose();
     final expandedPhone =
         Theme.of(context).platform == TargetPlatform.iOS &&
         size.width >= 750 &&
@@ -462,7 +488,12 @@ class _AppShellState extends State<AppShell> {
                 visible: _menuVisible,
                 alignment: Alignment.topCenter,
                 child: NavigationBar(
-                  height: size.width < 600 ? 68 : null,
+                  height: size.width < 600
+                      ? (menuLabelSize > 15 ? 48 + menuLabelSize * 2 : 68)
+                      : null,
+                  labelBehavior: fitsAllLabels
+                      ? NavigationDestinationLabelBehavior.alwaysShow
+                      : NavigationDestinationLabelBehavior.onlyShowSelected,
                   selectedIndex: selected,
                   onDestinationSelected: _select,
                   destinations: [

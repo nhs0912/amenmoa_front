@@ -111,3 +111,10 @@ test('live prayer invitations use the sender and room name only in full previews
   assert.equal((await showNotification(payload, 'ko')).body, '@grace 님이 “Evening Prayer” 기도방에 초대했어요.');
   assert.equal((await showNotification({...payload, mode: 'TITLE'}, 'en')).body, '');
 });
+
+test('Japanese app language localizes notification previews', async () => {
+  const show = await showNotification({kind: 'FOLLOW', subject: 'grace'}, 'ja', 'en-US');
+  assert.equal(show.title, '新しいフォロワー');
+  assert.equal(show.body, '@grace さんがあなたをフォローしました。');
+  assert.equal(show.lang, 'ja');
+});

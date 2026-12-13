@@ -151,3 +151,10 @@ test('an expired password reset can be routed separately from other auth callbac
   assert.equal(receiver.location.href, origin + '/');
   assert.equal(receiver.window.amenmoaTakePasswordResetUrl(), callback);
 });
+
+test('email confirmation uses Japanese when selected', () => {
+  const storage = new Map([['flutter.appLanguage', '"ja"']]);
+  const receiver = page(landing + '?code=' + code, {storage});
+  receiver.run(confirmationScripts);
+  assert.equal(receiver.elements.title.textContent, 'メールアドレスの認証が完了しました');
+});

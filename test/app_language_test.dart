@@ -74,4 +74,81 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOneWidget);
   });
+  testWidgets('Japanese appears in settings and is restored after relaunch', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 820);
+    addTearDown(tester.view.reset);
+    const app = AmenMoaApp(
+      showGuestBrowsing: true,
+      minimumSplashDuration: Duration.zero,
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    final browse = find.text('기기 저장 모드로 둘러보기');
+    await tester.ensureVisible(browse);
+    await tester.tap(browse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, '프로필'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<Locale>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('日本語').last);
+    await tester.pumpAndSettle();
+    expect(find.text('文字サイズ'), findsOneWidget);
+    expect(find.text('設定'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(find.text('アーメンモアを始める'), findsOneWidget);
+  });
+
+  testWidgets(
+    'large text remains usable in settings and follows opened routes',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'textScale': 1.4});
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        const AmenMoaApp(
+          showGuestBrowsing: true,
+          minimumSplashDuration: Duration.zero,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final browse = find.text('기기 저장 모드로 둘러보기');
+      await tester.ensureVisible(browse);
+      await tester.tap(browse);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(NavigationDestination, '프로필'));
+      await tester.pumpAndSettle();
+      final settings = find.text('설정');
+      await tester.ensureVisible(settings);
+      await tester.tap(settings);
+      await tester.pumpAndSettle();
+      final heading = find.text('글씨 크기');
+      await tester.ensureVisible(heading);
+      expect(
+        MediaQuery.textScalerOf(tester.element(heading)).scale(14),
+        closeTo(14 * 1.35 * 1.4, .01),
+      );
+      final larger = find.text('크게');
+      await tester.ensureVisible(larger);
+      await tester.tap(larger);
+      await tester.pumpAndSettle();
+      expect(
+        MediaQuery.textScalerOf(tester.element(heading)).scale(14),
+        closeTo(14 * 1.35 * 1.2, .01),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
