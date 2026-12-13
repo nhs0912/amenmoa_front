@@ -852,7 +852,6 @@ class PrayerScreen extends StatelessWidget {
           ],
         ),
       ),
-      OwnPrayerCalendar(store: store),
       if (repository case final feed?)
         PrayerRoomDirectory(repository: feed, store: store)
       else
@@ -866,6 +865,7 @@ class PrayerScreen extends StatelessWidget {
         for (final entry in store.entries.take(5))
           _PrayerRecordCard(store: store, entry: entry),
       ],
+      OwnPrayerCalendar(store: store),
     ],
   );
 }
