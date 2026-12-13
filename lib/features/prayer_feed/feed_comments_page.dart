@@ -19,12 +19,14 @@ class FeedCommentsPage extends StatefulWidget {
     required this.repository,
     required this.onChanged,
     this.onFollowChanged,
+    this.store,
     this.nameDisplay = FeedNameDisplay.userName,
     this.onViewTopic,
     this.highlightedCommentId,
   });
 
   final FeedTopic topic;
+  final PrayerStore? store;
   final PrayerFeedRepository repository;
   final ValueChanged<int> onChanged;
   final ValueChanged<FeedMember>? onFollowChanged;
@@ -226,6 +228,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       FeedMemberPage(
         repository: widget.repository,
         memberId: id,
+        store: widget.store,
         nameDisplay: widget.nameDisplay,
         onFollowChanged: widget.onFollowChanged,
       ),
@@ -360,6 +363,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     topic: widget.topic,
                     repository: widget.repository,
                     commentId: comment.id,
+                    store: widget.store,
                     onFollowChanged: widget.onFollowChanged,
                     nameDisplay: widget.nameDisplay,
                   ),

@@ -27,6 +27,7 @@ Future<void> showHeartMembers(
   required FeedNameDisplay nameDisplay,
   ValueChanged<FeedMember>? onFollowChanged,
   String? commentId,
+  PrayerStore? store,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -40,6 +41,7 @@ Future<void> showHeartMembers(
       repository: repository,
       nameDisplay: nameDisplay,
       hearts: true,
+      store: store,
       commentId: commentId,
       onFollowChanged: onFollowChanged,
     ),
@@ -53,11 +55,13 @@ class PrayerParticipantsPage extends StatefulWidget {
     required this.repository,
     this.onFollowChanged,
     this.hearts = false,
+    this.store,
     this.commentId,
     this.nameDisplay = FeedNameDisplay.userName,
   });
 
   final FeedTopic topic;
+  final PrayerStore? store;
   final PrayerFeedRepository repository;
   final ValueChanged<FeedMember>? onFollowChanged;
   final FeedNameDisplay nameDisplay;
@@ -210,6 +214,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
               FeedMemberPage(
                 repository: widget.repository,
                 memberId: id,
+                store: widget.store,
                 onFollowChanged: _memberChanged,
                 nameDisplay: widget.nameDisplay,
               ),

@@ -404,7 +404,8 @@ class _AppShellState extends State<AppShell> {
                 onPressed: () async {
                   final created = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
-                      builder: (_) => FeedSearchPage(repository: repository),
+                      builder: (_) =>
+                          FeedSearchPage(repository: repository, store: store),
                     ),
                   );
                   if (mounted && created == true) {

@@ -166,6 +166,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
             DetailScaffold(
               title: '기도글과 댓글',
               child: FeedCommentsPage(
+                store: widget.store,
                 topic: topic,
                 repository: widget.repository,
                 onChanged: (_) {},

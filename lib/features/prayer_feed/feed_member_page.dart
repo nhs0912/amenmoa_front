@@ -658,25 +658,18 @@ class _MemberTopicsState extends State<_MemberTopics> {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Paper(
+            onTap: widget.store == null
+                ? null
+                : () => _openTopic(widget.store!, post),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (widget.store case final store?)
-                  TextButton(
-                    onPressed: () => _openTopic(store, post),
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(double.infinity, 44),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(child: heading(post.title)),
-                        const Icon(Icons.chevron_right),
-                      ],
-                    ),
-                  )
-                else
-                  heading(post.title),
+                Row(
+                  children: [
+                    Expanded(child: heading(post.title)),
+                    if (widget.store != null) const Icon(Icons.chevron_right),
+                  ],
+                ),
                 if (post.body.isNotEmpty) SelectableText(post.body),
                 if (post.tags.isNotEmpty)
                   note(post.tags.map((tag) => '#$tag').join(' ')),

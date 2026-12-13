@@ -10,8 +10,9 @@ import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 
 class FeedSearchPage extends StatefulWidget {
-  const FeedSearchPage({super.key, required this.repository});
+  const FeedSearchPage({super.key, required this.repository, this.store});
   final PrayerFeedRepository repository;
+  final PrayerStore? store;
 
   @override
   State<FeedSearchPage> createState() => _FeedSearchPageState();
@@ -139,6 +140,7 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
                   FeedMemberPage(
                     repository: widget.repository,
                     memberId: member.id,
+                    store: widget.store,
                     onFollowChanged: (updated) {
                       if (mounted) _updateResult(updated);
                     },

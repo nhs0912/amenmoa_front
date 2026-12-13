@@ -526,6 +526,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         builder: (context) => FractionallySizedBox(
           heightFactor: .85,
           child: FeedCommentsPage(
+            store: widget.store,
             topic: topic,
             repository: repository,
             nameDisplay: widget.store.feedNameDisplay,
@@ -963,6 +964,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       onParticipants: () => openPage(
                         context,
                         PrayerParticipantsPage(
+                          store: widget.store,
                           topic: topic,
                           repository: widget.repository!,
                           onFollowChanged: _followChanged,
@@ -971,6 +973,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       ),
                       onHearts: () => showHeartMembers(
                         context,
+                        store: widget.store,
                         topic: topic,
                         repository: widget.repository!,
                         onFollowChanged: _followChanged,
