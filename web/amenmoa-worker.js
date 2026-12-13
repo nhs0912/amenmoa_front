@@ -15,9 +15,9 @@ function notificationCopy(payload, english) {
     TOPIC_HEART: t('내 기도제목에 새 하트', 'New heart on my prayer'),
     COMMENT: t('내 기도제목에 새 댓글', 'New comment on your prayer request'),
     REPLY: t('내 댓글에 새 답글', 'New reply to your comment'),
-    GROUP_INVITE: t('새 모임 초대', 'Group invitation'),
+    GROUP_INVITE: t('새 모임 초대', 'New group invitation'),
     ROOM_START: t('기도방 시작', 'Prayer room opened'),
-    MENTION: t('기도제목에 나를 태그했어요', 'You were mentioned in a prayer'),
+    MENTION: t('기도제목에 나를 태그했어요', 'You were mentioned in a prayer request'),
     MENTION_DIGEST: t('어제 나를 위한 기도', 'Yesterday’s prayers for you'),
     TOPIC_TIMER_START: t('누군가 내 기도제목으로 기도를 시작했어요', 'Someone started praying for your request'),
   };

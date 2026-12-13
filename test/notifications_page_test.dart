@@ -145,24 +145,25 @@ void main() {
     'comment alerts show a preview and open a themed prayer and comments page',
     (tester) async {
       var showPreview = true;
+      Map<String, Object?> alert() => {
+        'id': '9',
+        'kind': 'COMMENT',
+        'targetId': '41',
+        'title': '기도 제목 예시',
+        'createdAt': '2026-12-12T09:00:00Z',
+        'read': true,
+        'commentId': '7',
+        'previewEnabled': showPreview,
+        'preview': showPreview ? '함께 기도할게요' : null,
+      };
       final api = repository((request) async {
         switch ((request.method, request.url.path)) {
           case ('GET', '$feed/notifications'):
             return jsonResponse({
-              'items': [
-                {
-                  'id': '9',
-                  'kind': 'COMMENT',
-                  'targetId': '41',
-                  'title': '기도 제목 예시',
-                  'createdAt': '2026-12-12T09:00:00Z',
-                  'read': true,
-                  'commentId': '7',
-                  'previewEnabled': showPreview,
-                  'preview': showPreview ? '함께 기도할게요' : null,
-                },
-              ],
+              'items': [alert()],
             });
+          case ('GET', '$feed/notifications/9'):
+            return jsonResponse(alert());
           case ('GET', '$feed/41'):
             return jsonResponse({
               'id': '41',
@@ -191,9 +192,13 @@ void main() {
       });
       final store = PrayerStore();
       addTearDown(store.dispose);
-      Widget app(int key) => MaterialApp(
+      Widget app(int key, {String? notificationId}) => MaterialApp(
         key: ValueKey(key),
-        home: NotificationsPage(store: store, repository: api),
+        home: NotificationsPage(
+          store: store,
+          repository: api,
+          initialNotificationId: notificationId,
+        ),
       );
       await tester.pumpWidget(app(1));
       await tester.pumpAndSettle();
@@ -210,6 +215,10 @@ void main() {
       expect(find.text('기도 내용입니다.'), findsOneWidget);
       expect(find.text('함께 기도할게요', findRichText: true), findsOneWidget);
       expect(find.text('기도글 전체 보기'), findsOneWidget);
+      await tester.pumpWidget(app(3, notificationId: '9'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, '기도글과 댓글'), findsOneWidget);
+      expect(find.text('기도 내용입니다.'), findsOneWidget);
     },
   );
 
