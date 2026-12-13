@@ -746,8 +746,7 @@ const englishCopy = <String, String>{
       "Every prayer matters.\nAdd this request to today’s prayers.",
   "오늘의 감사": "Today’s gratitude",
   "기도제목을 누르면 담기고, 다시 누르면 빠져요.": "Tap a prayer title to add or remove it.",
-  "기도제목을 누르면 담기고, 다시 누르면 빠져요. 체크한 순서대로 기도해요.":
-      "Tap a title to add or remove it. Pray in the order you check the titles.",
+  "기도제목을 누르면 담기고, 다시 누르면 빠져요. 체크한 순서대로 기도해요.": "Tap a title to add or remove it. Pray in the order you check the titles.",
   "피드에서 담거나 새 기도제목을 추가해 보세요.": "Add a prayer here or save one from the feed.",
   "체크한 순서대로 기도해요.": "You’ll pray in the order you check each request.",
   "기도 순서 {number}": "Prayer {number}",
