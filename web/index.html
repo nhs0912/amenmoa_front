@@ -130,17 +130,15 @@
       font: inherit;
     }
     html, body { background-color: var(--amenmoa-page-background, #FAFBF6); }
-    .amenmoa-pwa-dialog, .amenmoa-install-hint { font: 15px system-ui, sans-serif; color: #163f34; background: #fff; border: 1px solid #dae4db; border-radius: 18px; padding: 20px; box-shadow: 0 12px 32px #142d2129; }
+    .amenmoa-pwa-dialog { font: 15px system-ui, sans-serif; color: #163f34; background: #fff; border: 1px solid #dae4db; border-radius: 18px; padding: 20px; box-shadow: 0 12px 32px #142d2129; }
     .amenmoa-pwa-dialog { max-width: min(360px, calc(100vw - 80px)); }
     .amenmoa-pwa-dialog::backdrop { background: #132e2459; }
     .amenmoa-pwa-dialog h2 { font-size: 20px; margin: 0; }
     .amenmoa-pwa-dialog p { line-height: 1.6; }
-    .amenmoa-pwa-dialog footer, .amenmoa-install-hint { display: flex; justify-content: flex-end; gap: 8px; }
+    .amenmoa-pwa-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
     .amenmoa-pwa-dialog:not([open]) footer { display: none; }
-    .amenmoa-install-hint { position: fixed; right: max(14px, env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + 65px); z-index: 10000; padding: 8px; }
-    html[data-prayer-timer] .amenmoa-install-hint { display: none; }
-    .amenmoa-pwa-dialog button, .amenmoa-install-hint button { font: inherit; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 10px; color: #163f34; background: #edf4ef; cursor: pointer; }
-    .amenmoa-pwa-dialog button.primary, .amenmoa-install-hint button.primary { color: white; background: #163f34; }
+    .amenmoa-pwa-dialog button { font: inherit; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 10px; color: #163f34; background: #edf4ef; cursor: pointer; }
+    .amenmoa-pwa-dialog button.primary { color: white; background: #163f34; }
     .amenmoa-install-guide {
       box-sizing: border-box;
       width: min(420px, calc(100vw - 32px));
@@ -156,6 +154,7 @@
     }
     .amenmoa-install-guide header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .amenmoa-install-guide .guide-close { flex: 0 0 44px; padding: 0; font-size: 24px; }
+    .guide-reminder-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px; }
     .guide-step { margin-block: 14px 18px; }
     .guide-progress { display: flex; align-items: center; gap: 12px; }
     .guide-count { flex: none; color: #49645a; font-size: 13px; font-weight: 700; }

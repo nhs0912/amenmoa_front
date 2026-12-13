@@ -14,6 +14,16 @@
     latestReleaseRequired && latestRelease !== currentRelease;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(navigator.userAgent);
+  const iosChrome = ios && /CriOS/i.test(navigator.userAgent);
+  const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
+  const installSnoozeKey = 'amenmoa-install-snooze-until';
+  const installDismissedKey = 'amenmoa-install-dismissed';
+  const androidInstalledKey = 'amenmoa-android-installed';
+  const installSnoozeDuration = 7 * 24 * 60 * 60 * 1000;
+  let installSnoozedUntil = 0;
+  let installDismissed = false;
+  let installedInBrowser = false;
   const standalone = () => matchMedia('(display-mode: standalone)').matches ||
     navigator.standalone === true;
   const timerActive = () => document.documentElement.hasAttribute('data-prayer-timer');
@@ -55,6 +65,10 @@
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     installPrompt = event;
+    if (android) {
+      installedInBrowser = false;
+      try { localStorage.removeItem(androidInstalledKey); } catch (_) { /* Storage may be unavailable. */ }
+    }
   });
 
   function dialog(title, description, actions, {mandatory = false} = {}) {
@@ -88,7 +102,7 @@
     return true;
   }
 
-  window.amenmoaInstallApp = () => {
+  function openInstallGuide({recommended = false} = {}) {
     if (standalone() || document.querySelector('.amenmoa-pwa-dialog[open]')) return;
     let en = document.documentElement.lang === 'en';
     try {
@@ -96,11 +110,9 @@
       if (selected === 'en' || selected === 'ko') en = selected === 'en';
     } catch (_) { /* Keep the current app language. */ }
     const t = (ko, english) => en ? english : ko;
-    const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
-    const android = /Android/i.test(navigator.userAgent);
-    const browser = ios ? 'Safari' : /Edg/i.test(navigator.userAgent) ? 'Edge' : 'Chrome';
+    const browser = ios && !iosChrome ? 'Safari' : /Edg/i.test(navigator.userAgent) ? 'Edge' : 'Chrome';
     const steps = [];
-    if (inApp || (ios && /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent))) {
+    if (inApp || (ios && /FxiOS|EdgiOS/i.test(navigator.userAgent))) {
       steps.push({
         surface: t('브라우저에서 열기', 'Open in a browser'),
         title: t(`${browser}에서 아멘모아 열기`, `Open AmenMoa in ${browser}`),
@@ -112,16 +124,22 @@
     }
     if (ios) {
       steps.push({
-        surface: t('Safari 도구 막대', 'Safari toolbar'),
+        surface: t(`${browser} 도구 막대`, `${browser} toolbar`),
         title: t('공유 버튼 누르기', 'Tap Share'),
-        detail: t('주소창 근처에서 네모 위에 화살표가 있는 공유 버튼을 누르세요. 안 보이면 더보기(…)를 열고 ‘공유’를 누르세요.',
-          'Tap the square with an upward arrow near the address bar. If it’s hidden, open More (…) and tap Share.'),
-        rows: [['•••', t('더보기', 'More')], ['⇧', t('공유', 'Share'), true, 'Share']],
+        detail: iosChrome
+          ? t('Chrome 주소창 오른쪽에 있는 공유 버튼(네모 위 화살표)을 누르세요.',
+            'Tap Share (the square with an upward arrow) on the right of the Chrome address bar.')
+          : t('Safari 주소창 근처의 공유 버튼(네모 위 화살표)을 누르세요. 안 보이면 더보기(…)에서 ‘공유’를 찾으세요.',
+            'Tap Share (the square with an upward arrow) near the Safari address bar. If it’s hidden, look for Share under More (…).'),
+        rows: [['⇧', t('공유', 'Share'), true, 'Share']],
       }, {
-        surface: t('Safari 공유 메뉴', 'Safari Share menu'),
+        surface: t(`${browser} 공유 메뉴`, `${browser} Share menu`),
         title: t('홈 화면에 추가 선택', 'Choose Add to Home Screen'),
-        detail: t('공유 메뉴를 위로 밀어 아래쪽 항목을 보세요. ‘홈 화면에 추가’를 누르세요.',
-          'Swipe up in the Share menu to reveal more actions. Tap Add to Home Screen.'),
+        detail: iosChrome
+          ? t('공유 메뉴를 아래로 스크롤해 ‘홈 화면에 추가’를 누르세요. 항목이 없으면 Safari에서 같은 주소를 열고 공유 버튼을 누르세요.',
+            'Scroll down and tap Add to Home Screen. If it’s missing, open the same address in Safari and tap Share.')
+          : t('공유 메뉴를 아래로 스크롤해 ‘홈 화면에 추가’를 누르세요.',
+            'Scroll down in the Share menu and tap Add to Home Screen.'),
         rows: [['♧', t('책갈피 추가', 'Add Bookmark')], ['⌕', t('페이지에서 찾기', 'Find on Page')],
           ['+', t('홈 화면에 추가', 'Add to Home Screen'), true, 'Add to Home Screen']],
       }, {
@@ -144,8 +162,11 @@
       }, {
         surface: t(`${browser} 메뉴`, `${browser} menu`),
         title: t('앱 설치 선택하고 확인', 'Choose Install app and confirm'),
-        detail: t('‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요. 설치 확인 창이 나타나면 ‘설치’를 누르세요.',
-          'Choose Install app or Add to Home screen. Tap Install if a confirmation appears.'),
+        detail: android
+          ? t('‘홈 화면에 추가’ → ‘설치’를 누르세요. 메뉴에 ‘앱 설치’가 바로 보이면 그 항목을 누르세요.',
+            'Choose Add to Home screen, then Install. If the menu shows Install app directly, choose it.')
+          : t('‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요. 확인 창에서 ‘설치’를 누르세요.',
+            'Choose Install app or Add to Home screen. Confirm with Install.'),
         rows: [['+', t('앱 설치 / 홈 화면에 추가', 'Install app / Add to Home screen'), true]],
       });
     }
@@ -163,6 +184,7 @@
     guide.setAttribute('aria-labelledby', 'amenmoa-install-heading');
     guide.innerHTML = `
       <header><h2 id="amenmoa-install-heading"></h2><button type="button" class="guide-close">×</button></header>
+      <p class="guide-intro" hidden></p>
       <button type="button" class="primary guide-native"></button>
       <div class="guide-step" aria-live="polite">
         <div class="guide-progress"><span class="guide-count"></span><progress></progress></div>
@@ -173,7 +195,11 @@
         </div>
         <button type="button" class="guide-copy" hidden></button>
       </div>
-      <footer><button type="button" class="guide-previous"></button><button type="button" class="primary guide-next"></button></footer>`;
+      <footer><button type="button" class="guide-previous"></button><button type="button" class="primary guide-next"></button></footer>
+      <div class="guide-reminder-actions" hidden>
+        <button type="button" class="guide-snooze"></button>
+        <button type="button" class="guide-dismiss"></button>
+      </div>`;
     let step = 0;
     const previous = guide.querySelector('.guide-previous');
     const next = guide.querySelector('.guide-next');
@@ -184,7 +210,35 @@
     const rows = guide.querySelector('.guide-safari-rows');
     guide.querySelector('h2').textContent = t('아멘모아 앱 설치', 'Install AmenMoa');
     close.setAttribute('aria-label', t('설치 안내 닫기', 'Close installation guide'));
-    close.onclick = () => guide.close();
+    const dismiss = () => {
+      if (recommended) {
+        installDismissed = true;
+        try { sessionStorage.setItem(installDismissedKey, '1'); } catch (_) { /* This page still remembers. */ }
+      }
+      guide.close();
+    };
+    close.onclick = dismiss;
+    guide.addEventListener('cancel', event => {
+      event.preventDefault();
+      dismiss();
+    });
+    if (recommended) {
+      const intro = guide.querySelector('.guide-intro');
+      intro.textContent = t('아멘모아를 홈 화면에 추가하고 설정에서 알림을 켜면, 앱을 닫아도 새 소식을 받을 수 있어요.',
+        'Add AmenMoa to your Home Screen and turn on notifications in Settings to receive alerts even when the app is closed.');
+      intro.hidden = false;
+      guide.querySelector('.guide-reminder-actions').hidden = false;
+      const snooze = guide.querySelector('.guide-snooze');
+      snooze.textContent = t('일주일 동안 보지 않기', 'Don’t show for a week');
+      snooze.onclick = () => {
+        installSnoozedUntil = Date.now() + installSnoozeDuration;
+        try { localStorage.setItem(installSnoozeKey, String(installSnoozedUntil)); } catch (_) { /* This page still remembers. */ }
+        guide.close();
+      };
+      const dismissButton = guide.querySelector('.guide-dismiss');
+      dismissButton.textContent = t('닫기', 'Close');
+      dismissButton.onclick = dismiss;
+    }
     previous.textContent = t('이전', 'Back');
     native.textContent = t('바로 설치', 'Install now');
     progress.max = steps.length;
@@ -204,7 +258,7 @@
       guide.querySelector('.guide-count').textContent = t(`${steps.length}단계 중 ${step + 1}단계`, `Step ${step + 1} of ${steps.length}`);
       progress.value = step + 1;
       guide.querySelector('h3').textContent = title;
-      guide.querySelector('p').textContent = detail;
+      guide.querySelector('.guide-step p').textContent = detail;
       guide.querySelector('.guide-safari-header strong').textContent = surface;
       rows.replaceChildren();
       for (const [icon, label, target, english] of menuRows) {
@@ -242,6 +296,7 @@
         rows.append(row);
       }
       previous.hidden = step === 0;
+      next.hidden = last && recommended;
       next.textContent = last ? t('닫기', 'Close') : t('다음 단계', 'Next step');
       native.hidden = !installPrompt || ios || inApp || last;
       copy.hidden = !copyLink;
@@ -255,7 +310,7 @@
     };
     next.onclick = () => {
       if (step === steps.length - 1) {
-        guide.close();
+        dismiss();
       } else {
         step++;
         renderStep();
@@ -279,7 +334,8 @@
     renderStep();
     document.body.append(guide);
     guide.showModal();
-  };
+  }
+  window.amenmoaInstallApp = () => openInstallGuide();
   window.amenmoaInstallAvailable = () => !standalone();
 
   async function checkVersion() {
@@ -442,25 +498,36 @@
   document.addEventListener('visibilitychange', checkVersion);
   setInterval(checkVersion, 60000);
 
-  window.addEventListener('load', () => {
-    setTimeout(() => {
-      if (standalone() || timerActive() || authCallback() ||
-          !(ios || /Android/.test(navigator.userAgent))) return;
-      try {
-        if (localStorage.getItem('amenmoa-install-hint')) return;
-        localStorage.setItem('amenmoa-install-hint', 'seen');
-      } catch (_) { return; }
-      const hint = document.createElement('aside');
-      hint.className = 'amenmoa-install-hint';
-      hint.innerHTML = '<button class="primary"></button><button></button>';
-      const [add, close] = hint.querySelectorAll('button');
-      const english = document.documentElement.lang === 'en';
-      add.textContent = english ? 'Add to Home Screen' : '홈 화면에 추가';
-      close.textContent = english ? 'Close' : '닫기';
-      add.onclick = () => { hint.remove(); window.amenmoaInstallApp(); };
-      close.onclick = () => hint.remove();
-      window.addEventListener('appinstalled', () => hint.remove(), {once: true});
-      document.body.append(hint);
-    }, 10000);
+  window.addEventListener('appinstalled', () => {
+    installedInBrowser = true;
+    installPrompt = undefined;
+    if (android) {
+      try { localStorage.setItem(androidInstalledKey, '1'); } catch (_) { /* This page still remembers. */ }
+    }
   });
+
+  function recommendInstall() {
+    if (!(ios || android) || standalone() || installedInBrowser || installDismissed ||
+        document.hidden || timerActive() || authCallback() || checkingRelease ||
+        window.amenmoaTakePasswordResetUrl || window.amenmoaTakeContactEmailToken ||
+        document.querySelector('#amenmoa-startup:not([hidden]), .amenmoa-pwa-dialog[open]')) return;
+    try {
+      if (sessionStorage.getItem(installDismissedKey) ||
+          (android && localStorage.getItem(androidInstalledKey))) return;
+      const stored = Number(localStorage.getItem(installSnoozeKey));
+      if (Number.isFinite(stored)) installSnoozedUntil = Math.max(installSnoozedUntil, stored);
+    } catch (_) { /* Fall back to the choices saved for this page. */ }
+    if (Date.now() < installSnoozedUntil) return;
+    openInstallGuide({recommended: true});
+  }
+
+  if (ios || android) {
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        recommendInstall();
+        setInterval(recommendInstall, 60000);
+        document.addEventListener('visibilitychange', recommendInstall);
+      }, 10000);
+    }, {once: true});
+  }
 })();
