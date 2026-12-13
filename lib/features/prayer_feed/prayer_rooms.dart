@@ -414,7 +414,7 @@ class _RoomTimerState extends State<_RoomTimer> {
         ),
       );
     } on Object catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: UiErrorText(
@@ -422,6 +422,7 @@ class _RoomTimerState extends State<_RoomTimer> {
             ),
           ),
         );
+      }
     } finally {
       if (mounted) setState(() => _inviting = false);
     }
@@ -556,17 +557,19 @@ class _LiveParticipantsSheetState extends State<_LiveParticipantsSheet> {
       final people = await widget.repository.loadLiveRoomParticipants(
         widget.room.id,
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _participants = people;
           _failed = false;
         });
+      }
     } on Object {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _participants = null;
           _failed = true;
         });
+      }
     } finally {
       _loading = false;
     }
