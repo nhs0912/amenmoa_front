@@ -88,7 +88,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_load());
+    if (state == AppLifecycleState.resumed) unawaited(_refresh());
   }
 
   Future<void> _refresh() async {
@@ -99,8 +99,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     final repository = widget.repository;
     if (widget.group != null ||
         widget.topicId != null ||
-        repository is! ApiPrayerTopicRepository)
+        repository is! ApiPrayerTopicRepository) {
       return;
+    }
     final generation = ++_recommendationGeneration;
     try {
       final members = await repository.loadRecommendedMembers();
