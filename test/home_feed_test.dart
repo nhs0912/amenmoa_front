@@ -3,9 +3,10 @@ import 'dart:convert';
 
 import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/experience/experience.dart'
-    show SetupPage;
+    show PrayerStore, SetupPage;
 import 'package:amenmoa_front/features/experience/prayer_record.dart';
 import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
+import 'package:amenmoa_front/features/prayer_feed/home_feed_page.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,70 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets(
+    'the prayer feed suggests public accounts and follows from a card',
+    (tester) async {
+      final store = PrayerStore();
+      addTearDown(store.dispose);
+      const feed = '/api/v1/prayer-feed';
+      var followed = false;
+      Map<String, Object> profile(
+        String id,
+        String userName, {
+        bool privateProfile = false,
+      }) => {
+        'id': id,
+        'userName': userName,
+        'mine': false,
+        'followed': followed,
+        'privateProfile': privateProfile,
+        'followers': 0,
+        'following': 0,
+      };
+      final repository = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://amenmoa.example'),
+        accessToken: () async => 'test-token',
+        isSignedIn: () => true,
+        httpClient: MockClient((request) async {
+          final result = switch ((request.method, request.url.path)) {
+            ('GET', feed) => {'items': []},
+            ('GET', '$feed/members/recommended') => [
+              profile('2', 'grace'),
+              profile('3', 'private-user', privateProfile: true),
+            ],
+            ('PUT', '$feed/members/2/follow') => () {
+              followed = true;
+              return profile('2', 'grace');
+            }(),
+            _ => throw StateError('Unexpected request ${request.url.path}'),
+          };
+          return http.Response(
+            jsonEncode(result),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HomeFeedPage(store: store, repository: repository),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('함께 기도할 사람'), findsOneWidget);
+      expect(find.text('@grace'), findsOneWidget);
+      expect(find.text('@private-user'), findsNothing);
+      final follow = find.text('팔로우');
+      await tester.ensureVisible(follow);
+      await tester.tap(follow);
+      await tester.pumpAndSettle();
+      expect(followed, isTrue);
+      expect(find.text('@grace'), findsNothing);
+    },
+  );
+
   test('relative timestamps cover minutes through years', () {
     final now = DateTime.utc(2026, 12, 9, 18);
     const cases = [

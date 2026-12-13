@@ -558,6 +558,11 @@ class ApiPrayerTopicRepository
         ) as Map<String, dynamic>,
       );
 
+  Future<List<FeedMember>> loadRecommendedMembers() async =>
+      (await _request('GET', '$_feed/members/recommended') as List)
+          .map((member) => FeedMember.fromJson(member as Map<String, dynamic>))
+          .toList();
+
   @override
   Future<List<FeedMember>> searchFeedMembers(String query) async =>
       (await _request('GET', '$_feed/members/search', query: {'query': query})
@@ -872,6 +877,7 @@ class ApiPrayerTopicRepository
             id: member['id'] as String,
             userName: member['userName'] as String,
             name: member['name'] as String?,
+            mine: member['mine'] == true,
           ),
       ],
     );

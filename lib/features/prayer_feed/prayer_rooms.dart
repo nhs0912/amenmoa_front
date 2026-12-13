@@ -356,6 +356,9 @@ class _RoomTimer extends StatefulWidget {
 class _RoomTimerState extends State<_RoomTimer> {
   late final Timer _heartbeat;
   late final Timer _rosterPoll;
+  Timer? _noticeTimer;
+  Set<String>? _knownPeople;
+  ({String userName, int count})? _joinNotice;
   late int _activeCount = widget.room.activeCount;
   bool _loadingRoster = false;
   bool _inviting = false;
@@ -365,29 +368,56 @@ class _RoomTimerState extends State<_RoomTimer> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadCount());
+    unawaited(_loadRoster());
     _heartbeat = Timer.periodic(
       const Duration(seconds: 35),
       (_) => _send(true),
     );
     _rosterPoll = Timer.periodic(
-      const Duration(seconds: 12),
-      (_) => _loadCount(),
+      const Duration(seconds: 5),
+      (_) => _loadRoster(),
     );
   }
 
-  Future<void> _loadCount() async {
+  Future<void> _loadRoster() async {
     final repository = widget.repository;
     if (_loadingRoster || repository is! ApiPrayerTopicRepository) return;
     _loadingRoster = true;
     try {
-      final room = await repository.loadRoom(widget.room.id);
-      if (mounted) setState(() => _activeCount = room.activeCount);
+      final roster = await repository.loadLiveRoomParticipants(widget.room.id);
+      if (!mounted) return;
+      final previous = _knownPeople;
+      _knownPeople = roster.people.length == roster.activeCount
+          ? roster.people.map((person) => person.id).toSet()
+          : null;
+      final arrived = previous == null
+          ? <LiveRoomMember>[]
+          : roster.people
+                .where(
+                  (person) => !person.mine && !previous.contains(person.id),
+                )
+                .toList();
+      setState(() => _activeCount = roster.activeCount);
+      if (arrived.isNotEmpty && ModalRoute.of(context)?.isCurrent == true) {
+        _noticeTimer?.cancel();
+        setState(
+          () => _joinNotice = (
+            userName: arrived.first.userName,
+            count: arrived.length,
+          ),
+        );
+        _noticeTimer = Timer(const Duration(seconds: 3), _dismissJoinNotice);
+      }
     } on Object {
       // Keep the most recently confirmed count while reconnecting.
     } finally {
       _loadingRoster = false;
     }
+  }
+
+  void _dismissJoinNotice() {
+    _noticeTimer?.cancel();
+    if (mounted) setState(() => _joinNotice = null);
   }
 
   Future<void> _invite(ApiPrayerTopicRepository repository) async {
@@ -447,6 +477,7 @@ class _RoomTimerState extends State<_RoomTimer> {
     _disposed = true;
     _heartbeat.cancel();
     _rosterPoll.cancel();
+    _noticeTimer?.cancel();
     _send(false);
     super.dispose();
   }
@@ -454,7 +485,7 @@ class _RoomTimerState extends State<_RoomTimer> {
   @override
   Widget build(BuildContext context) {
     final repository = widget.repository;
-    return TimerPage(
+    final timer = TimerPage(
       store: widget.store,
       title: widget.room.title,
       kind: '기도방',
@@ -479,6 +510,70 @@ class _RoomTimerState extends State<_RoomTimer> {
               icon: const Icon(Icons.person_add_alt_1_outlined),
             ),
         ],
+      ],
+    );
+    final notice = _joinNotice;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        timer,
+        if (notice != null)
+          PositionedDirectional(
+            top: MediaQuery.paddingOf(context).top + kToolbarHeight + 8,
+            start: 12,
+            end: 12,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: Material(
+                  elevation: 3,
+                  color: const Color(0xFF243F36),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 12,
+                      end: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.person_add_alt_1_outlined,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Semantics(
+                            liveRegion: true,
+                            child: UiText(
+                              notice.count == 1
+                                  ? '@{userName} 님이 들어왔어요.'
+                                  : '@{userName} 님 외 {count}명이 들어왔어요.',
+                              values: {
+                                'userName': notice.userName,
+                                'count': notice.count - 1,
+                              },
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _dismissJoinNotice,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('OK'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -60,6 +60,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     with WidgetsBindingObserver {
   FeedSource _source = FeedSource.all;
   List<FeedTopic> _topics = [];
+  List<FeedMember> _recommendations = [];
+  int _recommendationGeneration = 0;
   final _pendingActions = <String>{};
   final _followingUpdates = <String>{};
   String? _nextBefore;
@@ -74,6 +76,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     WidgetsBinding.instance.addObserver(this);
     _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
     unawaited(_load());
+    unawaited(_loadRecommendations());
   }
 
   @override
@@ -86,6 +89,33 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_load());
+  }
+
+  Future<void> _refresh() async {
+    await Future.wait([_load(), _loadRecommendations()]);
+  }
+
+  Future<void> _loadRecommendations() async {
+    final repository = widget.repository;
+    if (widget.group != null ||
+        widget.topicId != null ||
+        repository is! ApiPrayerTopicRepository)
+      return;
+    final generation = ++_recommendationGeneration;
+    try {
+      final members = await repository.loadRecommendedMembers();
+      if (!mounted || generation != _recommendationGeneration) return;
+      setState(
+        () => _recommendations = members
+            .where(
+              (member) =>
+                  !member.mine && !member.followed && !member.privateProfile,
+            )
+            .toList(),
+      );
+    } on Object {
+      // Recommendations are optional and should not block the prayer feed.
+    }
   }
 
   Future<void> _load({bool more = false}) async {
@@ -522,7 +552,13 @@ class _HomeFeedPageState extends State<HomeFeedPage>
 
   void _followChanged(FeedMember member) {
     if (!mounted) return;
+    _recommendationGeneration++;
     setState(() {
+      if (member.followed) {
+        _recommendations = _recommendations
+            .where((candidate) => candidate.id != member.id)
+            .toList();
+      }
       _topics = [
         for (final topic in _topics)
           if (topic.authorId != member.id)
@@ -552,14 +588,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     ),
   );
 
-  Future<void> _toggleFollow(FeedTopic topic, String id) async {
+  Future<void> _setFollowing(String id, bool following) async {
     if (!_followingUpdates.add(id)) return;
     setState(() {});
     try {
-      final member = await widget.repository!.setFollowing(
-        id,
-        !topic.authorFollowed,
-      );
+      final member = await widget.repository!.setFollowing(id, following);
       _followChanged(member);
     } on Object catch (error) {
       if (mounted) {
@@ -705,7 +738,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       final isGroup = widget.group != null;
       final isDetail = widget.topicId != null;
       return RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: _refresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -770,6 +803,17 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                             icon: const Icon(Icons.refresh),
                           ),
                       ],
+                    ),
+                  if (hasFeed &&
+                      !isGroup &&
+                      !isDetail &&
+                      _recommendations.isNotEmpty)
+                    _RecommendedPrayerMembers(
+                      repository: widget.repository!,
+                      members: _recommendations,
+                      busy: _followingUpdates,
+                      onProfile: _openMember,
+                      onFollow: (id) => _setFollowing(id, true),
                     ),
                   if (hasFeed && !isGroup && !isDetail) ...[
                     const SizedBox(height: 8),
@@ -909,7 +953,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                               topic.mine ||
                               _followingUpdates.contains(authorId)
                           ? null
-                          : () => _toggleFollow(topic, authorId),
+                          : () =>
+                                _setFollowing(authorId, !topic.authorFollowed),
                       onPray: () => _prayForTopic(topic),
                       onParticipants: () => openPage(
                         context,
@@ -1053,6 +1098,105 @@ class _LandscapePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LandscapePainter oldDelegate) => false;
+}
+
+class _RecommendedPrayerMembers extends StatelessWidget {
+  const _RecommendedPrayerMembers({
+    required this.repository,
+    required this.members,
+    required this.busy,
+    required this.onProfile,
+    required this.onFollow,
+  });
+
+  final PrayerFeedRepository repository;
+  final List<FeedMember> members;
+  final Set<String> busy;
+  final ValueChanged<String> onProfile, onFollow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          UiText(
+            '함께 기도할 사람',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: forest,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                for (final member in members)
+                  Card(
+                    margin: EdgeInsets.zero,
+                    elevation: 0,
+                    color: theme.colorScheme.surfaceContainerLow,
+                    child: SizedBox(
+                      width: 148,
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => onProfile(member.id),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Column(
+                                  spacing: 4,
+                                  children: [
+                                    FeedAvatar(
+                                      repository: repository,
+                                      memberId: member.id,
+                                      version: member.avatarVersion,
+                                      size: 42,
+                                    ),
+                                    Text(
+                                      member.name?.trim().isNotEmpty == true
+                                          ? member.name!
+                                          : member.userName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelLarge,
+                                    ),
+                                    Text(
+                                      '@${member.userName}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            FeedFollowButton(
+                              following: false,
+                              onPressed: busy.contains(member.id)
+                                  ? null
+                                  : () => onFollow(member.id),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _PrayerSummary extends StatelessWidget {

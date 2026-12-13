@@ -242,7 +242,12 @@ class PrayerRoom {
   bool get live => open && activeCount > 0;
 }
 
-typedef LiveRoomMember = ({String id, String userName, String? name});
+typedef LiveRoomMember = ({
+  String id,
+  String userName,
+  String? name,
+  bool mine,
+});
 typedef LiveRoomParticipants = ({int activeCount, List<LiveRoomMember> people});
 
 typedef RoomAudience = ({Map<String, String> guests, List<String> groupIds});

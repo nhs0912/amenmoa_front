@@ -24,6 +24,10 @@ void main() {
       'open': true,
       'restricted': false,
     };
+    final people = <Map<String, Object>>[
+      {'id': '8', 'userName': 'grace', 'name': '은혜', 'mine': true},
+      {'id': '9', 'userName': 'hope'},
+    ];
     final repository = ApiPrayerTopicRepository(
       baseUri: Uri.parse('https://amenmoa.example'),
       accessToken: () async => 'test-token',
@@ -36,11 +40,8 @@ void main() {
           '$base/rooms' => [room],
           '$base/rooms/7' => room,
           '$base/rooms/7/participants' => {
-            'activeCount': 2,
-            'people': [
-              {'id': '8', 'userName': 'grace', 'name': '은혜'},
-              {'id': '9', 'userName': 'hope'},
-            ],
+            'activeCount': people.length,
+            'people': people,
           },
           _ => throw StateError('Unexpected request ${request.url.path}'),
         };
@@ -75,6 +76,26 @@ void main() {
     await tester.tap(find.byTooltip('참여자 2명'));
     await tester.pumpAndSettle();
     expect(find.text('@hope'), findsOneWidget);
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('님이 들어왔어요.'), findsNothing);
+
+    people.add({'id': '10', 'userName': 'faith'});
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.text('@faith 님이 들어왔어요.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(find.text('@faith 님이 들어왔어요.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('@faith 님이 들어왔어요.'), findsNothing);
+
+    people.add({'id': '11', 'userName': 'joy'});
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.text('@joy 님이 들어왔어요.'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    expect(find.text('@joy 님이 들어왔어요.'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });

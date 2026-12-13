@@ -1,4 +1,8 @@
 const englishCopy = <String, String>{
+  "함께 기도할 사람": "People to pray with",
+  "@{userName} 님이 들어왔어요.": "@{userName} joined the prayer room.",
+  "@{userName} 님 외 {count}명이 들어왔어요.":
+      "@{userName} and {count} others joined the prayer room.",
   "참여자 {count}명": "{count} participants",
   "기도방 친구 초대": "Invite friends to the prayer room",
   "팔로잉 목록에서 초대할 친구를 선택해 주세요.": "Choose people you follow to invite.",
