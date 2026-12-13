@@ -7,6 +7,7 @@ Future<String> currentBrowserPush(String key) async => '';
 Future<({String endpoint, String? error})> subscribeBrowserPush(
   String key,
 ) async => (endpoint: '', error: 'worker');
+Future<Map<String, String>> browserPushDetails() async => const {};
 Future<void> stopBrowserPush() async {}
 
 String webAppRelease() => '';

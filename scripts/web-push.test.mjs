@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const worker = readFileSync(new URL('../web/amenmoa-worker.js', import.meta.url), 'utf8');
+
+async function showNotification(payload, appLanguage, browserLanguage = 'ko-KR') {
+  const listeners = {};
+  let shown;
+  vm.runInNewContext(worker, {
+    self: {
+      navigator: {language: browserLanguage},
+      addEventListener: (event, listener) => { listeners[event] = listener; },
+      registration: {showNotification: async (title, options) => { shown = {title, ...options}; }},
+    },
+    caches: {open: async () => ({
+      match: async () => appLanguage ? {text: async () => appLanguage} : undefined,
+    })},
+  });
+  let pending;
+  listeners.push({
+    data: payload === undefined ? undefined : {json: () => payload},
+    waitUntil: promise => { pending = promise; },
+  });
+  await pending;
+  return shown;
+}
+
+test('the selected app language controls detailed follower previews', async () => {
+  const event = {id: '26', kind: 'FOLLOW', subject: 'prayerfriend'};
+  const english = await showNotification(event, 'en', 'ko-KR');
+  assert.equal(english.title, 'New follower');
+  assert.equal(english.body, '@prayerfriend started following you.');
+  assert.equal(english.lang, 'en');
+  assert.equal(english.tag, 'amenmoa-notification-26');
+
+  const korean = await showNotification(event, 'ko', 'en-US');
+  assert.equal(korean.body, '@prayerfriend 님이 팔로우했어요.');
+  assert.equal(korean.lang, 'ko');
+});
+
+test('delivery without a preview displays a general notification in the app language', async () => {
+  const english = await showNotification(undefined, 'en');
+  assert.equal(english.body, 'You have a new notification.');
+  const korean = await showNotification({kind: 'UNKNOWN'}, 'ko', 'en-US');
+  assert.equal(korean.body, '새 알림이 도착했어요.');
+});
+
+test('short comment previews include the prayer title and excerpt', async () => {
+  const comment = {kind: 'COMMENT', subject: 'Prayer request', snippet: 'Thinking of you.\nI’m praying.'};
+  const result = await showNotification(comment, 'en');
+  assert.equal(result.title, 'New comment');
+  assert.equal(result.body, '“Prayer request” · Thinking of you. I’m praying.');
+});

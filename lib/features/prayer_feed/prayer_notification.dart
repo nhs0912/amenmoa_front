@@ -60,6 +60,7 @@ class PrayerNotificationPreferences {
     this.followAlerts = true,
     this.sharePrayerStart = true,
     this.notificationPreviews = true,
+    this.pushPreviews = false,
   });
 
   PrayerNotificationPreferences.fromJson(Map<String, dynamic> data)
@@ -70,10 +71,11 @@ class PrayerNotificationPreferences {
       mentionDigest = data['mentionDigest'] as bool? ?? true,
       followAlerts = data['followAlerts'] as bool? ?? true,
       sharePrayerStart = data['sharePrayerStart'] as bool? ?? true,
-      notificationPreviews = data['notificationPreviews'] as bool? ?? true;
+      notificationPreviews = data['notificationPreviews'] as bool? ?? true,
+      pushPreviews = data['pushPreviews'] as bool? ?? false;
 
   final bool groupInvite, comments, roomStart, mentions, mentionDigest;
-  final bool followAlerts, sharePrayerStart, notificationPreviews;
+  final bool followAlerts, sharePrayerStart, notificationPreviews, pushPreviews;
 
   PrayerNotificationPreferences copyWith({
     bool? groupInvite,
@@ -84,6 +86,7 @@ class PrayerNotificationPreferences {
     bool? followAlerts,
     bool? sharePrayerStart,
     bool? notificationPreviews,
+    bool? pushPreviews,
   }) => PrayerNotificationPreferences(
     groupInvite: groupInvite ?? this.groupInvite,
     comments: comments ?? this.comments,
@@ -93,6 +96,7 @@ class PrayerNotificationPreferences {
     followAlerts: followAlerts ?? this.followAlerts,
     sharePrayerStart: sharePrayerStart ?? this.sharePrayerStart,
     notificationPreviews: notificationPreviews ?? this.notificationPreviews,
+    pushPreviews: pushPreviews ?? this.pushPreviews,
   );
 
   Map<String, bool> toJson() => {
@@ -104,6 +108,7 @@ class PrayerNotificationPreferences {
     'followAlerts': followAlerts,
     'sharePrayerStart': sharePrayerStart,
     'notificationPreviews': notificationPreviews,
+    'pushPreviews': pushPreviews,
   };
 }
 

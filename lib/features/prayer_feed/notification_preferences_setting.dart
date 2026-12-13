@@ -61,7 +61,7 @@ class _NotificationPreferencesSettingState
         if (preferences != null) ...[
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            title: const UiText('알림 미리보기'),
+            title: const UiText('알림함 미리보기'),
             subtitle: const UiText('알림함에서 기도제목과 댓글 일부를 미리 보여드려요.'),
             value: preferences.notificationPreviews,
             onChanged: _busy
@@ -69,6 +69,23 @@ class _NotificationPreferencesSettingState
                 : (enabled) => _update(
                     preferences.copyWith(notificationPreviews: enabled),
                   ),
+          ),
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const UiText('잠금 화면 알림 미리보기'),
+            subtitle: const UiText('기기의 푸시 알림에 팔로워 이름, 기도제목, 댓글 일부를 표시해요.'),
+            value: preferences.pushPreviews,
+            onChanged: _busy
+                ? null
+                : (enabled) {
+                    if (enabled) {
+                      unawaited(widget.repository.refreshExistingPushKeys());
+                    }
+                    unawaited(
+                      _update(preferences.copyWith(pushPreviews: enabled)),
+                    );
+                  },
           ),
           const Divider(height: 1),
           SwitchListTile.adaptive(

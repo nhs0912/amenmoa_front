@@ -393,6 +393,16 @@
     return existing.endpoint;
   };
 
+  window.amenmoaPushDetails = async () => {
+    if (['install', 'denied', 'unsupported'].includes(window.amenmoaPushStatus())) return '{}';
+    const active = await readyPushWorker();
+    const subscription = (await active.pushManager.getSubscription())?.toJSON();
+    const {p256dh, auth} = subscription?.keys ?? {};
+    return subscription?.endpoint && p256dh && auth
+      ? JSON.stringify({endpoint: subscription.endpoint, p256dh, auth})
+      : '{}';
+  };
+
   window.amenmoaSubscribePush = async publicKey => {
     if (!registration) return JSON.stringify({error: 'worker'});
     let applicationServerKey;

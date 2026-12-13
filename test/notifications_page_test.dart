@@ -245,6 +245,13 @@ void main() {
       'followAlerts': true,
       'sharePrayerStart': true,
       'notificationPreviews': true,
+      'pushPreviews': false,
     });
+    final lockScreen = find.widgetWithText(SwitchListTile, '잠금 화면 알림 미리보기');
+    await tester.ensureVisible(lockScreen);
+    await tester.tap(lockScreen);
+    await tester.pumpAndSettle();
+    expect(settings['pushPreviews'], isTrue);
+    expect(settings['notificationPreviews'], isTrue);
   });
 }

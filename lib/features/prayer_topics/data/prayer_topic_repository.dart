@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../../../app/web_app_features.dart';
 import '../../prayer_feed/prayer_feed.dart';
 import '../../prayer_feed/prayer_notification.dart';
 import '../domain/prayer_topic.dart';
@@ -498,11 +499,31 @@ class ApiPrayerTopicRepository
   }
 
   Future<void> savePushSubscription(String endpoint) async {
+    Map<String, String> details = const {};
+    try {
+      details = await browserPushDetails();
+    } on Object {
+      // A browser without subscription keys can still receive general alerts.
+    }
     await _request(
       'PUT',
       '$_feed/notifications/subscription',
-      body: {'endpoint': endpoint},
+      body: details['endpoint'] == endpoint ? details : {'endpoint': endpoint},
     );
+  }
+
+  Future<void> refreshExistingPushKeys() async {
+    try {
+      final details = await browserPushDetails();
+      if (details.isEmpty) return;
+      await _request(
+        'PUT',
+        '$_feed/notifications/subscription/keys',
+        body: details,
+      );
+    } on Object {
+      // Existing subscriptions still receive general alerts if keys cannot be refreshed.
+    }
   }
 
   Future<void> removePushSubscription(String endpoint) async {

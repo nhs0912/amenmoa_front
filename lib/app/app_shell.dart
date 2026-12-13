@@ -123,6 +123,10 @@ class _AppShellState extends State<AppShell> {
       });
     }
     if (widget.feedRepository != null) {
+      if (widget.feedRepository case final ApiPrayerTopicRepository api
+          when kIsWeb) {
+        unawaited(api.refreshExistingPushKeys());
+      }
       unawaited(_refreshNotifications());
       _notificationPoll = Timer.periodic(
         const Duration(seconds: 30),

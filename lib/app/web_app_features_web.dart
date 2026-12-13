@@ -19,6 +19,8 @@ external JSString _status();
 external JSPromise<JSString> _current(JSString key);
 @JS('amenmoaSubscribePush')
 external JSPromise<JSString> _subscribe(JSString key);
+@JS('amenmoaPushDetails')
+external JSPromise<JSString> _pushDetails();
 @JS('amenmoaDisablePush')
 external JSPromise<JSAny?> _stop();
 
@@ -39,6 +41,12 @@ Future<({String endpoint, String? error})> subscribeBrowserPush(
     endpoint: data['endpoint'] as String? ?? '',
     error: data['error'] as String?,
   );
+}
+
+Future<Map<String, String>> browserPushDetails() async {
+  if (!globalContext.has('amenmoaPushDetails')) return const {};
+  final json = jsonDecode((await _pushDetails().toDart).toDart) as Map;
+  return Map<String, String>.from(json);
 }
 
 Future<void> stopBrowserPush() async {
