@@ -393,15 +393,18 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
               children: [
                 if (widget.onViewTopic case final view?) ...[
                   Paper(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    color: const Color(0xFFFFFCF6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 8,
                       children: [
                         Text(
                           widget.topic.title,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: forest,
+                              ),
                         ),
                         if (widget.topic.body.isNotEmpty)
                           Text(

@@ -980,7 +980,7 @@ class _PrayerSummary extends StatelessWidget {
         store.recordError == null &&
         store.entries.isEmpty;
     return Paper(
-      color: sage,
+      color: const Color(0xFFE9EDDE),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1238,6 +1238,8 @@ class _TopicCard extends StatelessWidget {
     final liked = interactions.myReaction == FeedInteractions.heart;
     final heartCount = interactions.reactionCounts[FeedInteractions.heart] ?? 0;
     return Paper(
+      feedRow: onOpen != null,
+      color: onOpen != null ? Colors.transparent : const Color(0xFFFFFCF6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1303,7 +1305,11 @@ class _TopicCard extends StatelessWidget {
                     ],
                   )
                 else
-                  heading(topic.title),
+                  Text(
+                    topic.title,
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(color: forest, fontWeight: FontWeight.w800),
+                  ),
                 if (topic.body.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   if (onOpen == null)

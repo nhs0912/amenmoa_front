@@ -24,6 +24,7 @@ class _WebPushSettingState extends State<WebPushSetting>
   String? _error;
   bool _registered = false;
   bool _previewReady = false;
+  bool? _previewsEnabled;
   bool _busy = false;
 
   @override
@@ -73,8 +74,12 @@ class _WebPushSettingState extends State<WebPushSetting>
           status = await widget.repository.pushSubscriptionStatus(endpoint);
         }
       }
+      final previewsEnabled = status.registered
+          ? (await widget.repository.loadNotificationPreferences()).pushPreviews
+          : null;
       if (mounted) {
         setState(() {
+          _previewsEnabled = previewsEnabled;
           _key = key;
           _endpoint = endpoint;
           _registered = status.registered;
@@ -134,6 +139,31 @@ class _WebPushSettingState extends State<WebPushSetting>
     }
   }
 
+  Future<void> _enablePreviews() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final preferences = await widget.repository.loadNotificationPreferences();
+      await widget.repository.saveNotificationPreferences(
+        preferences.copyWith(pushPreviews: true),
+      );
+      if (mounted) {
+        _busy = false;
+        await _refresh();
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = '알림 설정을 저장하지 못했어요.';
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = browserPushStatus();
@@ -159,6 +189,14 @@ class _WebPushSettingState extends State<WebPushSetting>
             )
           else ...[
             UiText(_registered ? '이 기기에 알림이 켜져 있어요.' : '앱을 닫아도 알림을 받을 수 있어요.'),
+            if (_registered && _previewsEnabled == true && _previewReady)
+              const UiText('잠금 화면 미리보기 연결됨'),
+            if (_registered && _previewsEnabled == false)
+              TextButton.icon(
+                onPressed: _busy ? null : _enablePreviews,
+                icon: const Icon(Icons.preview_outlined),
+                label: const UiText('잠금 화면 미리보기 켜기'),
+              ),
             if (_registered && !_previewReady)
               TextButton.icon(
                 onPressed: _busy ? null : _refresh,

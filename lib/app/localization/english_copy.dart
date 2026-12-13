@@ -1106,4 +1106,9 @@ const englishCopy = <String, String>{
   "다른 사람이 내 기도제목으로 기도를 시작하면 알려드려요.":
       "Get notified when someone starts a timer for your prayer.",
   "{actor} 님이 “{topic}”으로 기도를 시작했어요.": "{actor} started praying for “{topic}”.",
+  "읽지 않은 알림": "Unread",
+  "이전": "Earlier",
+  "읽지 않은 알림이 없어요.": "You’re all caught up.",
+  "잠금 화면 미리보기 연결됨": "Lock screen previews are connected",
+  "잠금 화면 미리보기 켜기": "Turn on lock screen previews",
 };

@@ -553,17 +553,21 @@ class Paper extends StatelessWidget {
     required this.child,
     this.color = Colors.white,
     this.onTap,
+    this.feedRow = false,
   });
   final Widget child;
   final Color color;
   final VoidCallback? onTap;
+  final bool feedRow;
   @override
   Widget build(BuildContext context) => Material(
     color: color,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(22),
-      side: const BorderSide(color: Color(0xFFE2E8E0)),
-    ),
+    shape: feedRow
+        ? const Border(bottom: BorderSide(color: Color(0xFFE1DBCF)))
+        : RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: const BorderSide(color: Color(0xFFE2E8E0)),
+          ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,

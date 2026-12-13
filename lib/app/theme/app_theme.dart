@@ -10,9 +10,9 @@ abstract final class AppTheme {
       useMaterial3: true,
       fontFamilyFallback: const ['AmenMoaHangul'],
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: const Color(0xFFFAFBF6),
+      scaffoldBackgroundColor: const Color(0xFFFAF7F0),
       appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFFFAFBF6),
+        backgroundColor: const Color(0xFFFAF7F0),
         foregroundColor: colorScheme.onSurface,
         centerTitle: false,
       ),
@@ -33,7 +33,8 @@ abstract final class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colorScheme.surface,
-        indicatorColor: colorScheme.primaryContainer,
+        indicatorColor: const Color(0xFFE5EDD9),
+        elevation: 0,
       ),
     );
   }

@@ -71,7 +71,7 @@ class _NotificationInbox extends StatefulWidget {
 class _NotificationInboxState extends State<_NotificationInbox> {
   List<PrayerNotification> _items = [];
   String? _nextBefore, _error;
-  bool _loading = false, _changing = false;
+  bool _loading = false, _changing = false, _onlyUnread = false;
 
   @override
   void initState() {
@@ -242,6 +242,12 @@ class _NotificationInboxState extends State<_NotificationInbox> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final items = _onlyUnread
+        ? _items.where((item) => !item.read).toList()
+        : _items;
+    final today = DateTime.now();
+    bool isToday(PrayerNotification item) =>
+        DateUtils.isSameDay(today, item.createdAt.toLocal());
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -274,6 +280,17 @@ class _NotificationInboxState extends State<_NotificationInbox> {
               children: [WebPushSetting(repository: widget.repository)],
             ),
           const SizedBox(height: 12),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: UiText('전체')),
+              ButtonSegment(value: true, label: UiText('읽지 않은 알림')),
+            ],
+            selected: {_onlyUnread},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) =>
+                setState(() => _onlyUnread = selection.single),
+          ),
+          const SizedBox(height: 12),
           if (_loading || _changing) const LinearProgressIndicator(),
           if (_error case final error?)
             ListTile(
@@ -283,15 +300,22 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                 child: const UiText('다시 시도'),
               ),
             )
-          else if (!_loading && _items.isEmpty && _nextBefore == null)
-            const Paper(child: UiText('아직 받은 알림이 없어요.')),
-          for (final item in _items)
+          else if (!_loading && items.isEmpty && _nextBefore == null)
+            Paper(
+              child: UiText(_onlyUnread ? '읽지 않은 알림이 없어요.' : '아직 받은 알림이 없어요.'),
+            ),
+          for (final (index, item) in items.indexed) ...[
+            if (index == 0 || isToday(item) != isToday(items[index - 1]))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 10, 0, 6),
+                child: uiHeading(isToday(item) ? '오늘' : '이전'),
+              ),
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
                 color: item.read
-                    ? theme.colorScheme.surface
-                    : theme.colorScheme.primaryContainer,
+                    ? const Color(0xFFFFFCF6)
+                    : const Color(0xFFEAF0E2),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(color: theme.colorScheme.outlineVariant),
@@ -384,6 +408,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                 ),
               ),
             ),
+          ],
           if (_nextBefore != null && _error == null)
             TextButton(
               onPressed: _loading || _changing ? null : () => _load(more: true),
