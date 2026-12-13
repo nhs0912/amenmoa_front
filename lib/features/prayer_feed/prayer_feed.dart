@@ -277,14 +277,25 @@ class FeedMember {
       followers = json['followers'] as int,
       following = json['following'] as int,
       privateProfile = json['privateProfile'] == true,
+      calendarAvailable = json['calendarAvailable'] == true,
       topicCount = json['topicCount'] as int?;
 
   final String id, userName;
   final String? name, avatarVersion;
-  final bool mine, followed, privateProfile;
+  final bool mine, followed, privateProfile, calendarAvailable;
   final int followers, following;
   final int? topicCount;
 }
+
+typedef PrayerCalendarDay = ({int seconds, int? goalMinutes});
+
+typedef PrayerCalendarData = ({
+  Map<DateTime, PrayerCalendarDay> daily,
+  Map<DateTime, int> goalHistory,
+  DateTime today,
+  int currentStreak,
+  int longestStreak,
+});
 
 enum ConnectionList {
   followers('팔로워'),

@@ -175,19 +175,13 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                 onPressed: _saving ? null : () => _follow(member),
               ),
             if (widget.repository case final ApiPrayerTopicRepository api
-                when !member.mine && member.followed)
-              OutlinedButton.icon(
-                onPressed: () => openPage(
-                  context,
-                  SharedPrayerCalendarPage(
-                    repository: api,
-                    memberId: member.id,
-                  ),
-                ),
-                icon: const Icon(Icons.calendar_month_outlined),
-                label: const UiText('기도 캘린더 보기'),
+                when member.calendarAvailable)
+              SharedPrayerCalendar(
+                key: ValueKey(member.id),
+                repository: api,
+                memberId: member.id,
               ),
-            uiHeading('올린 기도제목'),
+            uiHeading(member.mine ? '올린 기도제목' : '팔로워 공개 기도제목'),
             _MemberTopics(
               key: ValueKey((member.id, member.followed)),
               repository: widget.repository,

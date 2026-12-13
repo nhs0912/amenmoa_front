@@ -1,4 +1,9 @@
 const englishCopy = <String, String>{
+  "서로 팔로우한 친구에게 기도 시간과 목표 달성 여부를 보여줘요.": "Show prayer time and goal progress to people you follow who also follow you.",
+  "팔로워 공개 기도제목": "Prayer requests shared with followers",
+  "기도 시간 · {time}": "Prayer time · {time}",
+  "목표 시간 · {time}": "Goal · {time}",
+  "저장된 기도 목표가 없어요.": "No saved prayer goal.",
   "이메일을 확인해 주세요": "Check your email",
   "가입된 이메일이라면 재설정 링크가 발송돼요. 받은편지함과 스팸함을 확인해 주세요.": "If this email is registered, you’ll receive a reset link. Check your inbox and spam folder.",
   "가입할 때 사용한 이메일로 비밀번호 재설정 링크를 보내드려요.":

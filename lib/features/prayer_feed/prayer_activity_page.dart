@@ -24,7 +24,7 @@ class _PrayerActivitySettingsPageState
     extends State<PrayerActivitySettingsPage> {
   final _followers = <FeedMember>[];
   final _selected = <String>{};
-  bool _shareCalendar = false;
+  bool _shareCalendar = true;
   bool _loading = true;
   bool _loadingMore = false;
   bool _saving = false;
@@ -126,7 +126,9 @@ class _PrayerActivitySettingsPageState
                       child: SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const UiText('기도 캘린더 공유'),
-                        subtitle: const UiText('내 팔로워에게 기도한 날짜와 연속 일수를 공개해요.'),
+                        subtitle: const UiText(
+                          '서로 팔로우한 친구에게 기도 시간과 목표 달성 여부를 보여줘요.',
+                        ),
                         value: _shareCalendar,
                         onChanged: _saving
                             ? null
@@ -190,14 +192,8 @@ class _PrayerActivitySettingsPageState
   );
 }
 
-typedef _CalendarData = ({
-  Set<DateTime> days,
-  int currentStreak,
-  int longestStreak,
-});
-
-class SharedPrayerCalendarPage extends StatefulWidget {
-  const SharedPrayerCalendarPage({
+class SharedPrayerCalendar extends StatefulWidget {
+  const SharedPrayerCalendar({
     super.key,
     required this.repository,
     required this.memberId,
@@ -207,49 +203,38 @@ class SharedPrayerCalendarPage extends StatefulWidget {
   final String memberId;
 
   @override
-  State<SharedPrayerCalendarPage> createState() =>
-      _SharedPrayerCalendarPageState();
+  State<SharedPrayerCalendar> createState() => _SharedPrayerCalendarState();
 }
 
-class _SharedPrayerCalendarPageState extends State<SharedPrayerCalendarPage> {
-  late Future<_CalendarData> _calendar = widget.repository
-      .loadSharedPrayerCalendar(widget.memberId);
+class _SharedPrayerCalendarState extends State<SharedPrayerCalendar> {
+  late Future<PrayerCalendarData> _calendar = _load();
+  Future<PrayerCalendarData> _load() =>
+      widget.repository.loadSharedPrayerCalendar(widget.memberId);
 
   @override
-  Widget build(BuildContext context) => DetailScaffold(
-    title: '기도 캘린더',
-    child: FutureBuilder(
-      future: _calendar,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          final error = snapshot.error;
-          return PageBody(
-            title: '기도 캘린더',
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _calendar,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        final error = snapshot.error;
+        return Paper(
+          child: Column(
             children: [
               UiErrorText(
                 error is PrayerTopicFailure ? error.message : '캘린더를 불러오지 못했어요.',
               ),
               OutlinedButton(
-                onPressed: () => setState(
-                  () => _calendar = widget.repository.loadSharedPrayerCalendar(
-                    widget.memberId,
-                  ),
-                ),
+                onPressed: () => setState(() => _calendar = _load()),
                 child: const UiText('다시 시도'),
               ),
             ],
-          );
-        }
-        final data = snapshot.data;
-        if (data == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return PageBody(
-          title: '기도 캘린더',
-          children: [_PrayerCalendar(data: data)],
+          ),
         );
-      },
-    ),
+      }
+      final data = snapshot.data;
+      if (data == null) return const Center(child: CircularProgressIndicator());
+      return _PrayerCalendar(data: data);
+    },
   );
 }
 
@@ -265,11 +250,17 @@ class OwnPrayerCalendar extends StatelessWidget {
     listenable: store,
     builder: (context, _) {
       final today = _calendarDay(store.prayerDate(DateTime.now()));
-      final days = <DateTime>{
-        for (final entry in store.entries)
-          if (entry.seconds > 0) _calendarDay(store.prayerDate(entry.date)),
-      }..removeWhere((day) => day.isAfter(today));
-      final ordered = days.toList()..sort();
+      final totals = <DateTime, int>{};
+      for (final entry in store.entries) {
+        final day = _calendarDay(store.prayerDate(entry.date));
+        if (entry.seconds <= 0 || day.isAfter(today)) continue;
+        totals.update(
+          day,
+          (seconds) => seconds + entry.seconds,
+          ifAbsent: () => entry.seconds,
+        );
+      }
+      final ordered = totals.keys.toList()..sort();
       DateTime? previous;
       var streak = 0;
       var longest = 0;
@@ -279,9 +270,17 @@ class OwnPrayerCalendar extends StatelessWidget {
         previous = day;
       }
       return _PrayerCalendar(
-        today: today,
+        ownGoal: store.dailyGoalForDate,
         data: (
-          days: days,
+          today: today,
+          daily: {
+            for (final entry in totals.entries)
+              entry.key: (
+                seconds: entry.value,
+                goalMinutes: store.dailyGoalForDate(entry.key),
+              ),
+          },
+          goalHistory: const {},
           currentStreak:
               previous == today ||
                   previous == today.subtract(const Duration(days: 1))
@@ -295,10 +294,10 @@ class OwnPrayerCalendar extends StatelessWidget {
 }
 
 class _PrayerCalendar extends StatefulWidget {
-  const _PrayerCalendar({required this.data, this.today});
+  const _PrayerCalendar({required this.data, this.ownGoal});
 
-  final _CalendarData data;
-  final DateTime? today;
+  final PrayerCalendarData data;
+  final int Function(DateTime)? ownGoal;
 
   @override
   State<_PrayerCalendar> createState() => _PrayerCalendarState();
@@ -306,7 +305,33 @@ class _PrayerCalendar extends StatefulWidget {
 
 class _PrayerCalendarState extends State<_PrayerCalendar> {
   late DateTime _month = DateTime.utc(_today.year, _today.month);
-  DateTime get _today => widget.today ?? _calendarDay(DateTime.now());
+  DateTime get _today => widget.data.today;
+  DateTime? _selected;
+
+  int? _goal(DateTime day) {
+    final saved =
+        widget.data.daily[day]?.goalMinutes ?? widget.ownGoal?.call(day);
+    if (saved != null) return saved;
+    DateTime? latest;
+    for (final date in widget.data.goalHistory.keys) {
+      if (!date.isAfter(day) && (latest == null || date.isAfter(latest)))
+        latest = date;
+    }
+    return widget.data.goalHistory[latest];
+  }
+
+  Widget _dayCell(DateTime day) {
+    final record = widget.data.daily[day];
+    final goal = record?.goalMinutes ?? 0;
+    return _PrayerDay(
+      day: day,
+      prayed: record != null,
+      reached: goal > 0 && (record?.seconds ?? 0) >= goal * 60,
+      today: day == _today,
+      selected: day == _selected,
+      onTap: day.isAfter(_today) ? null : () => setState(() => _selected = day),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -399,38 +424,64 @@ class _PrayerCalendarState extends State<_PrayerCalendar> {
                   Expanded(
                     child: index < offset || index >= offset + length
                         ? const SizedBox(height: 36)
-                        : _PrayerDay(
-                            day: DateTime.utc(
+                        : _dayCell(
+                            DateTime.utc(
                               _month.year,
                               _month.month,
                               index - offset + 1,
                             ),
-                            prayed: widget.data.days.contains(
-                              DateTime.utc(
-                                _month.year,
-                                _month.month,
-                                index - offset + 1,
-                              ),
-                            ),
-                            today:
-                                widget.today ==
-                                DateTime.utc(
-                                  _month.year,
-                                  _month.month,
-                                  index - offset + 1,
-                                ),
                           ),
                   ),
               ],
             ),
           const SizedBox(height: 12),
-          const Row(
+          const Wrap(
+            spacing: 14,
+            runSpacing: 6,
             children: [
-              Icon(Icons.check_circle, size: 16, color: forest),
-              SizedBox(width: 6),
-              UiText('기도한 날'),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_circle, size: 16, color: forest),
+                  SizedBox(width: 6),
+                  UiText('기도한 날'),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.star, size: 16, color: Color(0xFF896018)),
+                  SizedBox(width: 6),
+                  UiText('기도 목표 달성'),
+                ],
+              ),
             ],
           ),
+          if (_selected case final day?
+              when day.year == _month.year && day.month == _month.month) ...[
+            const Divider(height: 28),
+            Text(
+              localizations.formatFullDate(day),
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            UiText(
+              '기도 시간 · {time}',
+              values: {
+                'time': prayerDurationText(
+                  context,
+                  widget.data.daily[day]?.seconds ?? 0,
+                ),
+              },
+            ),
+            if (_goal(day) case final minutes? when minutes > 0)
+              UiText(
+                '목표 시간 · {time}',
+                values: {'time': prayerDurationText(context, minutes * 60)},
+              )
+            else
+              const UiText('저장된 기도 목표가 없어요.'),
+          ],
         ],
       ),
     );
@@ -476,38 +527,64 @@ class _PrayerDay extends StatelessWidget {
     required this.day,
     required this.prayed,
     required this.today,
+    required this.reached,
+    required this.selected,
+    required this.onTap,
   });
 
   final DateTime day;
-  final bool prayed, today;
+  final bool prayed, today, reached, selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: MaterialLocalizations.of(context).formatFullDate(day),
-    value: prayed ? AppCopy.text(context, '기도한 날') : null,
+    value: reached
+        ? AppCopy.text(context, '기도 목표 달성')
+        : prayed
+        ? AppCopy.text(context, '기도한 날')
+        : null,
+    button: onTap != null,
+    selected: selected,
+    onTap: onTap,
     excludeSemantics: true,
     child: Padding(
       padding: const EdgeInsets.all(2),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 34),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: prayed ? sage : null,
-          border: today ? Border.all(color: forest) : null,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${day.day}',
-              style: TextStyle(
-                color: prayed ? forest : null,
-                fontWeight: prayed || today ? FontWeight.w700 : FontWeight.w400,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 34),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: reached
+                ? const Color(0xFFF9EDCE)
+                : prayed
+                ? sage
+                : null,
+            border: today || selected
+                ? Border.all(color: forest, width: selected ? 2 : 1)
+                : null,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${day.day}',
+                style: TextStyle(
+                  color: prayed ? forest : null,
+                  fontWeight: prayed || today
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                ),
               ),
-            ),
-            if (prayed) const Icon(Icons.check, size: 11, color: forest),
-          ],
+              if (reached)
+                const Icon(Icons.star, size: 12, color: Color(0xFF896018))
+              else if (prayed)
+                const Icon(Icons.check, size: 11, color: forest),
+            ],
+          ),
         ),
       ),
     ),

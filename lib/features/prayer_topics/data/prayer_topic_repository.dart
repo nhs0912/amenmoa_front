@@ -661,17 +661,39 @@ class ApiPrayerTopicRepository
     );
   }
 
-  Future<({Set<DateTime> days, int currentStreak, int longestStreak})>
-  loadSharedPrayerCalendar(String memberId) async {
+  Future<void> importPrayerGoalHistory(Map<String, int> history) async {
+    await _request('PUT', '$_feed/activity/goal-history', body: history);
+  }
+
+  Future<PrayerCalendarData> loadSharedPrayerCalendar(String memberId) async {
     final data = await _request(
       'GET',
       '$_feed/members/${Uri.encodeComponent(memberId)}/prayer-calendar',
     ) as Map<String, dynamic>;
+    final daily = data['daily'] as Map<String, dynamic>?;
+    final history = data['goalHistory'] as Map<String, dynamic>? ?? const {};
+    DateTime date(String day) => DateTime.parse('${day}T00:00:00Z');
+    final now = DateTime.now();
     return (
-      days: {
-        for (final day in (data['days'] as List).cast<String>())
-          DateTime.parse('${day}T00:00:00Z'),
+      daily: daily == null
+          ? {
+              for (final day in (data['days'] as List).cast<String>())
+                date(day): (seconds: 0, goalMinutes: null),
+            }
+          : {
+              for (final entry in daily.entries)
+                date(entry.key): (
+                  seconds: (entry.value as Map)['seconds'] as int,
+                  goalMinutes: (entry.value as Map)['goalMinutes'] as int?,
+                ),
+            },
+      goalHistory: {
+        for (final entry in history.entries)
+          date(entry.key): entry.value as int,
       },
+      today: data['today'] is String
+          ? date(data['today'] as String)
+          : DateTime.utc(now.year, now.month, now.day),
       currentStreak: data['currentStreak'] as int,
       longestStreak: data['longestStreak'] as int,
     );

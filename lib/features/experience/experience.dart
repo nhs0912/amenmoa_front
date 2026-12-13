@@ -90,6 +90,7 @@ class PrayerStore extends ChangeNotifier {
     String? userId,
     PrayerRecordRepository? recordRepository,
     this.onDailyGoalChanged,
+    this.onGoalHistoryLoaded,
   }) : assert(recordRepository == null || userId != null),
        _recordRepository = recordRepository,
        _prefix = userId == null ? '' : 'account:$userId:',
@@ -97,6 +98,7 @@ class PrayerStore extends ChangeNotifier {
   final String _prefix;
   final Future<void> Function(int minutes, int offsetMinutes)?
   onDailyGoalChanged;
+  final Future<void> Function(Map<String, int> history)? onGoalHistoryLoaded;
   Future<void> _activityGoalWrites = Future<void>.value();
 
   int get activityOffsetMinutes => prayerDayBasis == PrayerDayBasis.korea
@@ -330,6 +332,14 @@ class PrayerStore extends ChangeNotifier {
     }
     loaded = true;
     _notify();
+    if (_dailyGoalHistory.isNotEmpty && onGoalHistoryLoaded != null) {
+      unawaited(
+        onGoalHistoryLoaded!({
+          for (final entry in _dailyGoalHistory.entries)
+            entry.key.split('T').first: entry.value,
+        }).onError<Exception>((_, _) {}),
+      );
+    }
     await refreshRecords();
     await recoverTimers();
   }
