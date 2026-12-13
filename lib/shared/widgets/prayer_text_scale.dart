@@ -75,7 +75,7 @@ class ResponsiveSegments<T> extends StatelessWidget {
       final stack = constraints.maxWidth < segments.length * 68 * scaledWidth;
       return SegmentedButton<T>(
         direction: stack ? Axis.vertical : Axis.horizontal,
-        expandedInsets: expandedInsets,
+        expandedInsets: stack ? null : expandedInsets,
         style: style,
         showSelectedIcon: showSelectedIcon,
         segments: segments,
