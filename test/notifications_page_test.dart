@@ -213,7 +213,12 @@ void main() {
   testWidgets('push preferences save the selected notification category', (
     tester,
   ) async {
-    var settings = {'groupInvite': true, 'comments': false, 'roomStart': false};
+    var settings = {
+      'groupInvite': true,
+      'comments': false,
+      'roomStart': false,
+      'pushPreviews': false,
+    };
     final api = repository((request) async {
       expect(request.url.path, '$feed/notifications/preferences');
       if (request.method == 'PUT') {
@@ -247,6 +252,7 @@ void main() {
       'notificationPreviews': true,
       'pushPreviews': false,
       'heartAlerts': true,
+      'timerStartAlerts': true,
     });
     final lockScreen = find.widgetWithText(SwitchListTile, '잠금 화면 알림 미리보기');
     await tester.ensureVisible(lockScreen);

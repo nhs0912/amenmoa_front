@@ -332,21 +332,35 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                         if (item.previewEnabled &&
                             item.kind !=
                                 PrayerNotificationKind.mentionDigest) ...[
-                          Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (item.preview case final preview?
-                              when preview.isNotEmpty)
-                            Text(
-                              preview,
+                          if (item.kind ==
+                                  PrayerNotificationKind.topicTimerStart &&
+                              item.preview != null)
+                            UiText(
+                              '{actor} 님이 “{topic}”으로 기도를 시작했어요.',
+                              values: {
+                                'actor': item.preview!,
+                                'topic': item.title,
+                              },
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
+                            )
+                          else ...[
+                            Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
+                            if (item.preview case final preview?
+                                when preview.isNotEmpty)
+                              Text(
+                                preview,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
                         ],
                         Text(
                           MaterialLocalizations.of(context).formatMediumDate(

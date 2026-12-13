@@ -59,3 +59,10 @@ test('heart previews name the person and the prayer in the selected language', a
   assert.equal((await showNotification(payload, 'en')).body, '@grace liked your prayer “Peace”.');
   assert.equal((await showNotification(payload, 'ko')).body, '@grace 님이 “Peace”에 하트를 눌렀어요.');
 });
+
+test('a prayer start preview names its sender when shared', async () => {
+  const payload = {kind: 'TOPIC_TIMER_START', actor: 'eunhae', subject: 'Peace'};
+  assert.equal((await showNotification(payload, 'en')).body, '@eunhae started praying for “Peace”.');
+  assert.equal((await showNotification(payload, 'ko')).body, '@eunhae 님이 “Peace”으로 기도를 시작했어요.');
+  assert.equal((await showNotification({...payload, actor: null}, 'en')).body, 'Someone started praying for “Peace”.');
+});

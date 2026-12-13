@@ -102,7 +102,9 @@ class _NotificationPreferencesSettingState
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const UiText('기도 시작 알림 보내기'),
-            subtitle: const UiText('다른 사람의 기도제목으로 타이머를 시작하면 작성자에게 익명으로 알려드려요.'),
+            subtitle: const UiText(
+              '다른 사람의 기도제목으로 타이머를 시작하면 작성자에게 내 userName을 알려드려요.',
+            ),
             value: preferences.sharePrayerStart,
             onChanged: _busy
                 ? null
@@ -119,6 +121,17 @@ class _NotificationPreferencesSettingState
                 ? null
                 : (enabled) =>
                       _update(preferences.copyWith(heartAlerts: enabled)),
+          ),
+          const Divider(height: 1),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const UiText('기도 시작 알림 받기'),
+            subtitle: const UiText('다른 사람이 내 기도제목으로 기도를 시작하면 알려드려요.'),
+            value: preferences.timerStartAlerts,
+            onChanged: _busy
+                ? null
+                : (enabled) =>
+                      _update(preferences.copyWith(timerStartAlerts: enabled)),
           ),
           const SizedBox(height: 16),
         ],

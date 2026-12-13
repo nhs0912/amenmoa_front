@@ -61,7 +61,8 @@ class PrayerNotificationPreferences {
     this.followAlerts = true,
     this.sharePrayerStart = true,
     this.notificationPreviews = true,
-    this.pushPreviews = false,
+    this.pushPreviews = true,
+    this.timerStartAlerts = true,
     this.heartAlerts = true,
   });
 
@@ -74,7 +75,8 @@ class PrayerNotificationPreferences {
       followAlerts = data['followAlerts'] as bool? ?? true,
       sharePrayerStart = data['sharePrayerStart'] as bool? ?? true,
       notificationPreviews = data['notificationPreviews'] as bool? ?? true,
-      pushPreviews = data['pushPreviews'] as bool? ?? false,
+      pushPreviews = data['pushPreviews'] as bool? ?? true,
+      timerStartAlerts = data['timerStartAlerts'] as bool? ?? true,
       heartAlerts = data['heartAlerts'] as bool? ?? true;
 
   final bool groupInvite, comments, roomStart, mentions, mentionDigest;
@@ -82,7 +84,8 @@ class PrayerNotificationPreferences {
       sharePrayerStart,
       notificationPreviews,
       pushPreviews,
-      heartAlerts;
+      heartAlerts,
+      timerStartAlerts;
 
   PrayerNotificationPreferences copyWith({
     bool? groupInvite,
@@ -95,6 +98,7 @@ class PrayerNotificationPreferences {
     bool? notificationPreviews,
     bool? pushPreviews,
     bool? heartAlerts,
+    bool? timerStartAlerts,
   }) => PrayerNotificationPreferences(
     groupInvite: groupInvite ?? this.groupInvite,
     comments: comments ?? this.comments,
@@ -106,6 +110,7 @@ class PrayerNotificationPreferences {
     notificationPreviews: notificationPreviews ?? this.notificationPreviews,
     pushPreviews: pushPreviews ?? this.pushPreviews,
     heartAlerts: heartAlerts ?? this.heartAlerts,
+    timerStartAlerts: timerStartAlerts ?? this.timerStartAlerts,
   );
 
   Map<String, bool> toJson() => {
@@ -119,6 +124,7 @@ class PrayerNotificationPreferences {
     'notificationPreviews': notificationPreviews,
     'pushPreviews': pushPreviews,
     'heartAlerts': heartAlerts,
+    'timerStartAlerts': timerStartAlerts,
   };
 }
 

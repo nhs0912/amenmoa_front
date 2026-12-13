@@ -1092,7 +1092,7 @@ const englishCopy = <String, String>{
   "새 팔로워 알림 받기": "New follower alerts",
   "다른 사람이 나를 팔로우하면 알려드려요.": "Get notified when someone follows you.",
   "기도 시작 알림 보내기": "Let authors know when I start praying",
-  "다른 사람의 기도제목으로 타이머를 시작하면 작성자에게 익명으로 알려드려요.": "Send an anonymous alert to the author when you start a timer for their prayer.",
+  "다른 사람의 기도제목으로 타이머를 시작하면 작성자에게 내 userName을 알려드려요.": "Share your username with the author when you start a timer for their prayer.",
   "새 팔로워가 생겼어요": "You have a new follower",
   "누군가 내 기도제목으로 기도를 시작했어요": "Someone started praying for your request",
   "기도글과 댓글": "Prayer and comments",
@@ -1102,4 +1102,8 @@ const englishCopy = <String, String>{
   "내 기도제목에 새 하트": "New heart on my prayer",
   "누군가 내 기도제목에 하트를 누르면 알려드려요.": "Get notified when someone hearts your prayer.",
   "상세 알림 연결 다시 확인": "Reconnect detailed notifications",
+  "기도 시작 알림 받기": "Prayer start alerts",
+  "다른 사람이 내 기도제목으로 기도를 시작하면 알려드려요.":
+      "Get notified when someone starts a timer for your prayer.",
+  "{actor} 님이 “{topic}”으로 기도를 시작했어요.": "{actor} started praying for “{topic}”.",
 };

@@ -60,11 +60,18 @@ function notificationCopy(payload, english) {
         body: t('알림함에서 기도제목별 참여 인원과 기도 시간을 확인하세요.',
           'See how many people prayed and for how long in your inbox.'),
       };
-    case 'TOPIC_TIMER_START':
+    case 'TOPIC_TIMER_START': {
+      const actor = compactText(payload.actor);
+      const handle = actor && !actor.startsWith('@') ? `@${actor}` : actor;
       return {
-        title: t('누군가 기도를 시작했어요', 'Someone started praying'),
-        body: subject ? t(`${quoted} 기도제목으로 기도를 시작했어요.`, `Someone started praying for ${quoted}.`) : general.body,
+        title: t('기도 시작', 'Prayer started'),
+        body: handle && subject
+          ? t(`${handle} 님이 ${quoted}으로 기도를 시작했어요.`, `${handle} started praying for ${quoted}.`)
+          : subject
+            ? t(`누군가 ${quoted}으로 기도를 시작했어요.`, `Someone started praying for ${quoted}.`)
+            : general.body,
       };
+    }
     default:
       return general;
   }
