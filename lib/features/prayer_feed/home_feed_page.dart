@@ -1403,10 +1403,13 @@ class _TopicCard extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    if (onOpen == null)
-                      uiNote(label)
-                    else
-                      FeedTimestamp(topic.createdAt),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        uiNote(label),
+                        if (onOpen != null) FeedTimestamp(topic.createdAt),
+                      ],
+                    ),
                   ],
                 ),
               ),

@@ -35,7 +35,6 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     var read = false;
     var notificationChanges = 0;
     final api = repository((request) async {
@@ -88,6 +87,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('읽지 않음'), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('the tagged prayer digest shows per-topic prayer totals', (

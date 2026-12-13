@@ -414,6 +414,9 @@ void main() {
   testWidgets(
     'home queries the selected source and publishes privately by default',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(850, 1000);
+      addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({
         'account:member:dailyPrayerGoalMinutes': 20,
       });
