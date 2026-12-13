@@ -412,6 +412,17 @@ void main() {
             response = member();
           case ('GET', '$feed/members/77'):
             response = member();
+          case ('GET', '$feed/33'):
+            response = {
+              'id': '33',
+              'author': 'prayer-friend',
+              'authorId': '77',
+              'title': '프로필의 공개 기도',
+              'body': '프로필에서 연 상세 내용',
+              'mine': false,
+              'visibility': 'FOLLOWERS',
+              'createdAt': '2026-12-09T00:00:00Z',
+            };
           case ('GET', '$feed/members/77/topics'):
             response = {
               'items': [
@@ -470,6 +481,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('@prayer-friend'), findsOneWidget);
     expect(find.text('프로필의 공개 기도'), findsOneWidget);
+    await tester.tap(find.text('프로필의 공개 기도'));
+    await tester.pumpAndSettle();
+    expect(find.text('기도제목 상세'), findsOneWidget);
+    expect(find.text('프로필에서 연 상세 내용'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.text('팔로잉 3'), findsOneWidget);
     await tester.tap(find.text('팔로워 1'));
     await tester.pumpAndSettle();
