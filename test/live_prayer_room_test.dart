@@ -80,19 +80,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('님이 들어왔어요.'), findsNothing);
 
+    Future<void> waitForNotice(String text) async {
+      final notice = find.text(text);
+      for (var step = 0; step < 60 && notice.evaluate().isEmpty; step++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(notice, findsOneWidget);
+    }
+
     people.add({'id': '10', 'userName': 'faith'});
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump();
+    await waitForNotice('@faith 님이 들어왔어요.');
+    await tester.pump(const Duration(milliseconds: 2800));
     expect(find.text('@faith 님이 들어왔어요.'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 2900));
-    expect(find.text('@faith 님이 들어왔어요.'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('@faith 님이 들어왔어요.'), findsNothing);
 
     people.add({'id': '11', 'userName': 'joy'});
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump();
-    expect(find.text('@joy 님이 들어왔어요.'), findsOneWidget);
+    await waitForNotice('@joy 님이 들어왔어요.');
     await tester.tap(find.text('OK'));
     await tester.pump();
     expect(find.text('@joy 님이 들어왔어요.'), findsNothing);
