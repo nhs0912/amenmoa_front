@@ -734,6 +734,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final gutter = pageGutter(constraints.maxWidth);
+      final compactHeader =
+          constraints.maxWidth < 500 &&
+          MediaQuery.textScalerOf(context).scale(14) >= 19;
       final topics = _topics;
       final hasFeed = widget.repository != null;
       final isGroup = widget.group != null;
@@ -748,7 +751,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               sliver: SliverList.list(
                 children: [
                   if (!isGroup && !isDetail) ...[
-                    const _PrayerLandscape(),
+                    if (!compactHeader) const _PrayerLandscape(),
                     _PrayerSummary(
                       store: widget.store,
                       nickname: widget.nickname,
@@ -761,7 +764,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         padding: const EdgeInsets.only(top: 8),
                         child: UiErrorText(message),
                       ),
-                    const SizedBox(height: 24),
+                    SizedBox(height: compactHeader ? 12 : 24),
                   ],
                   if (widget.group case final group?) ...[
                     OutlinedButton.icon(
@@ -1335,7 +1338,8 @@ class _PrayerSummary extends StatelessWidget {
                   ],
                 ],
               );
-              if (constraints.maxWidth < 268) {
+              final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              if (constraints.maxWidth < (268 * scale).clamp(268, 440)) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 8,
