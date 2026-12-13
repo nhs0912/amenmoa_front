@@ -12,6 +12,7 @@ import '../domain/session_repository.dart';
 import 'secure_session_storage.dart';
 import 'supabase_nickname_api.dart';
 import 'supabase_password_login_api.dart';
+import 'supabase_password_reset.dart';
 
 class SupabaseEmailAuthRepository
     implements
@@ -19,7 +20,8 @@ class SupabaseEmailAuthRepository
         EmailVerificationPolicy,
         NicknameAvailabilityChecker,
         NicknameRepository,
-        SpringPasswordRepository {
+        SpringPasswordRepository,
+        PasswordResetRepository {
   SupabaseEmailAuthRepository({
     required this.client,
     required this.storage,
@@ -29,7 +31,40 @@ class SupabaseEmailAuthRepository
     this.confirmationRedirectUrl,
     this.passwordLoginApi,
     this.registerSpringPassword,
+    this.passwordReset,
+    this.passwordResetCallback,
   });
+
+  final SupabasePasswordReset? passwordReset;
+  Uri? passwordResetCallback;
+
+  @override
+  bool get supportsPasswordReset => passwordReset != null;
+
+  @override
+  bool get hasPasswordResetLink => passwordResetCallback != null;
+
+  @override
+  Future<void> requestPasswordReset(String email) =>
+      passwordReset!.request(email);
+
+  @override
+  Future<void> preparePasswordReset() =>
+      passwordReset!.prepare(passwordResetCallback!);
+
+  @override
+  Future<void> completePasswordReset(String password) async {
+    await passwordReset!.complete(password);
+    final recoveryClose = passwordReset!.close();
+    await signOut();
+    await recoveryClose;
+  }
+
+  @override
+  Future<void> closePasswordReset() async {
+    passwordResetCallback = null;
+    await passwordReset?.close();
+  }
 
   final String? confirmationRedirectUrl;
   final SupabaseClient client;

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../app/web_app_features.dart';
 import '../../experience/api_prayer_record_repository.dart';
 import '../../experience/prayer_record.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
@@ -15,6 +16,7 @@ import 'spring_email_auth_repository.dart';
 import 'supabase_email_auth_repository.dart';
 import 'supabase_nickname_api.dart';
 import 'supabase_password_login_api.dart';
+import 'supabase_password_reset.dart';
 import 'supabase_spring_password_api.dart';
 
 /// Public, app-side configuration only. Never pass a Supabase secret/service key.
@@ -67,6 +69,10 @@ Future<SessionRepository> createSessionRepository() async {
     final storage = SecureSessionStorage(
       storageKey: 'amenmoa.auth.${uri.host}',
     );
+    final resetCallback = takePasswordResetUrl();
+    final resetRedirect = kIsWeb && Uri.base.host != 'amenmoa.com'
+        ? Uri.base.resolve('/?password_reset=1').toString()
+        : 'https://www.amenmoa.com/?password_reset=1';
     var oauthCallbackPending = false;
     final supabase = await Supabase.initialize(
       url: url,
@@ -76,6 +82,7 @@ Future<SessionRepository> createSessionRepository() async {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUriPredicate: (uri) {
+          if (resetCallback != null) return false;
           final matchesDestination = kIsWeb
               ? uri.hasAuthority &&
                     uri.origin == Uri.base.origin &&
@@ -106,6 +113,12 @@ Future<SessionRepository> createSessionRepository() async {
     );
     return SupabaseEmailAuthRepository(
       client: supabase.client,
+      passwordReset: SupabasePasswordReset(
+        url: uri.toString().replaceFirst(RegExp(r'/$'), ''),
+        key: key,
+        redirect: resetRedirect,
+      ),
+      passwordResetCallback: resetCallback,
       consumeOAuthCallback: () {
         final pending = oauthCallbackPending;
         oauthCallbackPending = false;

@@ -1,4 +1,24 @@
 const englishCopy = <String, String>{
+  "이메일을 확인해 주세요": "Check your email",
+  "가입된 이메일이라면 재설정 링크가 발송돼요. 받은편지함과 스팸함을 확인해 주세요.": "If this email is registered, you’ll receive a reset link. Check your inbox and spam folder.",
+  "가입할 때 사용한 이메일로 비밀번호 재설정 링크를 보내드려요.":
+      "Enter the email you signed up with and we’ll send you a reset link.",
+  "로그인으로 돌아가기": "Back to sign in",
+  "재설정 메일 보내기": "Send reset email",
+  "메일 보내는 중": "Sending email",
+  "비밀번호가 변경됐어요": "Password changed",
+  "새 비밀번호로 다시 로그인해 주세요.": "Sign in with your new password.",
+  "새로 사용할 비밀번호를 입력해 주세요.": "Enter your new password.",
+  "새 재설정 메일 요청": "Request a new reset email",
+  "새 비밀번호 저장": "Save new password",
+  "비밀번호 변경 중": "Changing password",
+  "재설정 링크가 만료되었거나 이미 사용됐어요. 새 메일을 요청해 주세요.":
+      "This reset link has expired or was already used. Request a new email.",
+  "비밀번호는 8자 이상, UTF-8 기준 72바이트 이하여야 해요.":
+      "Use at least 8 characters and no more than 72 UTF-8 bytes.",
+  "기존 비밀번호와 다른 비밀번호를 입력해 주세요.":
+      "Choose a password different from your current password.",
+  "더 안전한 새 비밀번호를 입력해 주세요.": "Choose a stronger password.",
   "기도 목표 알림과 캘린더 공유": "Prayer goal alerts and calendar sharing",
   "기도 활동 공유": "Share prayer activity",
   "공유 설정을 불러오지 못했어요.": "Couldn’t load sharing settings.",

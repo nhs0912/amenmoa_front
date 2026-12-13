@@ -181,6 +181,21 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
               busy: _busy,
               onPressed: _submit,
             ),
+            if (widget.repository case final PasswordResetRepository reset
+                when reset.supportsPasswordReset)
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        emailAuthRoute(
+                          builder: (_) => PasswordResetRequestPage(
+                            repository: reset,
+                            initialEmail: _email.text.trim(),
+                          ),
+                        ),
+                      ),
+                child: const UiText('비밀번호를 잊으셨나요?'),
+              ),
             if (widget.repository.supportsSignup) ...[
               const SizedBox(height: 16),
               TextButton(
@@ -204,6 +219,225 @@ class _EmailLoginPageState extends State<EmailLoginPage> {
         ),
       ),
     ),
+  );
+}
+
+class PasswordResetRequestPage extends StatefulWidget {
+  const PasswordResetRequestPage({
+    super.key,
+    required this.repository,
+    this.initialEmail = '',
+  });
+
+  final PasswordResetRepository repository;
+  final String initialEmail;
+
+  @override
+  State<PasswordResetRequestPage> createState() =>
+      _PasswordResetRequestPageState();
+}
+
+class _PasswordResetRequestPageState extends State<PasswordResetRequestPage> {
+  final _form = GlobalKey<FormState>();
+  late final _email = TextEditingController(text: widget.initialEmail);
+  bool _sending = false;
+  bool _sent = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_sending || !_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.requestPasswordReset(_email.text.trim());
+      if (mounted) setState(() => _sent = true);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _AuthPage(
+    title: _sent ? '이메일을 확인해 주세요' : '비밀번호 재설정',
+    subtitle: _sent
+        ? '가입된 이메일이라면 재설정 링크가 발송돼요. 받은편지함과 스팸함을 확인해 주세요.'
+        : '가입할 때 사용한 이메일로 비밀번호 재설정 링크를 보내드려요.',
+    child: _sent
+        ? FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const UiText('로그인으로 돌아가기'),
+          )
+        : Form(
+            key: _form,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _email,
+                  enabled: !_sending,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.send,
+                  autofillHints: const [AutofillHints.email],
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    labelText: AppCopy.text(context, '이메일'),
+                  ),
+                  validator: (value) => _localizedEmailError(context, value),
+                  onFieldSubmitted: (_) => unawaited(_send()),
+                ),
+                _ErrorNotice(message: _error),
+                const SizedBox(height: 20),
+                _SubmitButton(
+                  buttonKey: const ValueKey('password-reset-send'),
+                  label: '재설정 메일 보내기',
+                  busyLabel: '메일 보내는 중',
+                  busy: _sending,
+                  onPressed: _send,
+                ),
+              ],
+            ),
+          ),
+  );
+}
+
+class PasswordResetLinkPage extends StatefulWidget {
+  const PasswordResetLinkPage({
+    super.key,
+    required this.repository,
+    required this.onContinue,
+  });
+
+  final PasswordResetRepository repository;
+  final void Function({bool requestNewLink}) onContinue;
+
+  @override
+  State<PasswordResetLinkPage> createState() => _PasswordResetLinkPageState();
+}
+
+class _PasswordResetLinkPageState extends State<PasswordResetLinkPage> {
+  final _form = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _confirmation = TextEditingController();
+  late final _verification = widget.repository.preparePasswordReset();
+  bool _saving = false;
+  bool _saved = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.completePasswordReset(_password.text);
+      if (!mounted) return;
+      _password.clear();
+      _confirmation.clear();
+      setState(() => _saved = true);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: _verification,
+    builder: (context, snapshot) {
+      final invalid = snapshot.hasError;
+      return _AuthPage(
+        title: _saved ? '비밀번호가 변경됐어요' : '비밀번호 재설정',
+        subtitle: _saved
+            ? '새 비밀번호로 다시 로그인해 주세요.'
+            : invalid
+            ? _errorMessage(snapshot.error!)
+            : '새로 사용할 비밀번호를 입력해 주세요.',
+        child: switch (snapshot.connectionState) {
+          ConnectionState.done when _saved => FilledButton(
+            onPressed: () => widget.onContinue(requestNewLink: false),
+            child: const UiText('로그인으로 돌아가기'),
+          ),
+          ConnectionState.done when invalid => FilledButton(
+            onPressed: () => widget.onContinue(requestNewLink: true),
+            child: const UiText('새 재설정 메일 요청'),
+          ),
+          ConnectionState.done => Form(
+            key: _form,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _password,
+                  enabled: !_saving,
+                  obscureText: true,
+                  autocorrect: false,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.newPassword],
+                  decoration: InputDecoration(
+                    labelText: AppCopy.text(context, '새 비밀번호'),
+                  ),
+                  validator: (value) => (value ?? '').length < 8
+                      ? AppCopy.text(context, '비밀번호는 8자 이상 입력해 주세요.')
+                      : null,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _confirmation,
+                  enabled: !_saving,
+                  obscureText: true,
+                  autocorrect: false,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: AppCopy.text(context, '새 비밀번호 확인'),
+                  ),
+                  validator: (value) => value != _password.text
+                      ? AppCopy.text(context, '비밀번호가 일치하지 않아요.')
+                      : null,
+                  onFieldSubmitted: (_) => unawaited(_save()),
+                ),
+                _ErrorNotice(message: _error),
+                const SizedBox(height: 20),
+                _SubmitButton(
+                  buttonKey: const ValueKey('password-reset-save'),
+                  label: '새 비밀번호 저장',
+                  busyLabel: '비밀번호 변경 중',
+                  busy: _saving,
+                  onPressed: _save,
+                ),
+                TextButton(
+                  onPressed: _saving
+                      ? null
+                      : () => widget.onContinue(requestNewLink: true),
+                  child: const UiText('새 재설정 메일 요청'),
+                ),
+              ],
+            ),
+          ),
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      );
+    },
   );
 }
 

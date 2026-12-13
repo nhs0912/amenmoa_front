@@ -455,6 +455,28 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         if (mounted && !_loading) finishWebStartup();
       });
     }
+    if (widget.sessionRepository case final PasswordResetRepository reset
+        when reset.hasPasswordResetLink) {
+      return PasswordResetLinkPage(
+        repository: reset,
+        onContinue: ({bool requestNewLink = false}) {
+          unawaited(reset.closePasswordReset());
+          setState(() {});
+          if (_session != null) {
+            if (!requestNewLink) return;
+          } else {
+            _openEmailPage(signUp: false);
+          }
+          if (requestNewLink) {
+            Navigator.of(context).push(
+              emailAuthRoute(
+                builder: (_) => PasswordResetRequestPage(repository: reset),
+              ),
+            );
+          }
+        },
+      );
+    }
     if (_session != null && !_session!.hasNickname) {
       return NicknamePage(
         key: ValueKey('nickname-${_session!.userId}'),

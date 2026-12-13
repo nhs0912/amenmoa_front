@@ -133,3 +133,21 @@ test('the development host keeps its exact allowlisted callback URL', () => {
   const redirect = development + '/auth/email-confirmed/';
   assert.equal(sender.window.amenmoaTrackSignupConfirmationRedirect(redirect), redirect);
 });
+
+test('password recovery removes tokens before startup and only hands them over once', () => {
+  const callback = origin + '/#type=recovery&access_token=sample&refresh_token=sample';
+  const receiver = page(callback);
+  receiver.run([rootCallback]);
+  assert.equal(receiver.location.hash, '');
+  assert.equal(receiver.destination, undefined);
+  assert.equal(receiver.window.amenmoaTakePasswordResetUrl(), callback);
+  assert.equal(receiver.window.amenmoaTakePasswordResetUrl(), '');
+});
+
+test('an expired password reset can be routed separately from other auth callbacks', () => {
+  const callback = origin + '/?password_reset=1#error_code=otp_expired';
+  const receiver = page(callback);
+  receiver.run([rootCallback]);
+  assert.equal(receiver.location.href, origin + '/');
+  assert.equal(receiver.window.amenmoaTakePasswordResetUrl(), callback);
+});

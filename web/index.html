@@ -40,6 +40,17 @@
 
       const query = new URLSearchParams(location.search);
       const fragment = new URLSearchParams(location.hash.slice(1));
+      if (fragment.get('type') === 'recovery' ||
+          query.get('password_reset') === '1') {
+        let pending = location.href;
+        window.amenmoaTakePasswordResetUrl = () => {
+          const value = pending;
+          pending = '';
+          return value;
+        };
+        history.replaceState(history.state, '', appRoot.pathname);
+        return;
+      }
       const contactToken = fragment.get('contact_email_token');
       if (contactToken && /^[a-f0-9-]{36}$/.test(contactToken)) {
         let pending = contactToken;

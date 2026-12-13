@@ -1,3 +1,5 @@
+Uri? takePasswordResetUrl() => null;
+
 void setBrowserAppLanguage(String language) {}
 
 bool canInstallWebApp() => false;

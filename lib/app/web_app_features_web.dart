@@ -2,6 +2,15 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+@JS('amenmoaTakePasswordResetUrl')
+external JSString _takePasswordResetUrl();
+
+Uri? takePasswordResetUrl() {
+  if (!globalContext.has('amenmoaTakePasswordResetUrl')) return null;
+  final value = _takePasswordResetUrl().toDart;
+  return value.isEmpty ? null : Uri.tryParse(value);
+}
+
 @JS('amenmoaSetLanguage')
 external void _setLanguage(JSString language);
 

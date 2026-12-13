@@ -69,6 +69,15 @@ abstract interface class EmailAuthRepository implements SessionRepository {
   Future<void> resendVerificationEmail({required String email});
 }
 
+abstract interface class PasswordResetRepository {
+  bool get supportsPasswordReset;
+  bool get hasPasswordResetLink;
+  Future<void> requestPasswordReset(String email);
+  Future<void> preparePasswordReset();
+  Future<void> completePasswordReset(String password);
+  Future<void> closePasswordReset();
+}
+
 /// A provider that supports signing in with an existing account only.
 abstract interface class SignInOnlyAuthRepository
     implements EmailAuthRepository {}
