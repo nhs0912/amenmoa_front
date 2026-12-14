@@ -72,6 +72,19 @@ void main() {
       expect(find.text('함께 기도할 사람'), findsOneWidget);
       expect(find.text('@grace'), findsOneWidget);
       expect(find.text('@private-user'), findsNothing);
+      final header = find.text('함께 기도할 사람');
+      final count = find.descendant(
+        of: find.byType(Badge),
+        matching: find.text('1'),
+      );
+      await tester.ensureVisible(header);
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      expect(find.text('@grace'), findsNothing);
+      expect(count, findsOneWidget);
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      expect(find.text('@grace'), findsOneWidget);
       final follow = find.text('팔로우');
       await tester.ensureVisible(follow);
       await tester.tap(follow);

@@ -118,7 +118,7 @@
     #amenmoa-startup img { width: 112px; height: 112px; border-radius: 27px; }
     #amenmoa-startup strong { font-size: 32px; margin-top: 20px; }
     #amenmoa-startup-label { margin: 12px 0 16px; color: #49645a; }
-    #amenmoa-startup progress { width: min(160px, 100%); accent-color: #287A58; }
+    #amenmoa-startup progress { width: min(224px, 100%); height: 10px; accent-color: #287A58; }
     #amenmoa-startup-retry {
       margin-top: 16px;
       min-height: 44px;
@@ -319,7 +319,7 @@
     <img width="112" height="112" alt="" src="icons/amenmoa-192.png" fetchpriority="high">
     <strong>아멘모아</strong>
     <span id="amenmoa-startup-label" role="status">아멘모아를 여는 중…</span>
-    <progress aria-label="처리 중"></progress>
+    <progress max="4" aria-labelledby="amenmoa-startup-label"></progress>
     <button id="amenmoa-startup-retry" type="button" hidden>다시 불러오기</button>
   </div>
   <script>
@@ -328,10 +328,17 @@
       const label = document.getElementById('amenmoa-startup-label');
       const retry = document.getElementById('amenmoa-startup-retry');
       const pendingUpdate = new URL(location.href).searchParams.get('amenmoaVersion');
+      const progress = startup.querySelector('progress');
+      const release = document.documentElement.dataset.release;
+      const lastOpenedKey = 'amenmoa.lastOpenedRelease';
+      let previousRelease;
+      try {
+        previousRelease = localStorage.getItem(lastOpenedKey);
+      } catch (_) { /* Private browsing can restrict storage. */ }
       const messages = {
-        ko: ['아멘모아를 여는 중…', '업데이트 적용 중…', '불러오는 데 시간이 걸리고 있어요.', '다시 불러오기'],
-        en: ['Opening AmenMoa…', 'Applying the update…', 'Loading is taking longer than usual.', 'Reload'],
-        ja: ['アーメンモアを起動しています…', 'アップデートを適用しています…', '読み込みに時間がかかっています。', '再読み込み'],
+        ko: ['아멘모아를 여는 중…', '업데이트를 적용하고 아멘모아를 여는 중…', '불러오는 데 시간이 걸리고 있어요.', '다시 불러오기'],
+        en: ['Opening AmenMoa…', 'Updating and opening AmenMoa…', 'Loading is taking longer than usual.', 'Reload'],
+        ja: ['アーメンモアを起動しています…', '更新してアーメンモアを開いています…', '読み込みに時間がかかっています。', '再読み込み'],
       };
       try {
         const language = JSON.parse(localStorage.getItem('flutter.appLanguage'));
@@ -342,12 +349,13 @@
       window.amenmoaStartupPending = () => !startup.hidden;
       window.amenmoaShowStartup = (updating) => {
         clearTimeout(delay);
+        if (updating) progress.value = 1;
         label.textContent = copy()[updating ? 1 : 0];
         retry.textContent = copy()[3];
         retry.hidden = true;
         startup.hidden = false;
         delay = setTimeout(() => {
-          label.textContent = copy()[2];
+          label.textContent = updating ? copy()[1] + ' ' + copy()[2] : copy()[2];
           retry.textContent = copy()[3];
           retry.hidden = false;
         }, 8000);
@@ -355,14 +363,30 @@
       retry.onclick = () => location.reload();
       window.amenmoaFinishStartup = () => {
         clearTimeout(delay);
+        progress.value = progress.max;
         startup.hidden = true;
+        if (release !== 'local') {
+          try { localStorage.setItem(lastOpenedKey, release); } catch (_) {}
+        }
         if (pendingUpdate && pendingUpdate === document.documentElement.dataset.release) {
           const url = new URL(location.href);
           url.searchParams.delete('amenmoaVersion');
           history.replaceState(history.state, '', url);
         }
       };
-      window.amenmoaShowStartup(Boolean(pendingUpdate));
+      const updating = Boolean(pendingUpdate) ||
+        (release !== 'local' && previousRelease && previousRelease !== release);
+      window.amenmoaShowStartup(updating);
+      if (updating) {
+        document.addEventListener('load', event => {
+          if (event.target.id === 'amenmoa-bootstrap') {
+            progress.value = Math.max(progress.value, 2);
+          }
+        }, true);
+        window.addEventListener('flutter-first-frame', () => {
+          progress.value = Math.max(progress.value, 3);
+        }, {once: true});
+      }
     })();
   </script>
   <!--
@@ -373,6 +397,6 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js?release=local" async></script>
+  <script id="amenmoa-bootstrap" src="flutter_bootstrap.js?release=local" async></script>
 </body>
 </html>

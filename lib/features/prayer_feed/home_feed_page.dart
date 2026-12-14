@@ -61,6 +61,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   FeedSource _source = FeedSource.all;
   List<FeedTopic> _topics = [];
   List<FeedMember> _recommendations = [];
+  bool _showRecommendations = true;
   int _recommendationGeneration = 0;
   final _pendingActions = <String>{};
   final _followingUpdates = <String>{};
@@ -93,6 +94,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
 
   Future<void> _refresh() async {
     await Future.wait([_load(), _loadRecommendations()]);
+  }
+
+  void _toggleRecommendations() {
+    setState(() => _showRecommendations = !_showRecommendations);
   }
 
   Future<void> _loadRecommendations() async {
@@ -816,6 +821,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     _RecommendedPrayerMembers(
                       repository: widget.repository!,
                       members: _recommendations,
+                      expanded: _showRecommendations,
+                      onToggle: _toggleRecommendations,
                       busy: _followingUpdates,
                       onProfile: _openMember,
                       onFollow: (id) => _setFollowing(id, true),
@@ -1111,6 +1118,8 @@ class _RecommendedPrayerMembers extends StatelessWidget {
   const _RecommendedPrayerMembers({
     required this.repository,
     required this.members,
+    required this.expanded,
+    required this.onToggle,
     required this.busy,
     required this.onProfile,
     required this.onFollow,
@@ -1118,6 +1127,8 @@ class _RecommendedPrayerMembers extends StatelessWidget {
 
   final PrayerFeedRepository repository;
   final List<FeedMember> members;
+  final bool expanded;
+  final VoidCallback onToggle;
   final Set<String> busy;
   final ValueChanged<String> onProfile, onFollow;
 
@@ -1130,76 +1141,104 @@ class _RecommendedPrayerMembers extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
-          UiText(
-            '함께 기도할 사람',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: forest,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 10,
-              children: [
-                for (final member in members)
-                  Card(
-                    margin: EdgeInsets.zero,
-                    elevation: 0,
-                    color: theme.colorScheme.surfaceContainerLow,
-                    child: SizedBox(
-                      width: 148,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => onProfile(member.id),
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: Column(
-                                  spacing: 4,
-                                  children: [
-                                    FeedAvatar(
-                                      repository: repository,
-                                      memberId: member.id,
-                                      version: member.avatarVersion,
-                                      size: 42,
-                                    ),
-                                    Text(
-                                      member.name?.trim().isNotEmpty == true
-                                          ? member.name!
-                                          : member.userName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelLarge,
-                                    ),
-                                    Text(
-                                      '@${member.userName}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            FeedFollowButton(
-                              following: false,
-                              onPressed: busy.contains(member.id)
-                                  ? null
-                                  : () => onFollow(member.id),
-                            ),
-                          ],
+          Semantics(
+            button: true,
+            expanded: expanded,
+            child: InkWell(
+              onTap: onToggle,
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: UiText(
+                        '함께 기도할 사람',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: forest,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                  ),
-              ],
+                    Badge(
+                      backgroundColor: theme.colorScheme.secondaryContainer,
+                      textColor: theme.colorScheme.onSecondaryContainer,
+                      label: Text('${members.length}'),
+                    ),
+                    Icon(
+                      expanded ? Icons.expand_less : Icons.expand_more,
+                      color: forest,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
+          if (expanded)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 10,
+                children: [
+                  for (final member in members)
+                    Card(
+                      margin: EdgeInsets.zero,
+                      elevation: 0,
+                      color: theme.colorScheme.surfaceContainerLow,
+                      child: SizedBox(
+                        width: 148,
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => onProfile(member.id),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Column(
+                                    spacing: 4,
+                                    children: [
+                                      FeedAvatar(
+                                        repository: repository,
+                                        memberId: member.id,
+                                        version: member.avatarVersion,
+                                        size: 42,
+                                      ),
+                                      Text(
+                                        member.name?.trim().isNotEmpty == true
+                                            ? member.name!
+                                            : member.userName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelLarge,
+                                      ),
+                                      Text(
+                                        '@${member.userName}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              FeedFollowButton(
+                                following: false,
+                                onPressed: busy.contains(member.id)
+                                    ? null
+                                    : () => onFollow(member.id),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );
