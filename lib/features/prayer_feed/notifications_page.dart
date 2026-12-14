@@ -10,6 +10,7 @@ import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_comments_page.dart';
 import 'feed_member_page.dart';
+import 'feed_presentation.dart';
 import 'group_invitation_list.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
@@ -76,6 +77,7 @@ class _NotificationInbox extends StatefulWidget {
 }
 
 class _NotificationInboxState extends State<_NotificationInbox> {
+  late final Timer _clock;
   List<PrayerNotification> _items = [];
   String? _nextBefore, _error;
   bool _loading = false, _changing = false, _onlyUnread = false;
@@ -83,7 +85,14 @@ class _NotificationInboxState extends State<_NotificationInbox> {
   @override
   void initState() {
     super.initState();
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
     unawaited(_loadInitial());
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    super.dispose();
   }
 
   Future<void> _loadInitial() async {
@@ -453,16 +462,12 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                               ),
                           ],
                         ],
-                        Text(
-                          MaterialLocalizations.of(context).formatMediumDate(
-                            item.kind == PrayerNotificationKind.mentionDigest
-                                ? DateTime.parse(item.title)
-                                : item.createdAt.toLocal(),
+                        if (item.kind == PrayerNotificationKind.mentionDigest)
+                          Text(
+                            MaterialLocalizations.of(context)
+                                .formatMediumDate(DateTime.parse(item.title)),
                           ),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                        _NotificationTimestamp(item.createdAt),
                       ],
                     ),
                   ),
@@ -487,6 +492,36 @@ class _NotificationInboxState extends State<_NotificationInbox> {
               child: const UiText('더 보기'),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _NotificationTimestamp extends StatelessWidget {
+  const _NotificationTimestamp(this.createdAt);
+  final DateTime createdAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = createdAt.toLocal();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: DefaultTextStyle(
+        style: theme.textTheme.bodySmall!.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          children: [
+            Text(localizedFeedTime(context, date)),
+            Text(
+              '${date.year}.${two(date.month)}.${two(date.day)} ${two(date.hour)}:${two(date.minute)}',
+            ),
+          ],
+        ),
       ),
     );
   }

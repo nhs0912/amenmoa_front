@@ -40,8 +40,9 @@ function notificationCopy(payload, language) {
       };
     }
     case 'FOLLOW': {
-      if (!subject) return general;
-      const handle = subject.startsWith('@') ? subject : `@${subject}`;
+      const follower = compactText(payload.actor) || subject;
+      if (!follower) return {title, body: ''};
+      const handle = follower.startsWith('@') ? follower : `@${follower}`;
       return {
         title,
         body: t(`${handle} 님이 팔로우했어요.`, `${handle} started following you.`, `${handle} さんがあなたをフォローしました。`),

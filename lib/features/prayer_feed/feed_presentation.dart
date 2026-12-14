@@ -112,6 +112,15 @@ String _japaneseRelativeTime(DateTime date, DateTime now) {
   return '${age.inDays ~/ 365}年前';
 }
 
+String localizedFeedTime(BuildContext context, DateTime date) {
+  final now = DateTime.now();
+  return switch (AppCopy.languageOf(context)) {
+    'en' => _englishRelativeTime(date, now),
+    'ja' => _japaneseRelativeTime(date, now),
+    _ => relativeFeedTime(date, now),
+  };
+}
+
 class FeedTimestamp extends StatefulWidget {
   const FeedTimestamp(this.date, {super.key});
   final DateTime date;
@@ -141,11 +150,7 @@ class _FeedTimestampState extends State<FeedTimestamp> {
             ? (!AppCopy.isKorean(context)
                   ? '${MaterialLocalizations.of(context).formatMediumDate(date)} $hours:$minutes'
                   : '${date.year}년 ${date.month}월 ${date.day}일 $hours:$minutes')
-            : switch (AppCopy.languageOf(context)) {
-                'en' => _englishRelativeTime(date, DateTime.now()),
-                'ja' => _japaneseRelativeTime(date, DateTime.now()),
-                _ => relativeFeedTime(date, DateTime.now()),
-              },
+            : localizedFeedTime(context, date),
       ),
     );
   }
