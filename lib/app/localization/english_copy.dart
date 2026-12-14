@@ -543,6 +543,7 @@ const englishCopy = <String, String>{
   "입력이 끝나면 중복을 확인할게요.": "We’ll check availability when you finish typing.",
   "이메일 중복 확인 중…": "Checking email availability…",
   "사용할 수 있는 이메일이에요.": "You can use this email address.",
+  "이메일 인증이 아직 끝나지 않았어요. 인증 메일을 다시 받을 수 있어요.": "Your email is still unverified. You can request another verification email.",
   "이미 가입된 이메일이에요.": "This email address is already registered.",
   "지금은 이메일 중복을 확인할 수 없어요. 다시 확인해 주세요.":
       "We can’t check email availability right now. Try again.",

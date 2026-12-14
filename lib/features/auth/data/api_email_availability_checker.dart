@@ -30,6 +30,8 @@ class ApiEmailAvailabilityChecker implements EmailAvailabilityChecker {
     if (body is! Map<String, dynamic>) return EmailAvailability.unavailable;
     return switch (body['available']) {
       true => EmailAvailability.available,
+      false when body['pendingVerification'] == true =>
+        EmailAvailability.pendingVerification,
       false => EmailAvailability.taken,
       _ => EmailAvailability.unavailable,
     };

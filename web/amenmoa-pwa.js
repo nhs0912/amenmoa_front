@@ -1,4 +1,13 @@
 (() => {
+  window.amenmoaOfferSignupPassword = async (id, password) => {
+    if (!window.PasswordCredential || !navigator.credentials?.store) return;
+    try {
+      await navigator.credentials.store(new PasswordCredential({id, password}));
+    } catch (_) {
+      // Password manager support and consent are browser-controlled.
+    }
+  };
+
   let installPrompt;
   let registration;
   let registrationPending;

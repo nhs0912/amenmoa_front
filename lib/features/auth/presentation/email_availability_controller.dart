@@ -9,6 +9,7 @@ enum EmailCheckStatus {
   waiting,
   checking,
   available,
+  pendingVerification,
   taken,
   unavailable,
   error,
@@ -91,6 +92,8 @@ class EmailAvailabilityController extends ChangeNotifier {
       if (!_isCurrent(generation, email)) return;
       _setStatus(switch (result) {
         EmailAvailability.available => EmailCheckStatus.available,
+        EmailAvailability.pendingVerification =>
+          EmailCheckStatus.pendingVerification,
         EmailAvailability.taken => EmailCheckStatus.taken,
         EmailAvailability.unavailable => EmailCheckStatus.unavailable,
       }, checkedEmail: result == EmailAvailability.unavailable ? null : email);

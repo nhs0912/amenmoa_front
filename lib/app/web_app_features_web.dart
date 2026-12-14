@@ -126,3 +126,12 @@ String trackSignupConfirmationRedirect(String url) =>
 void setWebUpdateGuard(bool Function(bool urgent)? guard) {
   globalContext['amenmoaCanUpdate'] = guard?.toJS;
 }
+
+@JS('amenmoaOfferSignupPassword')
+external void _offerSignupPassword(JSString email, JSString password);
+
+void offerSignupPassword(String email, String password) {
+  if (globalContext.has('amenmoaOfferSignupPassword')) {
+    _offerSignupPassword(email.toJS, password.toJS);
+  }
+}

@@ -1,5 +1,5 @@
 /// Availability is only a UI check; signup must enforce uniqueness on the server.
-enum EmailAvailability { available, taken, unavailable }
+enum EmailAvailability { available, pendingVerification, taken, unavailable }
 
 abstract interface class EmailAvailabilityChecker {
   bool get isConfigured;

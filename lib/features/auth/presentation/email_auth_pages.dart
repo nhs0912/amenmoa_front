@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/localization/app_language.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../app/web_app_features.dart' show offerSignupPassword;
 import '../../../shared/widgets/content_frame.dart';
 import '../domain/email_availability.dart';
 import '../domain/session_repository.dart';
@@ -493,6 +495,7 @@ class EmailSignUpPage extends StatefulWidget {
     required this.repository,
     required this.onAuthenticated,
     this.initialEmail = '',
+    this.initialPassword = '',
     this.availabilityChecker = const UnconfiguredEmailAvailabilityChecker(),
   });
 
@@ -500,6 +503,7 @@ class EmailSignUpPage extends StatefulWidget {
   final EmailAvailabilityChecker availabilityChecker;
   final ValueChanged<AppSession> onAuthenticated;
   final String initialEmail;
+  final String initialPassword;
 
   @override
   State<EmailSignUpPage> createState() => _EmailSignUpPageState();
@@ -522,6 +526,8 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
   void initState() {
     super.initState();
     _email = TextEditingController(text: widget.initialEmail);
+    _password.text = widget.initialPassword;
+    _confirmation.text = widget.initialPassword;
     _setUpAvailability();
     _email.addListener(_handleEmailInputChanged);
   }
@@ -616,6 +622,11 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
         '사용할 수 있는 이메일이에요.',
         Icons.check_circle_outline,
       ),
+      EmailCheckStatus.pendingVerification => (
+        availabilityNeutralColor,
+        '이메일 인증이 아직 끝나지 않았어요. 인증 메일을 다시 받을 수 있어요.',
+        Icons.mark_email_unread_outlined,
+      ),
       EmailCheckStatus.taken => (
         availabilityFailureColor,
         '이미 가입된 이메일이에요.',
@@ -675,9 +686,12 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
     );
   }
 
+  bool get _pending =>
+      _availability.status == EmailCheckStatus.pendingVerification;
+
   Future<void> _submit() async {
     if (_busy) return;
-    if (!_formKey.currentState!.validate()) {
+    if (!_pending && !_formKey.currentState!.validate()) {
       if (_localizedEmailError(context, _email.text) == null) {
         if (_passwordRules(_password.text).containsValue(false)) {
           _passwordFocus.requestFocus();
@@ -687,7 +701,8 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
       }
       return;
     }
-    if (!_availability.canSubmit) return;
+    final resend = _pending;
+    if (!resend && !_availability.canSubmit) return;
     FocusScope.of(context).unfocus();
     final email = _email.text.trim();
     final password = _password.text;
@@ -696,7 +711,14 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
       _error = null;
     });
     try {
-      await widget.repository.signUpWithEmail(email: email, password: password);
+      if (resend) {
+        await widget.repository.resendVerificationEmail(email: email);
+      } else {
+        await widget.repository.signUpWithEmail(
+          email: email,
+          password: password,
+        );
+      }
       if (!mounted) return;
       final mailSentAt = DateTime.now();
       _password.clear();
@@ -710,11 +732,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               email: email,
               mailSentAt: mailSentAt,
               emailAvailabilityChecker: widget.availabilityChecker,
-              pendingPassword:
-                  widget.repository.verificationMethod ==
-                      EmailVerificationMethod.link
-                  ? password
-                  : null,
+              pendingPassword: resend ? null : password,
               onAuthenticated: widget.onAuthenticated,
             ),
           ),
@@ -737,6 +755,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
         if (_error != null) setState(() => _error = null);
       },
       child: AutofillGroup(
+        onDisposeAction: AutofillContextAction.cancel,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -747,10 +766,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               enabled: !_busy,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              autofillHints: const [
-                AutofillHints.newUsername,
-                AutofillHints.email,
-              ],
+              autofillHints: const [AutofillHints.email],
               autocorrect: false,
               enableSuggestions: false,
               decoration: _emailDecoration(),
@@ -758,116 +774,122 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               validator: (value) => _localizedEmailError(context, value),
             ),
             _buildEmailAvailabilityStatus(),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: const ValueKey('email-signup-password'),
-              controller: _password,
-              focusNode: _passwordFocus,
-              enabled: !_busy,
-              obscureText: _obscurePassword,
-              autofillHints: const [AutofillHints.newPassword],
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: AppCopy.text(context, '비밀번호'),
-                suffixIcon: IconButton(
-                  tooltip: AppCopy.text(
-                    context,
-                    _obscurePassword ? '비밀번호 표시' : '비밀번호 숨기기',
-                  ),
-                  onPressed: _busy
-                      ? null
-                      : () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                ),
-              ),
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return AppCopy.text(context, '비밀번호를 입력해 주세요.');
-                }
-                return _passwordRules(value).values.every((met) => met)
+            if (!_pending) ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const ValueKey('email-signup-password'),
+                controller: _password,
+                focusNode: _passwordFocus,
+                enabled: !_busy,
+                obscureText: _obscurePassword,
+                autofillHints: kIsWeb
                     ? null
-                    : AppCopy.text(context, '아래 조건을 모두 충족해 주세요.');
-              },
-            ),
-            const SizedBox(height: 8),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _password,
-              builder: (context, value, _) => Wrap(
-                spacing: 12,
-                runSpacing: 6,
-                children: [
-                  for (final rule in _passwordRules(value.text).entries)
-                    _PasswordRequirement(rule.key, rule.value),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: const ValueKey('email-signup-confirm-password'),
-              controller: _confirmation,
-              focusNode: _confirmationFocus,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              enabled: !_busy,
-              obscureText: _obscureConfirmation,
-              autofillHints: const [AutofillHints.newPassword],
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => unawaited(_submit()),
-              decoration: InputDecoration(
-                labelText: AppCopy.text(context, '비밀번호 확인'),
-                suffixIcon: IconButton(
-                  tooltip: AppCopy.text(
-                    context,
-                    _obscureConfirmation ? '비밀번호 확인 표시' : '비밀번호 확인 숨기기',
-                  ),
-                  onPressed: _busy
-                      ? null
-                      : () => setState(
-                          () => _obscureConfirmation = !_obscureConfirmation,
-                        ),
-                  icon: Icon(
-                    _obscureConfirmation
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
+                    : const [AutofillHints.newPassword],
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: AppCopy.text(context, '비밀번호'),
+                  suffixIcon: IconButton(
+                    tooltip: AppCopy.text(
+                      context,
+                      _obscurePassword ? '비밀번호 표시' : '비밀번호 숨기기',
+                    ),
+                    onPressed: _busy
+                        ? null
+                        : () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
                   ),
                 ),
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return AppCopy.text(context, '비밀번호를 입력해 주세요.');
+                  }
+                  return _passwordRules(value).values.every((met) => met)
+                      ? null
+                      : AppCopy.text(context, '아래 조건을 모두 충족해 주세요.');
+                },
               ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return AppCopy.text(context, '비밀번호를 한 번 더 입력해 주세요.');
-                }
-                if (value != _password.text) {
-                  return AppCopy.text(context, '비밀번호가 일치하지 않아요.');
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            UiText(
-              widget.repository.verificationMethod ==
-                      EmailVerificationMethod.link
-                  ? '입력한 주소로 인증 메일을 보내요.\n메일의 인증 링크를 눌러 가입을 완료해 주세요.'
-                  : '입력한 주소로 인증 메일을 보내요.\n메일에 적힌 인증번호를 다음 화면에서 입력해 주세요.',
-              style: TextStyle(color: _muted, height: 1.6),
-            ),
+              const SizedBox(height: 8),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _password,
+                builder: (context, value, _) => Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    for (final rule in _passwordRules(value.text).entries)
+                      _PasswordRequirement(rule.key, rule.value),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const ValueKey('email-signup-confirm-password'),
+                controller: _confirmation,
+                focusNode: _confirmationFocus,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                enabled: !_busy,
+                obscureText: _obscureConfirmation,
+                autofillHints: kIsWeb
+                    ? null
+                    : const [AutofillHints.newPassword],
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => unawaited(_submit()),
+                decoration: InputDecoration(
+                  labelText: AppCopy.text(context, '비밀번호 확인'),
+                  suffixIcon: IconButton(
+                    tooltip: AppCopy.text(
+                      context,
+                      _obscureConfirmation ? '비밀번호 확인 표시' : '비밀번호 확인 숨기기',
+                    ),
+                    onPressed: _busy
+                        ? null
+                        : () => setState(
+                            () => _obscureConfirmation = !_obscureConfirmation,
+                          ),
+                    icon: Icon(
+                      _obscureConfirmation
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return AppCopy.text(context, '비밀번호를 한 번 더 입력해 주세요.');
+                  }
+                  if (value != _password.text) {
+                    return AppCopy.text(context, '비밀번호가 일치하지 않아요.');
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              UiText(
+                widget.repository.verificationMethod ==
+                        EmailVerificationMethod.link
+                    ? '입력한 주소로 인증 메일을 보내요.\n메일의 인증 링크를 눌러 가입을 완료해 주세요.'
+                    : '입력한 주소로 인증 메일을 보내요.\n메일에 적힌 인증번호를 다음 화면에서 입력해 주세요.',
+                style: TextStyle(color: _muted, height: 1.6),
+              ),
+            ],
             _ErrorNotice(message: _error),
             const SizedBox(height: 24),
             _SubmitButton(
               buttonKey: const ValueKey('email-signup-submit'),
-              label: '인증 메일 보내기',
+              label: _pending ? '인증 메일 다시 보내기' : '인증 메일 보내기',
               busyLabel: '인증 메일 보내는 중',
               busy: _busy,
-              onPressed: _availability.canSubmit ? _submit : null,
+              onPressed: _pending || _availability.canSubmit ? _submit : null,
             ),
             const SizedBox(height: 16),
             TextButton(
@@ -1011,8 +1033,12 @@ class _EmailVerificationPageState extends State<EmailVerificationPage>
       if (!mounted) return;
       _ticker?.cancel();
       _token.clear();
+      final password = _pendingPassword;
       _pendingPassword = null;
       if (session.isValid) {
+        if (kIsWeb && !widget.recovering && password != null) {
+          offerSignupPassword(widget.email, password);
+        }
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: UiText('이메일 인증이 완료됐어요.')));
       }
@@ -1232,6 +1258,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage>
                         builder: (_) => EmailSignUpPage(
                           repository: widget.repository,
                           initialEmail: widget.email,
+                          initialPassword: _pendingPassword ?? '',
                           onAuthenticated: widget.onAuthenticated,
                           availabilityChecker: widget.emailAvailabilityChecker,
                         ),
