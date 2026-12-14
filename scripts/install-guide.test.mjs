@@ -41,7 +41,10 @@ function installPage({userAgent, installed = false, now = 100000, preferences = 
     addEventListener() {},
     querySelector: () => guide?.open ? guide : null,
   };
-  const window = {addEventListener: (type, handler) => { windowEvents[type] = handler; }};
+  const window = {
+    amenmoaCanUpdate: () => true,
+    addEventListener: (type, handler) => { windowEvents[type] = handler; },
+  };
   const storage = map => ({
     getItem: key => map.get(key) ?? null,
     setItem: (key, value) => map.set(key, value),

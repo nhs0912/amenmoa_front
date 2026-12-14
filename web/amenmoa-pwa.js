@@ -504,6 +504,8 @@
   });
 
   function recommendInstall() {
+    // The app shell registers this guard after onboarding. Non-urgent checks require the home tab.
+    if (!window.amenmoaCanUpdate?.(false)) return;
     if (!(ios || android) || standalone() || installedInBrowser || installDismissed ||
         document.hidden || timerActive() || authCallback() || checkingRelease ||
         window.amenmoaTakePasswordResetUrl || window.amenmoaTakeContactEmailToken ||
