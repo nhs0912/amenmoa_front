@@ -317,8 +317,8 @@
 <body>
   <div id="amenmoa-startup">
     <img width="112" height="112" alt="" src="icons/amenmoa-192.png" fetchpriority="high">
-    <strong>아멘모아</strong>
-    <span id="amenmoa-startup-label" role="status">아멘모아를 여는 중…</span>
+    <strong id="amenmoa-startup-name"></strong>
+    <span id="amenmoa-startup-label" role="status"></span>
     <progress max="4" aria-labelledby="amenmoa-startup-label"></progress>
     <button id="amenmoa-startup-retry" type="button" hidden>다시 불러오기</button>
   </div>
@@ -335,6 +335,7 @@
       try {
         previousRelease = localStorage.getItem(lastOpenedKey);
       } catch (_) { /* Private browsing can restrict storage. */ }
+      const names = {ko: '아멘모아', en: 'AmenMoa', ja: 'アーメンモア'};
       const messages = {
         ko: ['아멘모아를 여는 중…', '업데이트를 적용하고 아멘모아를 여는 중…', '불러오는 데 시간이 걸리고 있어요.', '다시 불러오기'],
         en: ['Opening AmenMoa…', 'Updating and opening AmenMoa…', 'Loading is taking longer than usual.', 'Reload'],
@@ -349,6 +350,8 @@
       window.amenmoaStartupPending = () => !startup.hidden;
       window.amenmoaShowStartup = (updating) => {
         clearTimeout(delay);
+        document.getElementById('amenmoa-startup-name').textContent =
+          names[document.documentElement.lang] ?? names.ko;
         if (updating) progress.value = 1;
         label.textContent = copy()[updating ? 1 : 0];
         retry.textContent = copy()[3];

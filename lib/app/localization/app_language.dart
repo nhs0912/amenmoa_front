@@ -61,6 +61,23 @@ class AppLanguageScope extends InheritedNotifier<AppLanguage> {
   });
 }
 
+class _LanguageLabel extends StatelessWidget {
+  const _LanguageLabel(this.flag, this.name);
+
+  final String flag;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 8,
+    children: [
+      ExcludeSemantics(child: Text(flag)),
+      Text(name),
+    ],
+  );
+}
+
 class AppLanguagePicker extends StatelessWidget {
   const AppLanguagePicker({super.key, this.compact = false});
   final bool compact;
@@ -73,9 +90,18 @@ class AppLanguagePicker extends StatelessWidget {
       value: language.value,
       underline: const SizedBox.shrink(),
       items: const [
-        DropdownMenuItem(value: Locale('ko'), child: Text('한국어')),
-        DropdownMenuItem(value: Locale('en'), child: Text('English')),
-        DropdownMenuItem(value: Locale('ja'), child: Text('日本語')),
+        DropdownMenuItem(
+          value: Locale('ko'),
+          child: _LanguageLabel('🇰🇷', '한국어'),
+        ),
+        DropdownMenuItem(
+          value: Locale('en'),
+          child: _LanguageLabel('🇺🇸', 'English'),
+        ),
+        DropdownMenuItem(
+          value: Locale('ja'),
+          child: _LanguageLabel('🇯🇵', '日本語'),
+        ),
       ],
       onChanged: (locale) {
         if (locale != null) language.choose(locale);

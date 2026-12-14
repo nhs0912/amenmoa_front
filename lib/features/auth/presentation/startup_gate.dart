@@ -626,7 +626,7 @@ class StartupSplash extends StatelessWidget {
                   ),
                   SizedBox(height: 40),
                   Semantics(
-                    label: '아멘모아 시작 중',
+                    label: AppCopy.text(context, '아멘모아 시작 중'),
                     child: const SizedBox(
                       width: 24,
                       height: 24,
