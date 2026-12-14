@@ -28,3 +28,5 @@ void finishWebStartup() {}
 String takeContactEmailToken() => '';
 
 String trackSignupConfirmationRedirect(String url) => url;
+
+void setWebUpdateGuard(bool Function(bool urgent)? guard) {}

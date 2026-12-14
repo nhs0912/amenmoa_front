@@ -122,3 +122,7 @@ String trackSignupConfirmationRedirect(String url) =>
     globalContext.has('amenmoaTrackSignupConfirmationRedirect')
     ? _trackSignupConfirmationRedirect(url.toJS).toDart
     : url;
+
+void setWebUpdateGuard(bool Function(bool urgent)? guard) {
+  globalContext['amenmoaCanUpdate'] = guard?.toJS;
+}

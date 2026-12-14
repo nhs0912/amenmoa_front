@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'localization/app_language.dart';
 import 'browser_history.dart';
+import 'web_app_features.dart';
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/experience/experience.dart';
 import '../features/prayer_feed/feed_connections_page.dart';
@@ -97,6 +98,16 @@ class _AppShellState extends State<AppShell> {
       recordRepository: widget.recordRepository,
     );
     store.addListener(_updateTextScale);
+    if (kIsWeb) {
+      setWebUpdateGuard(
+        (urgent) =>
+            mounted &&
+            store.loaded &&
+            _shellRoute?.isCurrent == true &&
+            !widget.signingOut &&
+            (urgent || selected == 0),
+      );
+    }
     final showNotifications =
         kIsWeb &&
         Uri.base.queryParameters['notifications'] == '1' &&
@@ -172,6 +183,7 @@ class _AppShellState extends State<AppShell> {
     if (_shellRoute case final route?) _browserHistory?.clearTabs(route);
     _notificationPoll?.cancel();
     store.removeListener(_updateTextScale);
+    if (kIsWeb) setWebUpdateGuard(null);
     store.dispose();
     super.dispose();
   }
