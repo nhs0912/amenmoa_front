@@ -441,6 +441,52 @@ class _PasswordResetLinkPageState extends State<PasswordResetLinkPage> {
   );
 }
 
+Map<String, bool> _passwordRules(String password) => {
+  '8자 이상': password.runes.length >= 8,
+  '영문 대문자': password.contains(RegExp('[A-Z]')),
+  '영문 소문자': password.contains(RegExp('[a-z]')),
+  '숫자': password.contains(RegExp('[0-9]')),
+  '특수문자': password.contains(
+    RegExp(r'''[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]'''),
+  ),
+};
+
+class _PasswordRequirement extends StatelessWidget {
+  const _PasswordRequirement(this.label, this.met);
+
+  final String label;
+  final bool met;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = met ? const Color(0xFF167347) : theme.colorScheme.error;
+    return Semantics(
+      checked: met,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Icon(
+            met ? Icons.check_circle : Icons.cancel_outlined,
+            size: 17,
+            color: color,
+          ),
+          Flexible(
+            child: UiText(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class EmailSignUpPage extends StatefulWidget {
   const EmailSignUpPage({
     super.key,
@@ -713,7 +759,6 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: AppCopy.text(context, '비밀번호'),
-                helperText: AppCopy.text(context, '8자 이상 입력해 주세요.'),
                 suffixIcon: IconButton(
                   tooltip: AppCopy.text(
                     context,
@@ -731,15 +776,27 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
                   ),
                 ),
               ),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               validator: (value) {
                 if (value == null || value.isEmpty) {
                   return AppCopy.text(context, '비밀번호를 입력해 주세요.');
                 }
-                if (value.length < 8) {
-                  return AppCopy.text(context, '비밀번호는 8자 이상 입력해 주세요.');
-                }
-                return null;
+                return _passwordRules(value).values.every((met) => met)
+                    ? null
+                    : AppCopy.text(context, '아래 조건을 모두 충족해 주세요.');
               },
+            ),
+            const SizedBox(height: 8),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _password,
+              builder: (context, value, _) => Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  for (final rule in _passwordRules(value.text).entries)
+                    _PasswordRequirement(rule.key, rule.value),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             TextFormField(

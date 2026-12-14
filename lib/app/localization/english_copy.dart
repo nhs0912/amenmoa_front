@@ -1,4 +1,10 @@
 const englishCopy = <String, String>{
+  "8자 이상": "8+ characters",
+  "영문 대문자": "Uppercase letter",
+  "영문 소문자": "Lowercase letter",
+  "숫자": "Number",
+  "특수문자": "Symbol",
+  "아래 조건을 모두 충족해 주세요.": "Meet all the requirements below.",
   "프로필 사진": "Profile photo",
   "{hours}시간 {duration}": "{hours}h {duration}",
   "함께 기도할 사람": "People to pray with",
