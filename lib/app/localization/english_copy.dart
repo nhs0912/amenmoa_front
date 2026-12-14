@@ -1,4 +1,6 @@
 const englishCopy = <String, String>{
+  "비밀번호 조건": "Password requirements",
+  "비밀번호 조건을 모두 충족했어요": "All requirements met",
   "8자 이상": "8+ characters",
   "영문 대문자": "Uppercase letter",
   "영문 소문자": "Lowercase letter",

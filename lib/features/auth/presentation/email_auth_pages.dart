@@ -453,35 +453,112 @@ Map<String, bool> _passwordRules(String password) => {
   ),
 };
 
-class _PasswordRequirement extends StatelessWidget {
-  const _PasswordRequirement(this.label, this.met);
+class _PasswordChecklist extends StatelessWidget {
+  const _PasswordChecklist(this.password);
 
-  final String label;
-  final bool met;
+  final String password;
 
   @override
   Widget build(BuildContext context) {
+    final rules = _passwordRules(password);
+    final count = rules.values.where((met) => met).length;
+    final complete = count == rules.length;
     final theme = Theme.of(context);
-    final color = met ? const Color(0xFF167347) : theme.colorScheme.error;
-    return Semantics(
-      checked: met,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
+    const green = Color(0xFF146746);
+    final pending = password.isEmpty
+        ? const Color(0xFF596760)
+        : const Color(0xFFAF3B32);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: complete ? const Color(0xFFEDF6EE) : const Color(0xFFFFFEFB),
+        border: Border.all(
+          color: complete ? const Color(0xFFBBDAC7) : const Color(0xFFE3E2D9),
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
         children: [
-          Icon(
-            met ? Icons.check_circle : Icons.cancel_outlined,
-            size: 17,
-            color: color,
-          ),
-          Flexible(
-            child: UiText(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: UiText(
+                  complete ? '비밀번호 조건을 모두 충족했어요' : '비밀번호 조건',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: AppTheme.seedColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
+              Text(
+                '$count / ${rules.length}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: green,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            spacing: 4,
+            children: [
+              for (var i = 0; i < rules.length; i++)
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: i < count ? green : const Color(0xFFE5E9E3),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final twoColumns =
+                  width >= MediaQuery.textScalerOf(context).scale(268);
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final rule in rules.entries)
+                    SizedBox(
+                      width: twoColumns ? (width - 8) / 2 : width,
+                      child: Semantics(
+                        checked: rule.value,
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            Icon(
+                              rule.value
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              size: 16,
+                              color: rule.value ? green : pending,
+                            ),
+                            Flexible(
+                              child: UiText(
+                                rule.key,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: rule.value ? green : pending,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -820,14 +897,7 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               const SizedBox(height: 8),
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _password,
-                builder: (context, value, _) => Wrap(
-                  spacing: 12,
-                  runSpacing: 6,
-                  children: [
-                    for (final rule in _passwordRules(value.text).entries)
-                      _PasswordRequirement(rule.key, rule.value),
-                  ],
-                ),
+                builder: (context, value, _) => _PasswordChecklist(value.text),
               ),
               const SizedBox(height: 16),
               TextFormField(
