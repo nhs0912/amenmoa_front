@@ -511,6 +511,8 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
   late EmailAvailabilityController _availability;
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
+  final _passwordFocus = FocusNode();
+  final _confirmationFocus = FocusNode();
   bool _obscurePassword = true;
   bool _obscureConfirmation = true;
   bool _busy = false;
@@ -560,6 +562,8 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
     _availability.removeListener(_handleAvailabilityChanged);
     _availability.dispose();
     _email.dispose();
+    _passwordFocus.dispose();
+    _confirmationFocus.dispose();
     _password.dispose();
     _confirmation.dispose();
     super.dispose();
@@ -672,11 +676,18 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
   }
 
   Future<void> _submit() async {
-    if (_busy ||
-        !_formKey.currentState!.validate() ||
-        !_availability.canSubmit) {
+    if (_busy) return;
+    if (!_formKey.currentState!.validate()) {
+      if (_localizedEmailError(context, _email.text) == null) {
+        if (_passwordRules(_password.text).containsValue(false)) {
+          _passwordFocus.requestFocus();
+        } else {
+          _confirmationFocus.requestFocus();
+        }
+      }
       return;
     }
+    if (!_availability.canSubmit) return;
     FocusScope.of(context).unfocus();
     final email = _email.text.trim();
     final password = _password.text;
@@ -722,6 +733,9 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
     subtitle: '이메일을 인증한 뒤 아멘모아를 시작할 수 있어요.',
     child: Form(
       key: _formKey,
+      onChanged: () {
+        if (_error != null) setState(() => _error = null);
+      },
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -742,15 +756,13 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
               decoration: _emailDecoration(),
               autovalidateMode: AutovalidateMode.onUserInteraction,
               validator: (value) => _localizedEmailError(context, value),
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
             ),
             _buildEmailAvailabilityStatus(),
             const SizedBox(height: 16),
             TextFormField(
               key: const ValueKey('email-signup-password'),
               controller: _password,
+              focusNode: _passwordFocus,
               enabled: !_busy,
               obscureText: _obscurePassword,
               autofillHints: const [AutofillHints.newPassword],
@@ -802,6 +814,8 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
             TextFormField(
               key: const ValueKey('email-signup-confirm-password'),
               controller: _confirmation,
+              focusNode: _confirmationFocus,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               enabled: !_busy,
               obscureText: _obscureConfirmation,
               autofillHints: const [AutofillHints.newPassword],
