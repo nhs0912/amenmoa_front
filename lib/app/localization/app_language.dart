@@ -68,13 +68,17 @@ class _LanguageLabel extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    spacing: 8,
-    children: [
-      ExcludeSemantics(child: Text(flag)),
-      Text(name),
-    ],
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(child: Text(flag)),
+        Text(name),
+      ],
+    ),
   );
 }
 
@@ -86,8 +90,9 @@ class AppLanguagePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final language = AppLanguage.of(context);
     if (language == null) return const SizedBox.shrink();
-    final picker = DropdownButton<Locale>(
+    Widget picker({bool isExpanded = false}) => DropdownButton<Locale>(
       value: language.value,
+      isExpanded: isExpanded,
       underline: const SizedBox.shrink(),
       items: const [
         DropdownMenuItem(
@@ -108,13 +113,31 @@ class AppLanguagePicker extends StatelessWidget {
       },
     );
     if (compact) {
-      return Semantics(label: AppCopy.text(context, '언어'), child: picker);
+      return Semantics(label: AppCopy.text(context, '언어'), child: picker());
     }
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.language),
-      title: const UiText('언어'),
-      trailing: picker,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textHeight = MediaQuery.textScalerOf(context).scale(16);
+        if (constraints.maxWidth >= 300 && textHeight <= 20) {
+          return ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.language),
+            title: const UiText('언어'),
+            trailing: picker(),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.language),
+              title: UiText('언어'),
+            ),
+            picker(isExpanded: true),
+          ],
+        );
+      },
     );
   }
 }
