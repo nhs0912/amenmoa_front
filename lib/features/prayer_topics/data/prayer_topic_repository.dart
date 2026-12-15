@@ -10,8 +10,9 @@ import '../../prayer_feed/prayer_notification.dart';
 import '../domain/prayer_topic.dart';
 
 class PrayerTopicFailure implements Exception {
-  const PrayerTopicFailure(this.message);
+  const PrayerTopicFailure(this.message, {this.code});
   final String message;
+  final String? code;
   @override
   String toString() => message;
 }
@@ -132,8 +133,10 @@ class ApiPrayerTopicRepository
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final message = data is Map ? data['message'] : null;
+        final code = data is Map ? data['code'] : null;
         throw PrayerTopicFailure(
           message is String ? message : '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+          code: code is String ? code : null,
         );
       }
       return data;
