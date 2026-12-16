@@ -5,6 +5,24 @@ enum PrayerTimerMode { countUp, countDown }
 
 const prayerTimerGoals = [5, 10, 15, 20, 30, 45, 60];
 const defaultPrayerTimerGoal = 10;
+const prayerTimerTextScales = [0.85, 1.0, 1.15, 1.3, 1.5, 1.75];
+const defaultPrayerTimerTextScale = 1.0;
+
+double normalizePrayerTimerTextScale(double? value) {
+  if (value == null || value.isNaN || value.isInfinite) {
+    return defaultPrayerTimerTextScale;
+  }
+  var closest = prayerTimerTextScales.first;
+  var bestDiff = (value - closest).abs();
+  for (final step in prayerTimerTextScales.skip(1)) {
+    final diff = (value - step).abs();
+    if (diff < bestDiff) {
+      closest = step;
+      bestDiff = diff;
+    }
+  }
+  return closest;
+}
 
 /// Calculates elapsed time even when the browser or app stops delivering ticks.
 class PrayerTimerClock {
