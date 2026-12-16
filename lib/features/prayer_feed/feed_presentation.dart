@@ -18,19 +18,22 @@ class FeedFollowButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    const forest = Color(0xFF163F34);
     return TextButton.icon(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        foregroundColor: following
-            ? colors.onSecondaryContainer
-            : colors.onPrimary,
-        backgroundColor: following ? colors.secondaryContainer : colors.primary,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        foregroundColor: following ? forest : Colors.white,
+        backgroundColor: following ? const Color(0xFFE7EFE3) : forest,
+        side: following ? const BorderSide(color: Color(0xFFCFDDC9)) : null,
+        minimumSize: const Size(0, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       icon: Icon(
         following ? Icons.person_outline : Icons.person_add_alt_1,
-        size: 17,
+        size: 16,
       ),
       label: UiText(following ? '팔로우 취소' : '팔로우'),
     );
@@ -141,9 +144,11 @@ class _FeedTimestampState extends State<FeedTimestamp> {
       onPressed: () => setState(() => _expanded = !_expanded),
       style: TextButton.styleFrom(
         alignment: Alignment.centerLeft,
-        minimumSize: const Size(0, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        minimumSize: const Size(0, 28),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        foregroundColor: const Color(0xFF66786F),
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
       ),
       child: Text(
         _expanded

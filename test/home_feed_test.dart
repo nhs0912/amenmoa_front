@@ -950,6 +950,103 @@ void main() {
     expect(records.entries.single.startedAt, isNotNull);
     expect(refreshed, isTrue);
   });
+
+  testWidgets(
+    'feed cards stay readable without overflow on narrow screens with large text',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      SharedPreferences.setMockInitialValues({'account:member:textScale': 1.4});
+      final store = PrayerStore(userId: 'member')..textScale = 1.4;
+      addTearDown(store.dispose);
+
+      final repository = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://amenmoa.example'),
+        accessToken: () async => 'test-token',
+        isSignedIn: () => true,
+        httpClient: MockClient((request) async {
+          final response = switch ((request.method, request.url.path)) {
+            ('GET', '/api/v1/prayer-feed') => {
+              'items': [
+                {
+                  'id': '91',
+                  'author': '기도의용사_남편',
+                  'authorId': '77',
+                  'authorName': '기도의용사',
+                  'authorFollowed': true,
+                  'mine': false,
+                  'title': '돈 문제에서 자유로워지기를 바라는 긴 기도제목입니다',
+                  'body': '돈이 중심이 아니라 하나님 중심으로 앞으로 나아가며 매일의 삶에서 주님을 의지하게 해주세요.',
+                  'visibility': 'GROUP',
+                  'groupName': '지은희석',
+                  'createdAt': '2026-12-12T00:00:00Z',
+                  'tags': ['주님만이', '주님이답', '돈보다은혜'],
+                  'myReaction': 'HEART',
+                  'reactionCounts': {'HEART': 2},
+                  'commentCount': 3,
+                  'repostCount': 1,
+                  'prayerParticipantCount': 1,
+                  'prayerSeconds': 2084,
+                  'followedHearts': [
+                    {'id': '88', 'nickname': '함께하는친구', 'name': '은혜'},
+                  ],
+                },
+              ],
+            },
+            ('GET', '/api/v1/prayer-feed/members/recommended') => [],
+            _ => fail('Unexpected request: ${request.method} ${request.url}'),
+          };
+          return http.Response(
+            jsonEncode(response),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      addTearDown(repository.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 640),
+                textScaler: TextScaler.linear(1.89),
+              ),
+              child: HomeFeedPage(store: store, repository: repository),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final titleFinder = find.text('돈 문제에서 자유로워지기를 바라는 긴 기도제목입니다');
+      await tester.scrollUntilVisible(
+        titleFinder,
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(titleFinder, findsOneWidget);
+      expect(find.text('#주님만이'), findsOneWidget);
+      expect(find.text('#돈보다은혜'), findsOneWidget);
+      expect(find.text('지은희석'), findsOneWidget);
+      expect(find.widgetWithText(FeedFollowButton, '팔로우 취소'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('이 제목으로 기도하기'),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1명이 총 34분 44초 기도했어요'), findsOneWidget);
+      expect(find.text('이 제목으로 기도하기'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _PrayerRecords implements PrayerRecordRepository {

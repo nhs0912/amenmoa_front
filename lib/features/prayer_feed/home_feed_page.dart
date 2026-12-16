@@ -951,7 +951,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                   );
                   return Padding(
                     key: ValueKey(topic.id),
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: _TopicCard(
                       topic: topic,
                       store: widget.store,
@@ -1426,12 +1426,14 @@ class _HeartTap extends StatefulWidget {
     required this.onOpen,
     required this.onReact,
     required this.child,
+    this.borderRadius,
   });
 
   final bool liked;
   final VoidCallback? onOpen;
   final VoidCallback? onReact;
   final Widget child;
+  final BorderRadius? borderRadius;
 
   @override
   State<_HeartTap> createState() => _HeartTapState();
@@ -1467,6 +1469,7 @@ class _HeartTapState extends State<_HeartTap>
     clipBehavior: Clip.none,
     children: [
       InkWell(
+        borderRadius: widget.borderRadius,
         onTap: widget.onOpen,
         onDoubleTap: widget.onReact == null ? null : _toggleHeart,
         child: widget.child,
@@ -1539,307 +1542,635 @@ class _TopicCard extends StatelessWidget {
   final VoidCallback onParticipants;
   final VoidCallback onHearts;
 
+  IconData get _contextIcon {
+    if (topic.groupName != null) return Icons.groups_outlined;
+    return switch (topic.visibility) {
+      FeedVisibility.public => Icons.public_rounded,
+      FeedVisibility.followers => Icons.people_outline_rounded,
+      FeedVisibility.private => Icons.lock_outline_rounded,
+      FeedVisibility.group => Icons.groups_outlined,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = store.feedNameDisplay.format(topic.author, topic.authorName);
     final label =
         topic.groupName ?? AppCopy.text(context, topic.visibility.label);
+    final isGroupPost = topic.groupName != null;
     final interactions = topic.interactions;
     final liked = interactions.myReaction == FeedInteractions.heart;
     final heartCount = interactions.reactionCounts[FeedInteractions.heart] ?? 0;
-    return Paper(
-      feedRow: onOpen != null,
-      color: onOpen != null ? Colors.transparent : const Color(0xFFFFFCF6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (topic.repostedBy case final person?)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: UiText('{name}님이 리포스트했어요', values: {'name': person}),
+    final isFeedList = onOpen != null;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaledBody = MediaQuery.textScalerOf(context).scale(14);
+        final compact = constraints.maxWidth < 360;
+        final largeText = scaledBody >= 18 || constraints.maxWidth < 340;
+        final horizontalPadding = compact ? 15.0 : 18.0;
+        final verticalPadding = compact ? 15.0 : 18.0;
+        final canFollow = !topic.mine && topic.authorId != null;
+
+        final contextBadge = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: isGroupPost
+                ? const Color(0xFFEEF4E8)
+                : const Color(0xFFF3F1EB),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: isGroupPost
+                  ? const Color(0xFFDCE7D3)
+                  : const Color(0xFFE5E0D5),
             ),
-          if (onOpen == null) ...[
-            Text(
-              topic.title,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: forest,
-                fontWeight: FontWeight.w800,
-                fontFamily: 'serif',
-              ),
-            ),
-            const SizedBox(height: 18),
-          ],
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              FeedAvatar(
-                repository: repository,
-                memberId: topic.authorId,
-                version: topic.authorAvatarVersion,
-                onTap: onAuthor,
+              Icon(
+                _contextIcon,
+                size: 13,
+                color: isGroupPost
+                    ? const Color(0xFF275142)
+                    : const Color(0xFF5A6D63),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InkWell(
-                      onTap: onAuthor,
-                      child: Text(
-                        topic.mine
-                            ? AppCopy.text(context, '{name} · 나', {
-                                'name': name,
-                              })
-                            : name,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        uiNote(label),
-                        if (onOpen != null) FeedTimestamp(topic.createdAt),
-                      ],
-                    ),
-                  ],
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isGroupPost
+                        ? const Color(0xFF275142)
+                        : const Color(0xFF55665D),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
+                  ),
                 ),
-              ),
-              if (!topic.mine && topic.authorId != null)
-                FeedFollowButton(
-                  following: topic.authorFollowed,
-                  onPressed: onFollow,
-                ),
-              IconButton(
-                tooltip: AppCopy.text(context, '기도제목 메뉴'),
-                icon: const Icon(Icons.more_horiz),
-                onPressed: onMenu,
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Padding(
-            padding: EdgeInsetsDirectional.only(start: onOpen != null ? 46 : 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _HeartTap(
-                  liked: liked,
-                  onOpen: onOpen,
-                  onReact: onReact,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (onOpen != null)
-                        Row(
-                          children: [
-                            Expanded(child: heading(topic.title)),
-                            const Icon(Icons.chevron_right, size: 20),
-                          ],
-                        ),
-                      if (onOpen == null) ...[
-                        const Divider(color: Color(0xFFDED7CA)),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: AspectRatio(
-                            aspectRatio: 1.65,
-                            child: Image.asset(
-                              'assets/design/prayer-forest.jpg',
-                              fit: BoxFit.cover,
-                              excludeFromSemantics: true,
+        );
+
+        final heartAction = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: AppCopy.text(context, liked ? '좋아요 취소' : '좋아요'),
+              icon: Icon(
+                liked ? Icons.favorite : Icons.favorite_border,
+                size: 21,
+              ),
+              color: liked ? const Color(0xFFD94452) : const Color(0xFF52645B),
+              constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+              padding: const EdgeInsets.only(right: 3),
+              alignment: Alignment.centerRight,
+              onPressed: onReact,
+            ),
+            if (!topic.hideLikeCount)
+              Tooltip(
+                message: AppCopy.text(context, '하트를 누른 사람'),
+                child: TextButton(
+                  onPressed: heartCount > 0 ? onHearts : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: liked
+                        ? const Color(0xFFD94452)
+                        : const Color(0xFF42544B),
+                    disabledForegroundColor: const Color(0xFF66786F),
+                    minimumSize: const Size(34, 44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.only(left: 2, right: 6),
+                    textStyle: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Text('$heartCount'),
+                ),
+              ),
+          ],
+        );
+
+        final commentAction = _TopicAction(
+          label: topic.commentsEnabled
+              ? AppCopy.text(context, '댓글')
+              : AppCopy.text(context, '댓글 꺼짐'),
+          icon: Icons.chat_bubble_outline_rounded,
+          color: const Color(0xFF52645B),
+          count: interactions.commentCount,
+          onPressed: onComments,
+        );
+
+        final repostAction = topic.visibility != FeedVisibility.private
+            ? _TopicAction(
+                label: interactions.reposted
+                    ? AppCopy.text(context, '리포스트 취소')
+                    : AppCopy.text(context, '리포스트'),
+                icon: Icons.repeat_rounded,
+                color: interactions.reposted ? forest : const Color(0xFF52645B),
+                count: topic.hideShareCount ? null : interactions.repostCount,
+                onPressed: onRepost,
+              )
+            : null;
+
+        final bookmarkAction = IconButton(
+          tooltip: AppCopy.text(
+            context,
+            interactions.saved ? '저장 취소' : '기도제목 저장',
+          ),
+          icon: Icon(
+            interactions.saved
+                ? Icons.bookmark_rounded
+                : Icons.bookmark_border_rounded,
+            size: 21,
+          ),
+          color: interactions.saved ? forest : const Color(0xFF52645B),
+          constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+          onPressed: onSave,
+        );
+
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A163F34),
+                blurRadius: 16,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Material(
+            color: isFeedList ? Colors.white : const Color(0xFFFFFCF6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: const BorderSide(color: Color(0xFFE7E2D8)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                verticalPadding,
+                horizontalPadding,
+                verticalPadding - 2,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (topic.repostedBy case final person?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.repeat_rounded,
+                            size: 15,
+                            color: Color(0xFF3E6A58),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: UiText(
+                              '{name}님이 리포스트했어요',
+                              values: {'name': person},
+                              style: const TextStyle(
+                                color: Color(0xFF4B6459),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  if (!isFeedList) ...[
+                    Text(
+                      topic.title,
+                      style: const TextStyle(
+                        color: Color(0xFF142B22),
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        height: 1.38,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFE0E7DC),
+                            width: 1.5,
+                          ),
                         ),
-                        const SizedBox(height: 16),
-                      ],
-                      if (topic.body.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        if (onOpen == null)
-                          SelectableText(
-                            topic.body,
-                            style: const TextStyle(height: 1.6),
-                          )
-                        else
-                          Text(
-                            topic.body,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(height: 1.6),
+                        child: Padding(
+                          padding: const EdgeInsets.all(1.5),
+                          child: FeedAvatar(
+                            repository: repository,
+                            memberId: topic.authorId,
+                            version: topic.authorAvatarVersion,
+                            onTap: onAuthor,
+                            size: 38,
                           ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (topic.tags.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [for (final tag in topic.tags) note('#$tag')],
-                  ),
-                ],
-                const SizedBox(height: 6),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: AppCopy.text(
-                            context,
-                            liked ? '좋아요 취소' : '좋아요',
-                          ),
-                          icon: Icon(
-                            liked ? Icons.favorite : Icons.favorite_border,
-                          ),
-                          color: liked
-                              ? Theme.of(context).colorScheme.error
-                              : null,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 44,
-                            height: 48,
-                          ),
-                          padding: const EdgeInsets.only(right: 3),
-                          alignment: Alignment.centerRight,
-                          onPressed: onReact,
                         ),
-                        if (!topic.hideLikeCount)
-                          Tooltip(
-                            message: AppCopy.text(context, '하트를 누른 사람'),
-                            child: TextButton(
-                              onPressed: heartCount > 0 ? onHearts : null,
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(40, 48),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                alignment: Alignment.centerLeft,
-                                padding: const EdgeInsets.only(
-                                  left: 2,
-                                  right: 4,
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: onAuthor,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 1,
+                                ),
+                                child: Text(
+                                  topic.mine
+                                      ? AppCopy.text(context, '{name} · 나', {
+                                          'name': name,
+                                        })
+                                      : name,
+                                  style: const TextStyle(
+                                    color: Color(0xFF162921),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.3,
+                                    letterSpacing: -0.2,
+                                  ),
                                 ),
                               ),
-                              child: Text('$heartCount'),
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                contextBadge,
+                                if (isFeedList) FeedTimestamp(topic.createdAt),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (canFollow && !largeText) ...[
+                        const SizedBox(width: 8),
+                        FeedFollowButton(
+                          following: topic.authorFollowed,
+                          onPressed: onFollow,
+                        ),
+                      ],
+                      IconButton(
+                        tooltip: AppCopy.text(context, '기도제목 메뉴'),
+                        color: const Color(0xFF5D7066),
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.more_horiz_rounded),
+                        onPressed: onMenu,
+                      ),
+                    ],
+                  ),
+                  if (canFollow && largeText)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: FeedFollowButton(
+                        following: topic.authorFollowed,
+                        onPressed: onFollow,
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  if (isFeedList)
+                    Material(
+                      color: const Color(0xFFF7F9F4),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: const BorderSide(color: Color(0xFFE4ECE0)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _HeartTap(
+                        liked: liked,
+                        onOpen: onOpen,
+                        onReact: onReact,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      topic.title,
+                                      style: const TextStyle(
+                                        color: Color(0xFF142B22),
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.4,
+                                        letterSpacing: -0.3,
+                                      ),
+                                    ),
+                                  ),
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 3, left: 6),
+                                    child: Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 20,
+                                      color: Color(0xFF7B8E84),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (topic.body.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  topic.body,
+                                  maxLines: largeText ? 5 : 4,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF31433B),
+                                    fontSize: 15,
+                                    height: 1.65,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    _HeartTap(
+                      liked: liked,
+                      onOpen: onOpen,
+                      onReact: onReact,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Divider(color: Color(0xFFE5DFD3)),
+                          const SizedBox(height: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: AspectRatio(
+                              aspectRatio: 1.65,
+                              child: Image.asset(
+                                'assets/design/prayer-forest.jpg',
+                                fit: BoxFit.cover,
+                                excludeFromSemantics: true,
+                              ),
+                            ),
+                          ),
+                          if (topic.body.isNotEmpty) ...[
+                            const SizedBox(height: 18),
+                            SelectableText(
+                              topic.body,
+                              style: const TextStyle(
+                                color: Color(0xFF263830),
+                                fontSize: 16,
+                                height: 1.75,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  if (topic.tags.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final tag in topic.tags)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5EC),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: const Color(0xFFE0E8D8),
+                              ),
+                            ),
+                            child: Text(
+                              '#$tag',
+                              style: const TextStyle(
+                                color: Color(0xFF2D594A),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                              ),
                             ),
                           ),
                       ],
-                    ),
-                    _TopicAction(
-                      label: topic.commentsEnabled
-                          ? AppCopy.text(context, '댓글')
-                          : AppCopy.text(context, '댓글 꺼짐'),
-                      icon: Icons.chat_bubble_outline,
-                      count: interactions.commentCount,
-                      onPressed: onComments,
-                    ),
-                    if (topic.visibility != FeedVisibility.private)
-                      _TopicAction(
-                        label: interactions.reposted
-                            ? AppCopy.text(context, '리포스트 취소')
-                            : AppCopy.text(context, '리포스트'),
-                        icon: Icons.repeat,
-                        color: interactions.reposted ? forest : null,
-                        count: topic.hideShareCount
-                            ? null
-                            : interactions.repostCount,
-                        onPressed: onRepost,
-                      ),
-                    IconButton(
-                      tooltip: AppCopy.text(
-                        context,
-                        interactions.saved ? '저장 취소' : '기도제목 저장',
-                      ),
-                      icon: Icon(
-                        interactions.saved
-                            ? Icons.bookmark
-                            : Icons.bookmark_border,
-                      ),
-                      onPressed: onSave,
                     ),
                   ],
-                ),
-                if (!topic.hideLikeCount &&
-                    interactions.followedHearts.isNotEmpty)
-                  TextButton(
-                    onPressed: onHearts,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      alignment: Alignment.centerLeft,
-                    ),
-                    child: Row(
-                      children: [
-                        for (final person in interactions.followedHearts)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: FeedAvatar(
-                              repository: repository,
-                              memberId: person.id,
-                              version: person.avatarVersion,
-                              size: 23,
+                  if (!topic.hideLikeCount &&
+                      interactions.followedHearts.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    TextButton(
+                      onPressed: onHearts,
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF475B51),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        alignment: Alignment.centerLeft,
+                      ),
+                      child: Row(
+                        children: [
+                          for (final person in interactions.followedHearts)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: FeedAvatar(
+                                repository: repository,
+                                memberId: person.id,
+                                version: person.avatarVersion,
+                                size: 22,
+                              ),
+                            ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: UiText(
+                              heartCount > interactions.followedHearts.length
+                                  ? '{names}님 외 {count}명이 하트를 눌렀어요'
+                                  : '{names}님이 하트를 눌렀어요',
+                              values: {
+                                'count':
+                                    heartCount -
+                                    interactions.followedHearts.length,
+                                'names': interactions.followedHearts
+                                    .map(
+                                      (person) => store.feedNameDisplay.format(
+                                        person.userName,
+                                        person.name,
+                                      ),
+                                    )
+                                    .join(', '),
+                              },
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: UiText(
-                            heartCount > interactions.followedHearts.length
-                                ? '{names}님 외 {count}명이 하트를 눌렀어요'
-                                : '{names}님이 하트를 눌렀어요',
-                            values: {
-                              'count':
-                                  heartCount -
-                                  interactions.followedHearts.length,
-                              'names': interactions.followedHearts
-                                  .map(
-                                    (person) => store.feedNameDisplay.format(
-                                      person.userName,
-                                      person.name,
-                                    ),
-                                  )
-                                  .join(', '),
-                            },
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (interactions.prayerParticipantCount > 0) ...[
+                    const SizedBox(height: 10),
+                    Material(
+                      color: const Color(0xFFEFF5EA),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: const BorderSide(color: Color(0xFFDCE8D3)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: onParticipants,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.schedule_rounded,
+                                size: 16,
+                                color: forest,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  AppCopy.text(
+                                    context,
+                                    '{count}명이 총 {time} 기도했어요',
+                                    {
+                                      'count':
+                                          interactions.prayerParticipantCount,
+                                      'time': prayerTimeLabel(
+                                        interactions.prayerSeconds,
+                                        english: AppCopy.isEnglish(context),
+                                      ),
+                                    },
+                                  ),
+                                  style: const TextStyle(
+                                    color: forest,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: Color(0xFF557968),
+                              ),
+                            ],
                           ),
                         ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: Color(0xFFECE7DD)),
+                  const SizedBox(height: 2),
+                  if (!largeText && constraints.maxWidth >= 320)
+                    Row(
+                      children: [
+                        heartAction,
+                        commentAction,
+                        ?repostAction,
+                        const Spacer(),
+                        bookmarkAction,
+                      ],
+                    )
+                  else
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 2,
+                      runSpacing: 2,
+                      children: [
+                        heartAction,
+                        commentAction,
+                        ?repostAction,
+                        bookmarkAction,
                       ],
                     ),
-                  ),
-                if (interactions.prayerParticipantCount > 0)
-                  TextButton(
-                    onPressed: onParticipants,
-                    child: Text(
-                      AppCopy.text(context, '{count}명이 총 {time} 기도했어요', {
-                        'count': interactions.prayerParticipantCount,
-                        'time': prayerTimeLabel(
-                          interactions.prayerSeconds,
-                          english: AppCopy.isEnglish(context),
+                  const SizedBox(height: 8),
+                  if (isFeedList)
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFE7F0E2),
+                          foregroundColor: forest,
+                          side: const BorderSide(color: Color(0xFFCEDEC5)),
+                          minimumSize: const Size(double.infinity, 46),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 11,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      }),
+                        onPressed: onPray,
+                        icon: const Icon(
+                          Icons.volunteer_activism_outlined,
+                          size: 18,
+                        ),
+                        label: const UiText('이 제목으로 기도하기'),
+                      ),
+                    )
+                  else ...[
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: onPray,
+                        icon: const Icon(Icons.volunteer_activism_outlined),
+                        label: const UiText('이 제목으로 기도하기'),
+                      ),
                     ),
-                  ),
-                if (onOpen != null)
-                  FilledButton.tonalIcon(
-                    onPressed: onPray,
-                    icon: const Icon(
-                      Icons.volunteer_activism_outlined,
-                      size: 17,
-                    ),
-                    label: const UiText('이 제목으로 기도하기'),
-                  )
-                else ...[
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: onPray,
-                      icon: const Icon(Icons.volunteer_activism_outlined),
-                      label: const UiText('이 제목으로 기도하기'),
-                    ),
-                  ),
+                  ],
+                  if (!isFeedList) ...[
+                    const SizedBox(height: 10),
+                    FeedTimestamp(topic.createdAt),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-          if (onOpen == null) FeedTimestamp(topic.createdAt),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -1863,14 +2194,25 @@ class _TopicAction extends StatelessWidget {
   Widget build(BuildContext context) => count == null
       ? IconButton(
           tooltip: label,
-          icon: Icon(icon, color: color),
+          icon: Icon(icon, size: 20, color: color),
+          constraints: const BoxConstraints.tightFor(width: 40, height: 44),
           onPressed: onPressed,
         )
       : Tooltip(
           message: AppCopy.text(context, label),
           child: TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: color ?? const Color(0xFF42544B),
+              minimumSize: const Size(0, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              textStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             onPressed: onPressed,
-            icon: Icon(icon, color: color),
+            icon: Icon(icon, size: 20, color: color),
             label: Text('$count'),
           ),
         );
