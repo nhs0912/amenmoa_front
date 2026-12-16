@@ -8,10 +8,13 @@ bool get _installed =>
 
 String? get browserPrayerTimerId {
   try {
-    // An installed web app can be relaunched with a new browser session.
-    return _installed
-        ? web.window.localStorage.getItem(_installedKey)
-        : web.window.sessionStorage.getItem(_key);
+    // Mobile browsers can discard a tab while the screen is locked and wipe sessionStorage.
+    if (_installed) {
+      return web.window.localStorage.getItem(_installedKey) ??
+          web.window.sessionStorage.getItem(_key);
+    }
+    return web.window.sessionStorage.getItem(_key) ??
+        web.window.localStorage.getItem(_installedKey);
   } on Object {
     return null;
   }
@@ -19,15 +22,12 @@ String? get browserPrayerTimerId {
 
 set browserPrayerTimerId(String? id) {
   try {
-    final installed = _installed;
-    final storage = installed
-        ? web.window.localStorage
-        : web.window.sessionStorage;
-    final key = installed ? _installedKey : _key;
     if (id == null) {
-      storage.removeItem(key);
+      web.window.sessionStorage.removeItem(_key);
+      web.window.localStorage.removeItem(_installedKey);
     } else {
-      storage.setItem(key, id);
+      web.window.sessionStorage.setItem(_key, id);
+      web.window.localStorage.setItem(_installedKey, id);
     }
   } on Object {
     // The timer still works if browser storage is unavailable.

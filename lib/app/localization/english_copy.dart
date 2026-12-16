@@ -1,4 +1,10 @@
 const englishCopy = <String, String>{
+  "친구가 내 기도제목으로 기도를 마쳤어요": "A friend finished praying for your request",
+  "{actor} 님이 “{topic}”으로 {duration} 기도했어요.":
+      "{actor} prayed for “{topic}” for {duration}.",
+  "{actor} 님이 “{topic}”으로 기도를 마쳤어요.": "{actor} finished praying for “{topic}”.",
+  "아직 기도 중인가요?\n3시간이 지나 타이머를 잠시 멈췄어요.":
+      "Still praying?\nThe timer paused after 3 hours.",
   "라이브 기도 시간": "Live prayer time",
   "내 참여 시간 {time}": "My prayer time {time}",
   "비밀번호 조건": "Password requirements",

@@ -40,14 +40,14 @@ class PrayerTimerDraft {
       now.isBefore(readyAt) &&
       (goalAt == null || now.isBefore(goalAt!));
 
-  // A fresh heartbeat can belong to another active tab.
+  // Keep resumable web drafts alive for long prayers even if the screen locks.
   DateTime get readyAt => finished
       ? entry.date
       : goalAt?.add(const Duration(seconds: 5)) ??
             entry.date.add(
               accumulatedMilliseconds == null
                   ? const Duration(seconds: 25)
-                  : const Duration(minutes: 30),
+                  : const Duration(hours: 12),
             );
 
   PrayerEntry get recoveredEntry {

@@ -64,7 +64,17 @@ test('a prayer start preview names its sender when shared', async () => {
   const payload = {kind: 'TOPIC_TIMER_START', actor: 'eunhae', subject: 'Peace'};
   assert.equal((await showNotification(payload, 'en')).body, '@eunhae started praying for “Peace”.');
   assert.equal((await showNotification(payload, 'ko')).body, '@eunhae 님이 “Peace”으로 기도를 시작했어요.');
+  assert.equal(
+    (await showNotification({...payload, actor: '은혜 (@eunhae)'}, 'ko')).body,
+    '은혜 (@eunhae) 님이 “Peace”으로 기도를 시작했어요.',
+  );
   assert.equal((await showNotification({...payload, actor: null}, 'en')).body, 'Someone started praying for “Peace”.');
+});
+
+test('a prayer finish preview includes the friend name and prayer duration', async () => {
+  const payload = {kind: 'TOPIC_TIMER_FINISH', actor: '은혜 (@eunhae)', subject: '가족 건강', snippet: '185'};
+  assert.equal((await showNotification(payload, 'ko')).body, '은혜 (@eunhae) 님이 “가족 건강”으로 3분 5초 기도했어요.');
+  assert.equal((await showNotification({...payload, actor: 'eunhae'}, 'en')).body, '@eunhae prayed for “가족 건강” for 3m 5s.');
 });
 
 test('title-only and hidden previews never render supplied content', async () => {
