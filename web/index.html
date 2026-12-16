@@ -78,6 +78,8 @@
   </script>
 
   <meta charset="UTF-8">
+  <link rel="preconnect" href="https://ekbrttaugdjbbwowtigp.supabase.co" crossorigin>
+  <link rel="dns-prefetch" href="https://ekbrttaugdjbbwowtigp.supabase.co">
   <script src="amenmoa-pwa.js?release=local" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <link rel="preload" as="script" href="flutter_bootstrap.js?release=local">
@@ -90,12 +92,17 @@
       const chromium = (navigator.vendor === 'Google Inc.' || navigator.userAgent.includes('Edg/')) &&
         typeof ImageDecoder !== 'undefined' && typeof Intl.v8BreakIterator !== 'undefined' &&
         typeof Intl.Segmenter !== 'undefined';
-      const preload = document.createElement('link');
-      preload.rel = 'preload';
-      preload.as = 'fetch';
-      preload.crossOrigin = 'anonymous';
-      preload.href = chromium ? 'canvaskit/chromium/canvaskit.wasm' : 'canvaskit/canvaskit.wasm';
-      document.head.append(preload);
+      const base = chromium ? 'canvaskit/chromium/' : 'canvaskit/';
+      const jsPreload = document.createElement('link');
+      jsPreload.rel = 'preload';
+      jsPreload.as = 'script';
+      jsPreload.href = base + 'canvaskit.js';
+      const wasmPreload = document.createElement('link');
+      wasmPreload.rel = 'preload';
+      wasmPreload.as = 'fetch';
+      wasmPreload.crossOrigin = 'anonymous';
+      wasmPreload.href = base + 'canvaskit.wasm';
+      document.head.append(jsPreload, wasmPreload);
     })();
   </script>
   <meta name="theme-color" content="#FAFBF6">

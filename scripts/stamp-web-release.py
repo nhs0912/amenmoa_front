@@ -1,4 +1,6 @@
-"""Version the mutable Flutter entry files with the deployed commit SHA."""
+"""Version mutable Flutter entry files, content-hash fonts, and pre-compress static assets."""
+import gzip
+import hashlib
 import json
 import re
 import sys
@@ -15,29 +17,51 @@ version = re.search(r"^version:\s*([^\s]+)", manifest, re.MULTILINE)
 if version is None:
     raise SystemExit("Flutter app version missing from pubspec.yaml")
 web = Path("build/web")
-index = web / "index.html"
-index.write_text(
-    index.read_text()
-    .replace('data-release="local"', f'data-release="{release}"')
-    .replace('data-version="local"', f'data-version="{version.group(1)}"')
-    .replace("?release=local", f"?release={release}")
-)
-bootstrap = web / "flutter_bootstrap.js"
-source = bootstrap.read_text()
-if '"mainJsPath":"main.dart.js"' not in source:
-    raise SystemExit("Flutter entry point missing")
-bootstrap.write_text(source.replace('"mainJsPath":"main.dart.js"', f'"mainJsPath":"main.dart.js?release={release}"'))
+font_versions: dict[str, str] = {}
 font_manifest = web / "assets" / "FontManifest.json"
 if font_manifest.exists():
     families = json.loads(font_manifest.read_text())
     for family in families:
         for font in family.get("fonts", []):
             asset = font.get("asset", "")
-            if asset and "?" not in asset and (web / "assets" / asset).exists():
-                font["asset"] = f"{asset}?release={release}"
+            font_path = web / "assets" / asset
+            if asset and "?" not in asset and font_path.exists():
+                digest = hashlib.sha256(font_path.read_bytes()).hexdigest()[:12]
+                versioned = f"{asset}?v={digest}"
+                font["asset"] = versioned
+                font_versions[f"assets/{asset}"] = f"assets/{versioned}"
     font_manifest.write_text(json.dumps(families, separators=(",", ":")))
+
+index = web / "index.html"
+index_html = (
+    index.read_text()
+    .replace('data-release="local"', f'data-release="{release}"')
+    .replace('data-version="local"', f'data-version="{version.group(1)}"')
+    .replace("?release=local", f"?release={release}")
+)
+for raw_href, versioned_href in font_versions.items():
+    index_html = index_html.replace(f'href="{raw_href}"', f'href="{versioned_href}"')
+index.write_text(index_html)
+
+bootstrap = web / "flutter_bootstrap.js"
+source = bootstrap.read_text()
+if '"mainJsPath":"main.dart.js"' not in source:
+    raise SystemExit("Flutter entry point missing")
+bootstrap.write_text(source.replace('"mainJsPath":"main.dart.js"', f'"mainJsPath":"main.dart.js?release={release}"'))
 # Cached bootstraps still request this path. Keep it safe during upgrades.
 (web / "flutter_service_worker.js").write_bytes((web / "amenmoa-worker.js").read_bytes())
 (web / "amenmoa-release.json").write_text(
     json.dumps({"release": release, "forceUpdate": force_update})
 )
+
+# Pre-compress static assets at max level so Nginx gzip_static serves them with zero CPU overhead.
+compressible = {".js", ".wasm", ".json", ".otf", ".ttf", ".svg", ".html", ".css"}
+for path in web.rglob("*"):
+    if not path.is_file() or path.suffix.lower() not in compressible:
+        continue
+    raw = path.read_bytes()
+    if len(raw) < 256:
+        continue
+    compressed = gzip.compress(raw, compresslevel=9, mtime=0)
+    if len(compressed) < len(raw):
+        path.with_name(path.name + ".gz").write_bytes(compressed)

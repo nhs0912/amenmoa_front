@@ -327,22 +327,25 @@
   window.amenmoaInstallAvailable = () => !standalone();
 
   // Warm the same versioned URLs that index.html and Flutter load on launch.
-  async function prepareRelease(release) {
-    for (const name of ['flutter_bootstrap.js', 'amenmoa-pwa.js', 'main.dart.js']) {
-      const url = new URL(name, document.baseURI);
-      url.searchParams.set('release', release);
-      const response = await fetch(url, {priority: 'low', credentials: 'include'});
-      if (!response.ok || !response.headers.get('content-type')?.includes('javascript')) {
-        throw new Error('Release asset unavailable');
-      }
-      if (name === 'flutter_bootstrap.js') {
-        if (!(await response.text()).includes('main.dart.js?release=' + release)) {
-          throw new Error('Deployment still in progress');
-        }
-      } else {
-        await response.arrayBuffer();
-      }
+  async function fetchReleaseScript(name, release) {
+    const url = new URL(name, document.baseURI);
+    url.searchParams.set('release', release);
+    const response = await fetch(url, {priority: 'low', credentials: 'include'});
+    if (!response.ok || !response.headers.get('content-type')?.includes('javascript')) {
+      throw new Error('Release asset unavailable');
     }
+    return response;
+  }
+
+  async function prepareRelease(release) {
+    const bootstrap = await fetchReleaseScript('flutter_bootstrap.js', release);
+    if (!(await bootstrap.text()).includes('main.dart.js?release=' + release)) {
+      throw new Error('Deployment still in progress');
+    }
+    await Promise.all(['amenmoa-pwa.js', 'main.dart.js'].map(async name => {
+      const response = await fetchReleaseScript(name, release);
+      await response.arrayBuffer();
+    }));
     preparedRelease = release;
   }
 
@@ -483,7 +486,14 @@
   };
 
   if (window.isSecureContext && 'serviceWorker' in navigator) {
-    initializePushWorker().catch(() => {});
+    let startedPushInit = false;
+    const startPushInit = () => {
+      if (startedPushInit) return;
+      startedPushInit = true;
+      initializePushWorker().catch(() => {});
+    };
+    window.addEventListener('flutter-first-frame', startPushInit, {once: true});
+    window.addEventListener('load', () => setTimeout(startPushInit, 1500), {once: true});
   }
   window.addEventListener('pageshow', event => checkVersion(event.persisted));
   document.addEventListener('visibilitychange', () => {

@@ -341,6 +341,16 @@ class SupabaseEmailAuthRepository
             .session;
       }
       if (session == null || generation != _logoutGeneration) return null;
+      final linkToken = takeContactEmailToken();
+      Future<WithdrawalPendingFailure?>? prefetchedProfile;
+      if (linkToken.isEmpty && nicknameApi != null) {
+        prefetchedProfile = _readServerNickname(session, generation)
+            .then<WithdrawalPendingFailure?>((_) => null)
+            .catchError(
+              (Object error) =>
+                  error is WithdrawalPendingFailure ? error : null,
+            );
+      }
       // A local JWT alone cannot establish a trusted authenticated user.
       final response = await client.auth.getUser().timeout(_requestTimeout);
       final user = response.user;
@@ -349,7 +359,12 @@ class SupabaseEmailAuthRepository
         await _clearLocalSession();
         return null;
       }
-      return await _acceptSession(session, user);
+      return await _acceptSession(
+        session,
+        user,
+        linkToken: linkToken,
+        prefetchedProfile: prefetchedProfile,
+      );
     } on WithdrawalPendingFailure {
       rethrow;
     } on AuthException catch (error) {
@@ -483,15 +498,20 @@ class SupabaseEmailAuthRepository
     Session session,
     User user, {
     String? signInNotice,
+    String? linkToken,
+    Future<WithdrawalPendingFailure?>? prefetchedProfile,
   }) async {
     final generation = _logoutGeneration;
     final sessionWithUser = session.copyWith(user: user);
     String? emailVerificationNotice;
-    final linkToken = takeContactEmailToken();
+    final resolvedLinkToken = linkToken ?? takeContactEmailToken();
     final api = nicknameApi;
-    if (linkToken.isNotEmpty && api != null) {
+    if (resolvedLinkToken.isNotEmpty && api != null) {
       try {
-        await api.verifyContactEmailLink(session.accessToken, linkToken);
+        await api.verifyContactEmailLink(
+          session.accessToken,
+          resolvedLinkToken,
+        );
         emailVerificationNotice = '연락처 이메일을 인증하고 변경했어요.';
       } on AuthFailure catch (error) {
         emailVerificationNotice = error.message;
@@ -500,7 +520,12 @@ class SupabaseEmailAuthRepository
       }
     }
     try {
-      await _readServerNickname(sessionWithUser, generation);
+      if (prefetchedProfile != null) {
+        final withdrawal = await prefetchedProfile;
+        if (withdrawal != null) throw withdrawal;
+      } else {
+        await _readServerNickname(sessionWithUser, generation);
+      }
     } on WithdrawalPendingFailure {
       _requireCurrentGeneration(generation);
       await _clearLocalSession();
