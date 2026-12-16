@@ -1764,7 +1764,15 @@ class _TimerPageState extends State<TimerPage>
                 tooltip: AppCopy.text(context, '글씨 크기'),
                 color: hasCustomTopicScale ? accent : foreground,
                 onPressed: finishing ? null : _showTextSizeSheet,
-                icon: const Icon(Icons.format_size_rounded),
+                icon: Text(
+                  '가A',
+                  style: TextStyle(
+                    color: hasCustomTopicScale ? accent : foreground,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                ),
               ),
             if (_readingTopic)
               Container(

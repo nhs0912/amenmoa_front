@@ -689,11 +689,11 @@ class _MemberTopicsState extends State<_MemberTopics> {
                     ),
                     if (widget.store != null)
                       const Padding(
-                        padding: EdgeInsets.only(top: 3, left: 6),
+                        padding: EdgeInsets.only(top: 4, left: 6),
                         child: Icon(
-                          Icons.chevron_right_rounded,
+                          Icons.chevron_right,
                           size: 20,
-                          color: Color(0xFF7B8E84),
+                          color: Color(0xFF95A59C),
                         ),
                       ),
                   ],
@@ -703,9 +703,9 @@ class _MemberTopicsState extends State<_MemberTopics> {
                   SelectableText(
                     post.body,
                     style: const TextStyle(
-                      color: Color(0xFF31433B),
-                      fontSize: 15,
-                      height: 1.65,
+                      color: Color(0xFF2B3C34),
+                      fontSize: 15.5,
+                      height: 1.68,
                     ),
                   ),
                 ],
@@ -722,14 +722,13 @@ class _MemberTopicsState extends State<_MemberTopics> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5EC),
+                            color: const Color(0xFFF2F6EE),
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: const Color(0xFFE0E8D8)),
                           ),
                           child: Text(
                             '#$tag',
                             style: const TextStyle(
-                              color: Color(0xFF2D594A),
+                              color: Color(0xFF2D5B4B),
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               height: 1.25,
@@ -748,16 +747,15 @@ class _MemberTopicsState extends State<_MemberTopics> {
                       width: double.infinity,
                       child: FilledButton.tonalIcon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFE7F0E2),
+                          backgroundColor: const Color(0xFFEAF2E5),
                           foregroundColor: forest,
-                          side: const BorderSide(color: Color(0xFFCEDEC5)),
                           minimumSize: const Size(double.infinity, 46),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 11,
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(13),
                           ),
                           textStyle: const TextStyle(
                             fontSize: 14.5,

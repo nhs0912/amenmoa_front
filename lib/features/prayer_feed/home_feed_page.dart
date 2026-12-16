@@ -786,33 +786,64 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     const SizedBox(height: 16),
                   ],
                   if (!isDetail)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          AppCopy.text(context, isGroup ? '모임 피드' : '기도 피드'),
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: forest,
-                              ),
-                        ),
-                        if (hasFeed)
-                          FilledButton.tonalIcon(
-                            onPressed: _compose,
-                            icon: const Icon(Icons.edit_outlined),
-                            label: const UiText('기도제목 쓰기'),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            AppCopy.text(context, isGroup ? '모임 피드' : '기도 피드'),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: forest,
+                              letterSpacing: -0.4,
+                            ),
                           ),
-                        if (isGroup)
-                          IconButton(
-                            tooltip: AppCopy.text(context, '피드 새로고침'),
-                            onPressed: _loading ? null : _load,
-                            icon: const Icon(Icons.refresh),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (hasFeed)
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFFE9F1E3),
+                                    foregroundColor: forest,
+                                    side: const BorderSide(
+                                      color: Color(0xFFCCE0C1),
+                                    ),
+                                    minimumSize: const Size(0, 40),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 9,
+                                    ),
+                                    shape: const StadiumBorder(),
+                                    textStyle: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  onPressed: _compose,
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 17,
+                                  ),
+                                  label: const UiText('기도제목 쓰기'),
+                                ),
+                              if (isGroup)
+                                IconButton(
+                                  tooltip: AppCopy.text(context, '피드 새로고침'),
+                                  onPressed: _loading ? null : _load,
+                                  icon: const Icon(Icons.refresh),
+                                ),
+                            ],
                           ),
-                      ],
+                        ],
+                      ),
                     ),
                   if (hasFeed &&
                       !isGroup &&
@@ -828,7 +859,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       onFollow: (id) => _setFollowing(id, true),
                     ),
                   if (hasFeed && !isGroup && !isDetail) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         for (final (source, title) in [
@@ -842,19 +873,28 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                                   bottom: BorderSide(
                                     color: _source == source
                                         ? forest
-                                        : const Color(0xFFE1DBCF),
-                                    width: _source == source ? 3 : 1,
+                                        : const Color(0xFFE3DDD1),
+                                    width: _source == source ? 2.5 : 1,
                                   ),
                                 ),
                               ),
                               child: TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: _source == source
+                                      ? forest
+                                      : const Color(0xFF6B7D73),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                ),
                                 onPressed: () => _select(source),
                                 child: UiText(
                                   title,
                                   style: TextStyle(
+                                    fontSize: 14.5,
                                     fontWeight: _source == source
                                         ? FontWeight.w800
-                                        : FontWeight.w500,
+                                        : FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -862,27 +902,52 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                           ),
                       ],
                     ),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
-                        DropdownButton<FeedSource>(
-                          value: _source,
-                          underline: const SizedBox.shrink(),
-                          items: [
-                            for (final source in FeedSource.values)
-                              DropdownMenuItem(
-                                value: source,
-                                child: UiText(source.label),
-                              ),
-                          ],
-                          onChanged: (source) {
-                            if (source != null) _select(source);
-                          },
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF2EEE5),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: const Color(0xFFE3DDD0)),
+                          ),
+                          child: DropdownButton<FeedSource>(
+                            value: _source,
+                            isDense: true,
+                            underline: const SizedBox.shrink(),
+                            icon: const Icon(
+                              Icons.arrow_drop_down,
+                              size: 20,
+                              color: forest,
+                            ),
+                            style: const TextStyle(
+                              color: Color(0xFF23382E),
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            items: [
+                              for (final source in FeedSource.values)
+                                DropdownMenuItem(
+                                  value: source,
+                                  child: UiText(source.label),
+                                ),
+                            ],
+                            onChanged: (source) {
+                              if (source != null) _select(source);
+                            },
+                          ),
                         ),
                         const Spacer(),
                         IconButton(
                           tooltip: AppCopy.text(context, '피드 새로고침'),
+                          color: const Color(0xFF52665B),
+                          visualDensity: VisualDensity.compact,
                           onPressed: _loading ? null : _load,
-                          icon: const Icon(Icons.refresh),
+                          icon: const Icon(Icons.refresh, size: 20),
                         ),
                       ],
                     ),
@@ -1080,34 +1145,33 @@ class _LandscapePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    final end = (w - 18).clamp(w * .75, w);
     final paint = Paint();
     canvas.drawPath(
       Path()
-        ..moveTo(w * .26, h)
-        ..cubicTo(w * .47, h * .96, w * .63, h * .64, w * .75, h * .49)
-        ..cubicTo(w * .83, h * .39, w * .85, h * .25, w, h * .56)
-        ..lineTo(w, h)
+        ..moveTo(w * .24, h)
+        ..cubicTo(w * .45, h * .96, w * .61, h * .60, w * .74, h * .45)
+        ..cubicTo(w * .83, h * .34, w * .92, h * .42, end, h)
         ..close(),
       paint..color = const Color(0xFFDDE0D0),
     );
     canvas.drawPath(
       Path()
-        ..moveTo(w * .42, h)
-        ..cubicTo(w * .60, h * .84, w * .76, h * .96, w * .84, h * .63)
-        ..quadraticBezierTo(w * .90, h * .40, w, h * .67)
-        ..lineTo(w, h)
+        ..moveTo(w * .40, h)
+        ..cubicTo(w * .58, h * .84, w * .72, h * .92, w * .81, h * .62)
+        ..cubicTo(w * .87, h * .43, w * .94, h * .58, end, h)
         ..close(),
       paint..color = const Color(0xFFA9B395),
     );
-    final x = w * .89;
+    final x = w * .84;
     canvas.drawLine(
-      Offset(x, h * .30),
-      Offset(x, h * .54),
+      Offset(x, h * .28),
+      Offset(x, h * .51),
       paint
         ..color = const Color(0xFF637453)
         ..strokeWidth = 1.5,
     );
-    canvas.drawLine(Offset(x - 6, h * .38), Offset(x + 6, h * .38), paint);
+    canvas.drawLine(Offset(x - 6, h * .36), Offset(x + 6, h * .36), paint);
   }
 
   @override
@@ -1273,10 +1337,11 @@ class _PrayerSummary extends StatelessWidget {
     final start = FilledButton.icon(
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         backgroundColor: forest,
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
       ),
       onPressed: () => openPage(
         context,
@@ -1288,65 +1353,97 @@ class _PrayerSummary extends StatelessWidget {
           onPublished: onPublished,
         ),
       ),
-      icon: const Icon(Icons.play_circle_fill),
+      icon: const Icon(Icons.play_circle_fill, size: 20),
       label: const UiText('기도 시작'),
     );
     return Paper(
-      color: const Color(0xFFF7F1E7),
+      color: const Color(0xFFF6F1E6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const UiText(
-                '오늘 내가 모은 기도',
-                style: TextStyle(color: forest, fontWeight: FontWeight.w700),
-              ),
-              PopupMenuButton<int>(
-                tooltip: AppCopy.text(context, '하루 기도 목표'),
-                initialValue: goal,
-                onSelected: (minutes) {
-                  unawaited(store.setDailyPrayerGoal(minutes));
-                },
-                itemBuilder: (context) => [
-                  for (final minutes in dailyPrayerGoals)
-                    CheckedPopupMenuItem(
-                      value: minutes,
-                      checked: minutes == goal,
-                      child: UiText(
-                        minutes == 0 ? '설정 안 함' : '{minutes}분',
-                        values: {'minutes': minutes},
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const UiText(
+                      '오늘 내가 모은 기도',
+                      style: TextStyle(
+                        color: forest,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                ],
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.flag_outlined, size: 18, color: forest),
-                      SizedBox(width: 6),
-                      UiText(
-                        '목표 설정',
-                        style: TextStyle(
-                          color: forest,
-                          fontWeight: FontWeight.w600,
+                    if (nickname case final name? when !firstPrayer)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: UiText(
+                          '{name}님',
+                          values: {'name': name},
+                          style: const TextStyle(
+                            color: Color(0xFF5D6F65),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                      Icon(Icons.arrow_drop_down, size: 20, color: forest),
-                    ],
+                  ],
+                ),
+                PopupMenuButton<int>(
+                  tooltip: AppCopy.text(context, '하루 기도 목표'),
+                  initialValue: goal,
+                  onSelected: (minutes) {
+                    unawaited(store.setDailyPrayerGoal(minutes));
+                  },
+                  itemBuilder: (context) => [
+                    for (final minutes in dailyPrayerGoals)
+                      CheckedPopupMenuItem(
+                        value: minutes,
+                        checked: minutes == goal,
+                        child: UiText(
+                          minutes == 0 ? '설정 안 함' : '{minutes}분',
+                          values: {'minutes': minutes},
+                        ),
+                      ),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEDE6D7),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0xFFDFD6C3)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.flag_outlined, size: 16, color: forest),
+                        SizedBox(width: 5),
+                        UiText(
+                          '목표 설정',
+                          style: TextStyle(
+                            color: forest,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Icon(Icons.arrow_drop_down, size: 18, color: forest),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          if (nickname case final name? when !firstPrayer)
-            UiText('{name}님', values: {'name': name}),
-          const SizedBox(height: 4),
+          const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {
               final progressBlock = Column(
@@ -1354,15 +1451,22 @@ class _PrayerSummary extends StatelessWidget {
                 children: [
                   Text(
                     prayerDurationText(context, seconds),
-                    style: Theme.of(context).textTheme.headlineMedium
-                        ?.copyWith(color: forest, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      color: forest,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                      height: 1.2,
+                    ),
                   ),
                   if (goal > 0) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     LinearProgressIndicator(
                       value: progress,
-                      minHeight: 8,
-                      borderRadius: BorderRadius.circular(8),
+                      minHeight: 7,
+                      backgroundColor: const Color(0xFFDCE3D3),
+                      color: forest,
+                      borderRadius: BorderRadius.circular(999),
                       semanticsLabel: AppCopy.text(context, '하루 기도 목표'),
                       semanticsValue: '$percent%',
                     ),
@@ -1373,7 +1477,8 @@ class _PrayerSummary extends StatelessWidget {
                           : '목표 {minutes}분 · {percent}%',
                       values: {'minutes': goal, 'percent': percent},
                       style: const TextStyle(
-                        color: forest,
+                        color: Color(0xFF284D40),
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1384,7 +1489,7 @@ class _PrayerSummary extends StatelessWidget {
               if (constraints.maxWidth < (268 * scale).clamp(268, 440)) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
+                  spacing: 10,
                   children: [progressBlock, start],
                 );
               }
@@ -1545,9 +1650,9 @@ class _TopicCard extends StatelessWidget {
   IconData get _contextIcon {
     if (topic.groupName != null) return Icons.groups_outlined;
     return switch (topic.visibility) {
-      FeedVisibility.public => Icons.public_rounded,
-      FeedVisibility.followers => Icons.people_outline_rounded,
-      FeedVisibility.private => Icons.lock_outline_rounded,
+      FeedVisibility.public => Icons.public_outlined,
+      FeedVisibility.followers => Icons.people_outline,
+      FeedVisibility.private => Icons.lock_outline,
       FeedVisibility.group => Icons.groups_outlined,
     };
   }
@@ -1568,51 +1673,37 @@ class _TopicCard extends StatelessWidget {
         final scaledBody = MediaQuery.textScalerOf(context).scale(14);
         final compact = constraints.maxWidth < 360;
         final largeText = scaledBody >= 18 || constraints.maxWidth < 340;
-        final horizontalPadding = compact ? 15.0 : 18.0;
-        final verticalPadding = compact ? 15.0 : 18.0;
+        final horizontalPadding = compact ? 16.0 : 20.0;
+        final verticalPadding = compact ? 16.0 : 20.0;
         final canFollow = !topic.mine && topic.authorId != null;
 
-        final contextBadge = Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: isGroupPost
-                ? const Color(0xFFEEF4E8)
-                : const Color(0xFFF3F1EB),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
+        final contextMeta = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _contextIcon,
+              size: 13.5,
               color: isGroupPost
-                  ? const Color(0xFFDCE7D3)
-                  : const Color(0xFFE5E0D5),
+                  ? const Color(0xFF285746)
+                  : const Color(0xFF6B7D73),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _contextIcon,
-                size: 13,
-                color: isGroupPost
-                    ? const Color(0xFF275142)
-                    : const Color(0xFF5A6D63),
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: isGroupPost
-                        ? const Color(0xFF275142)
-                        : const Color(0xFF55665D),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    height: 1.25,
-                  ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isGroupPost
+                      ? const Color(0xFF285746)
+                      : const Color(0xFF64766C),
+                  fontSize: 12.5,
+                  fontWeight: isGroupPost ? FontWeight.w700 : FontWeight.w500,
+                  height: 1.25,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
 
         final heartAction = Row(
@@ -1622,11 +1713,11 @@ class _TopicCard extends StatelessWidget {
               tooltip: AppCopy.text(context, liked ? '좋아요 취소' : '좋아요'),
               icon: Icon(
                 liked ? Icons.favorite : Icons.favorite_border,
-                size: 21,
+                size: 20,
               ),
-              color: liked ? const Color(0xFFD94452) : const Color(0xFF52645B),
-              constraints: const BoxConstraints.tightFor(width: 40, height: 44),
-              padding: const EdgeInsets.only(right: 3),
+              color: liked ? const Color(0xFFD94452) : const Color(0xFF53665C),
+              constraints: const BoxConstraints.tightFor(width: 38, height: 42),
+              padding: const EdgeInsets.only(right: 2),
               alignment: Alignment.centerRight,
               onPressed: onReact,
             ),
@@ -1640,7 +1731,7 @@ class _TopicCard extends StatelessWidget {
                         ? const Color(0xFFD94452)
                         : const Color(0xFF42544B),
                     disabledForegroundColor: const Color(0xFF66786F),
-                    minimumSize: const Size(34, 44),
+                    minimumSize: const Size(32, 42),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.only(left: 2, right: 6),
@@ -1659,8 +1750,8 @@ class _TopicCard extends StatelessWidget {
           label: topic.commentsEnabled
               ? AppCopy.text(context, '댓글')
               : AppCopy.text(context, '댓글 꺼짐'),
-          icon: Icons.chat_bubble_outline_rounded,
-          color: const Color(0xFF52645B),
+          icon: Icons.chat_bubble_outline,
+          color: const Color(0xFF53665C),
           count: interactions.commentCount,
           onPressed: onComments,
         );
@@ -1670,8 +1761,8 @@ class _TopicCard extends StatelessWidget {
                 label: interactions.reposted
                     ? AppCopy.text(context, '리포스트 취소')
                     : AppCopy.text(context, '리포스트'),
-                icon: Icons.repeat_rounded,
-                color: interactions.reposted ? forest : const Color(0xFF52645B),
+                icon: Icons.repeat,
+                color: interactions.reposted ? forest : const Color(0xFF53665C),
                 count: topic.hideShareCount ? null : interactions.repostCount,
                 onPressed: onRepost,
               )
@@ -1683,31 +1774,29 @@ class _TopicCard extends StatelessWidget {
             interactions.saved ? '저장 취소' : '기도제목 저장',
           ),
           icon: Icon(
-            interactions.saved
-                ? Icons.bookmark_rounded
-                : Icons.bookmark_border_rounded,
+            interactions.saved ? Icons.bookmark : Icons.bookmark_border,
             size: 21,
           ),
-          color: interactions.saved ? forest : const Color(0xFF52645B),
-          constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+          color: interactions.saved ? forest : const Color(0xFF53665C),
+          constraints: const BoxConstraints.tightFor(width: 40, height: 42),
           onPressed: onSave,
         );
 
         return DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x0A163F34),
-                blurRadius: 16,
-                offset: Offset(0, 4),
+                color: Color(0x08163F34),
+                blurRadius: 14,
+                offset: Offset(0, 3),
               ),
             ],
           ),
           child: Material(
             color: isFeedList ? Colors.white : const Color(0xFFFFFCF6),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(20),
               side: const BorderSide(color: Color(0xFFE7E2D8)),
             ),
             clipBehavior: Clip.antiAlias,
@@ -1727,7 +1816,7 @@ class _TopicCard extends StatelessWidget {
                       child: Row(
                         children: [
                           const Icon(
-                            Icons.repeat_rounded,
+                            Icons.repeat,
                             size: 15,
                             color: Color(0xFF3E6A58),
                           ),
@@ -1750,36 +1839,24 @@ class _TopicCard extends StatelessWidget {
                     Text(
                       topic.title,
                       style: const TextStyle(
-                        color: Color(0xFF142B22),
+                        color: Color(0xFF12241C),
                         fontSize: 23,
                         fontWeight: FontWeight.w800,
                         height: 1.38,
-                        letterSpacing: -0.3,
+                        letterSpacing: -0.35,
                       ),
                     ),
                     const SizedBox(height: 16),
                   ],
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFFE0E7DC),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(1.5),
-                          child: FeedAvatar(
-                            repository: repository,
-                            memberId: topic.authorId,
-                            version: topic.authorAvatarVersion,
-                            onTap: onAuthor,
-                            size: 38,
-                          ),
-                        ),
+                      FeedAvatar(
+                        repository: repository,
+                        memberId: topic.authorId,
+                        version: topic.authorAvatarVersion,
+                        onTap: onAuthor,
+                        size: 38,
                       ),
                       const SizedBox(width: 11),
                       Expanded(
@@ -1800,23 +1877,33 @@ class _TopicCard extends StatelessWidget {
                                         })
                                       : name,
                                   style: const TextStyle(
-                                    color: Color(0xFF162921),
+                                    color: Color(0xFF162820),
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    height: 1.3,
+                                    height: 1.28,
                                     letterSpacing: -0.2,
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 2),
                             Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
+                              spacing: 4,
+                              runSpacing: 2,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                contextBadge,
-                                if (isFeedList) FeedTimestamp(topic.createdAt),
+                                contextMeta,
+                                if (isFeedList) ...[
+                                  const Text(
+                                    '·',
+                                    style: TextStyle(
+                                      color: Color(0xFF98A79F),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  FeedTimestamp(topic.createdAt),
+                                ],
                               ],
                             ),
                           ],
@@ -1831,9 +1918,9 @@ class _TopicCard extends StatelessWidget {
                       ],
                       IconButton(
                         tooltip: AppCopy.text(context, '기도제목 메뉴'),
-                        color: const Color(0xFF5D7066),
+                        color: const Color(0xFF62756B),
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.more_horiz_rounded),
+                        icon: const Icon(Icons.more_horiz),
                         onPressed: onMenu,
                       ),
                     ],
@@ -1848,63 +1935,56 @@ class _TopicCard extends StatelessWidget {
                     ),
                   const SizedBox(height: 14),
                   if (isFeedList)
-                    Material(
-                      color: const Color(0xFFF7F9F4),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(color: Color(0xFFE4ECE0)),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: _HeartTap(
-                        liked: liked,
-                        onOpen: onOpen,
-                        onReact: onReact,
-                        borderRadius: BorderRadius.circular(16),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      topic.title,
-                                      style: const TextStyle(
-                                        color: Color(0xFF142B22),
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.4,
-                                        letterSpacing: -0.3,
-                                      ),
+                    _HeartTap(
+                      liked: liked,
+                      onOpen: onOpen,
+                      onReact: onReact,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    topic.title,
+                                    style: const TextStyle(
+                                      color: Color(0xFF12231B),
+                                      fontSize: 18.5,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.42,
+                                      letterSpacing: -0.35,
                                     ),
                                   ),
-                                  const Padding(
-                                    padding: EdgeInsets.only(top: 3, left: 6),
-                                    child: Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 20,
-                                      color: Color(0xFF7B8E84),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (topic.body.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  topic.body,
-                                  maxLines: largeText ? 5 : 4,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFF31433B),
-                                    fontSize: 15,
-                                    height: 1.65,
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 4, left: 8),
+                                  child: Icon(
+                                    Icons.chevron_right,
+                                    size: 20,
+                                    color: Color(0xFF95A59C),
                                   ),
                                 ),
                               ],
+                            ),
+                            if (topic.body.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                topic.body,
+                                maxLines: largeText ? 5 : 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF2B3C34),
+                                  fontSize: 15.5,
+                                  height: 1.68,
+                                  letterSpacing: -0.1,
+                                ),
+                              ),
                             ],
-                          ),
+                          ],
                         ),
                       ),
                     )
@@ -1934,7 +2014,7 @@ class _TopicCard extends StatelessWidget {
                             SelectableText(
                               topic.body,
                               style: const TextStyle(
-                                color: Color(0xFF263830),
+                                color: Color(0xFF23342C),
                                 fontSize: 16,
                                 height: 1.75,
                               ),
@@ -1944,7 +2024,7 @@ class _TopicCard extends StatelessWidget {
                       ),
                     ),
                   if (topic.tags.isNotEmpty) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -1956,16 +2036,13 @@ class _TopicCard extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5EC),
+                              color: const Color(0xFFF2F6EE),
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: const Color(0xFFE0E8D8),
-                              ),
                             ),
                             child: Text(
                               '#$tag',
                               style: const TextStyle(
-                                color: Color(0xFF2D594A),
+                                color: Color(0xFF2D5B4B),
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 height: 1.25,
@@ -1975,9 +2052,32 @@ class _TopicCard extends StatelessWidget {
                       ],
                     ),
                   ],
+                  const SizedBox(height: 10),
+                  if (!largeText && constraints.maxWidth >= 320)
+                    Row(
+                      children: [
+                        heartAction,
+                        commentAction,
+                        ?repostAction,
+                        const Spacer(),
+                        bookmarkAction,
+                      ],
+                    )
+                  else
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 2,
+                      runSpacing: 2,
+                      children: [
+                        heartAction,
+                        commentAction,
+                        ?repostAction,
+                        bookmarkAction,
+                      ],
+                    ),
                   if (!topic.hideLikeCount &&
                       interactions.followedHearts.isNotEmpty) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 4),
                     TextButton(
                       onPressed: onHearts,
                       style: TextButton.styleFrom(
@@ -1986,7 +2086,7 @@ class _TopicCard extends StatelessWidget {
                           horizontal: 6,
                           vertical: 4,
                         ),
-                        minimumSize: const Size(0, 34),
+                        minimumSize: const Size(0, 32),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         alignment: Alignment.centerLeft,
                       ),
@@ -1999,7 +2099,7 @@ class _TopicCard extends StatelessWidget {
                                 repository: repository,
                                 memberId: person.id,
                                 version: person.avatarVersion,
-                                size: 22,
+                                size: 21,
                               ),
                             ),
                           const SizedBox(width: 4),
@@ -2031,30 +2131,28 @@ class _TopicCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (interactions.prayerParticipantCount > 0) ...[
-                    const SizedBox(height: 10),
-                    Material(
-                      color: const Color(0xFFEFF5EA),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: Color(0xFFDCE8D3)),
-                      ),
-                      clipBehavior: Clip.antiAlias,
+                  const SizedBox(height: 8),
+                  const Divider(height: 1, color: Color(0xFFF0ECE3)),
+                  const SizedBox(height: 10),
+                  if (interactions.prayerParticipantCount > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
                         onTap: onParticipants,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
+                            horizontal: 4,
+                            vertical: 4,
                           ),
                           child: Row(
                             children: [
                               const Icon(
-                                Icons.schedule_rounded,
-                                size: 16,
-                                color: forest,
+                                Icons.schedule,
+                                size: 15.5,
+                                color: Color(0xFF2A5B4B),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   AppCopy.text(
@@ -2070,66 +2168,37 @@ class _TopicCard extends StatelessWidget {
                                     },
                                   ),
                                   style: const TextStyle(
-                                    color: forest,
+                                    color: Color(0xFF245243),
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                     height: 1.35,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
                               const Icon(
-                                Icons.chevron_right_rounded,
+                                Icons.chevron_right,
                                 size: 18,
-                                color: Color(0xFF557968),
+                                color: Color(0xFF7D9388),
                               ),
                             ],
                           ),
                         ),
                       ),
                     ),
-                  ],
-                  const SizedBox(height: 12),
-                  const Divider(height: 1, color: Color(0xFFECE7DD)),
-                  const SizedBox(height: 2),
-                  if (!largeText && constraints.maxWidth >= 320)
-                    Row(
-                      children: [
-                        heartAction,
-                        commentAction,
-                        ?repostAction,
-                        const Spacer(),
-                        bookmarkAction,
-                      ],
-                    )
-                  else
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 2,
-                      runSpacing: 2,
-                      children: [
-                        heartAction,
-                        commentAction,
-                        ?repostAction,
-                        bookmarkAction,
-                      ],
-                    ),
-                  const SizedBox(height: 8),
                   if (isFeedList)
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.tonalIcon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFE7F0E2),
+                          backgroundColor: const Color(0xFFEAF2E5),
                           foregroundColor: forest,
-                          side: const BorderSide(color: Color(0xFFCEDEC5)),
                           minimumSize: const Size(double.infinity, 46),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 11,
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(13),
                           ),
                           textStyle: const TextStyle(
                             fontSize: 14.5,
@@ -2145,7 +2214,7 @@ class _TopicCard extends StatelessWidget {
                       ),
                     )
                   else ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
@@ -2195,7 +2264,7 @@ class _TopicAction extends StatelessWidget {
       ? IconButton(
           tooltip: label,
           icon: Icon(icon, size: 20, color: color),
-          constraints: const BoxConstraints.tightFor(width: 40, height: 44),
+          constraints: const BoxConstraints.tightFor(width: 38, height: 42),
           onPressed: onPressed,
         )
       : Tooltip(
@@ -2203,9 +2272,9 @@ class _TopicAction extends StatelessWidget {
           child: TextButton.icon(
             style: TextButton.styleFrom(
               foregroundColor: color ?? const Color(0xFF42544B),
-              minimumSize: const Size(0, 44),
+              minimumSize: const Size(0, 42),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 9),
               textStyle: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
