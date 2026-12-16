@@ -262,6 +262,62 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
+  testWidgets(
+    'scrolling to the bottom always shows the bottom navigation bar even after iOS bounce',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(375, 440);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.iOS),
+          home: const AppShell(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('기록'));
+      await tester.pumpAndSettle();
+
+      Future<void> swipe(double delta) async {
+        final gesture = await tester.startGesture(const Offset(180, 215));
+        for (var step = 0; step < 5; step++) {
+          await gesture.moveBy(Offset(0, delta / 5));
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      // Scroll down to the bottom and overscroll on iOS so it bounces back.
+      await swipe(-450);
+      await swipe(-450);
+      expect(find.byType(NavigationBar), findsOneWidget);
+
+      // Scroll up slightly near the bottom to hide the bottom bar, then move
+      // the remaining few pixels back to the very bottom.
+      final scrollable = find.byType(Scrollable).first;
+      final position = tester.state<ScrollableState>(scrollable).position;
+      position.jumpTo(position.maxScrollExtent - 10);
+      await tester.pumpAndSettle();
+      await swipe(40);
+      expect(find.byType(NavigationBar), findsNothing);
+
+      // Even a short (< 16px) downward scroll that reaches the bottom reveals it.
+      final remaining = position.maxScrollExtent - position.pixels;
+      position.jumpTo(position.maxScrollExtent - (remaining.clamp(4, 10)));
+      await tester.pump();
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(
+          position: Offset(180, 215),
+          scrollDelta: Offset(0, 12),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+    },
+  );
+
   testWidgets('wide iOS fits the home feed next to the rail with safe insets', (
     tester,
   ) async {

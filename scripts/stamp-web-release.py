@@ -27,6 +27,15 @@ source = bootstrap.read_text()
 if '"mainJsPath":"main.dart.js"' not in source:
     raise SystemExit("Flutter entry point missing")
 bootstrap.write_text(source.replace('"mainJsPath":"main.dart.js"', f'"mainJsPath":"main.dart.js?release={release}"'))
+font_manifest = web / "assets" / "FontManifest.json"
+if font_manifest.exists():
+    families = json.loads(font_manifest.read_text())
+    for family in families:
+        for font in family.get("fonts", []):
+            asset = font.get("asset", "")
+            if asset and "?" not in asset and (web / "assets" / asset).exists():
+                font["asset"] = f"{asset}?release={release}"
+    font_manifest.write_text(json.dumps(families, separators=(",", ":")))
 # Cached bootstraps still request this path. Keep it safe during upgrades.
 (web / "flutter_service_worker.js").write_bytes((web / "amenmoa-worker.js").read_bytes())
 (web / "amenmoa-release.json").write_text(

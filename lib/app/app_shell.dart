@@ -248,12 +248,17 @@ class _AppShellState extends State<AppShell> {
       _showBars(header: true, menu: true);
       return false;
     }
+    if (metrics.extentAfter <= 2) {
+      _scrollTravel = 0;
+      _showBars(header: false, menu: true);
+      return false;
+    }
     if (notification case ScrollUpdateNotification(:final scrollDelta?)) {
-      if (scrollDelta == 0) return false;
+      if (scrollDelta == 0 || metrics.outOfRange) return false;
       _scrollTravel = _scrollTravel.sign == scrollDelta.sign
           ? _scrollTravel + scrollDelta
           : scrollDelta;
-      if (_scrollTravel.abs() >= 16 || metrics.extentAfter <= 1) {
+      if (_scrollTravel.abs() >= 16) {
         final readingDown = _scrollTravel > 0;
         _scrollTravel = 0;
         _showBars(header: !readingDown, menu: readingDown);
@@ -467,10 +472,14 @@ class _AppShellState extends State<AppShell> {
             child: NotificationListener<ScrollMetricsNotification>(
               onNotification: (notification) {
                 if (notification.depth == 0 &&
-                    notification.metrics.axis == Axis.vertical &&
-                    notification.metrics.maxScrollExtent <=
-                        notification.metrics.minScrollExtent) {
-                  _showBars(header: true, menu: true);
+                    notification.metrics.axis == Axis.vertical) {
+                  final metrics = notification.metrics;
+                  if (metrics.maxScrollExtent <= metrics.minScrollExtent ||
+                      metrics.extentBefore <= 1) {
+                    _showBars(header: true, menu: true);
+                  } else if (metrics.extentAfter <= 2) {
+                    _showBars(header: false, menu: true);
+                  }
                 }
                 return false;
               },
@@ -500,22 +509,27 @@ class _AppShellState extends State<AppShell> {
               _SlidingBar(
                 visible: _menuVisible,
                 alignment: Alignment.topCenter,
-                child: NavigationBar(
-                  height: size.width < 600
-                      ? (menuLabelSize > 15 ? 48 + menuLabelSize * 2 : 68)
-                      : null,
-                  labelBehavior: fitsAllLabels
-                      ? NavigationDestinationLabelBehavior.alwaysShow
-                      : NavigationDestinationLabelBehavior.onlyShowSelected,
-                  selectedIndex: selected,
-                  onDestinationSelected: _select,
-                  destinations: [
-                    for (final destination in _destinations)
-                      NavigationDestination(
-                        icon: destination.icon,
-                        label: AppCopy.text(context, destination.label),
-                      ),
-                  ],
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: Color(0xFFE7E2D7))),
+                  ),
+                  child: NavigationBar(
+                    height: size.width < 600
+                        ? (menuLabelSize > 15 ? 48 + menuLabelSize * 2 : 68)
+                        : null,
+                    labelBehavior: fitsAllLabels
+                        ? NavigationDestinationLabelBehavior.alwaysShow
+                        : NavigationDestinationLabelBehavior.onlyShowSelected,
+                    selectedIndex: selected,
+                    onDestinationSelected: _select,
+                    destinations: [
+                      for (final destination in _destinations)
+                        NavigationDestination(
+                          icon: destination.icon,
+                          label: AppCopy.text(context, destination.label),
+                        ),
+                    ],
+                  ),
                 ),
               ),
           ],

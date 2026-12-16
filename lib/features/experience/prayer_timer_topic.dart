@@ -425,7 +425,7 @@ class PrayerTimerTextSizeSheet extends StatelessWidget {
                     tooltip: AppCopy.text(context, '닫기'),
                     color: const Color(0xFFF6FAEC),
                     onPressed: onClose,
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(Icons.close),
                   ),
                 ],
               ),
@@ -516,7 +516,7 @@ class _TextScaleRow extends StatelessWidget {
               onPressed: currentIndex > 0
                   ? () => onChanged(prayerTimerTextScales[currentIndex - 1])
                   : null,
-              icon: const Icon(Icons.remove_rounded),
+              icon: const Icon(Icons.remove_circle_outline, size: 20),
             ),
             Expanded(
               child: SliderTheme(
@@ -546,7 +546,7 @@ class _TextScaleRow extends StatelessWidget {
               onPressed: currentIndex < prayerTimerTextScales.length - 1
                   ? () => onChanged(prayerTimerTextScales[currentIndex + 1])
                   : null,
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(Icons.add, size: 20),
             ),
           ],
         ),

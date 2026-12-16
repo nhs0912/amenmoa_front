@@ -791,6 +791,20 @@ void main() {
     expect(heartRequests, ['PUT', 'DELETE']);
     expect(topic.containsKey('myReaction'), isFalse);
 
+    expect(
+      find.descendant(
+        of: find.byTooltip('리포스트'),
+        matching: find.byIcon(Icons.repeat),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byTooltip('기도제목 저장'),
+        matching: find.byIcon(Icons.bookmark_border),
+      ),
+      findsOneWidget,
+    );
     for (final label in ['좋아요', '리포스트', '기도제목 저장']) {
       await tester.tap(find.byTooltip(label));
       await tester.pumpAndSettle();
@@ -803,6 +817,20 @@ void main() {
     expect(find.byTooltip('좋아요 취소'), findsOneWidget);
     expect(find.byTooltip('리포스트 취소'), findsOneWidget);
     expect(find.byTooltip('저장 취소'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byTooltip('리포스트 취소'),
+        matching: find.byIcon(Icons.repeat),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byTooltip('저장 취소'),
+        matching: find.byIcon(Icons.bookmark),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('팔로우하는친구님이 하트를 눌렀어요'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('하트를 누른 사람'));
     final heartIcon = find.descendant(
