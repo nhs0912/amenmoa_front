@@ -1,4 +1,6 @@
 const englishCopy = <String, String>{
+  "라이브 기도 시간": "Live prayer time",
+  "내 참여 시간 {time}": "My prayer time {time}",
   "비밀번호 조건": "Password requirements",
   "비밀번호 조건을 모두 충족했어요": "All requirements met",
   "8자 이상": "8+ characters",

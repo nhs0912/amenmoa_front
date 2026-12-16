@@ -524,6 +524,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     unawaited(
       showModalBottomSheet<void>(
         context: context,
+        backgroundColor: const Color(0xFFFAF8F3),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,
@@ -1794,7 +1798,7 @@ class _TopicCard extends StatelessWidget {
             ],
           ),
           child: Material(
-            color: isFeedList ? Colors.white : const Color(0xFFFFFCF6),
+            color: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
               side: const BorderSide(color: Color(0xFFE7E2D8)),
@@ -1835,19 +1839,6 @@ class _TopicCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                  if (!isFeedList) ...[
-                    Text(
-                      topic.title,
-                      style: const TextStyle(
-                        color: Color(0xFF12241C),
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
-                        height: 1.38,
-                        letterSpacing: -0.35,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -1893,17 +1884,15 @@ class _TopicCard extends StatelessWidget {
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 contextMeta,
-                                if (isFeedList) ...[
-                                  const Text(
-                                    '·',
-                                    style: TextStyle(
-                                      color: Color(0xFF98A79F),
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                const Text(
+                                  '·',
+                                  style: TextStyle(
+                                    color: Color(0xFF98A79F),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                  FeedTimestamp(topic.createdAt),
-                                ],
+                                ),
+                                FeedTimestamp(topic.createdAt),
                               ],
                             ),
                           ],
@@ -1933,7 +1922,7 @@ class _TopicCard extends StatelessWidget {
                         onPressed: onFollow,
                       ),
                     ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: isFeedList ? 14 : 16),
                   if (isFeedList)
                     _HeartTap(
                       liked: liked,
@@ -1996,27 +1985,27 @@ class _TopicCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Divider(color: Color(0xFFE5DFD3)),
-                          const SizedBox(height: 10),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: AspectRatio(
-                              aspectRatio: 1.65,
-                              child: Image.asset(
-                                'assets/design/prayer-forest.jpg',
-                                fit: BoxFit.cover,
-                                excludeFromSemantics: true,
-                              ),
+                          const Divider(height: 1, color: Color(0xFFF0ECE3)),
+                          const SizedBox(height: 16),
+                          Text(
+                            topic.title,
+                            style: const TextStyle(
+                              color: Color(0xFF12231B),
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              height: 1.4,
+                              letterSpacing: -0.35,
                             ),
                           ),
                           if (topic.body.isNotEmpty) ...[
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 12),
                             SelectableText(
                               topic.body,
                               style: const TextStyle(
-                                color: Color(0xFF23342C),
+                                color: Color(0xFF25372E),
                                 fontSize: 16,
-                                height: 1.75,
+                                height: 1.78,
+                                letterSpacing: -0.1,
                               ),
                             ),
                           ],
@@ -2219,20 +2208,25 @@ class _TopicCard extends StatelessWidget {
                       width: double.infinity,
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
+                          backgroundColor: forest,
+                          foregroundColor: Colors.white,
                           minimumSize: const Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         onPressed: onPray,
-                        icon: const Icon(Icons.volunteer_activism_outlined),
+                        icon: const Icon(
+                          Icons.volunteer_activism_outlined,
+                          size: 19,
+                        ),
                         label: const UiText('이 제목으로 기도하기'),
                       ),
                     ),
-                  ],
-                  if (!isFeedList) ...[
-                    const SizedBox(height: 10),
-                    FeedTimestamp(topic.createdAt),
                   ],
                 ],
               ),

@@ -1263,6 +1263,8 @@ class TimerPage extends StatefulWidget {
     this.onViewRecords,
     this.roomActions,
     this.roomGoalMinutes,
+    this.isLiveRoom = false,
+    this.liveRoomStartedAt,
     this.timerOptions,
     this.restoredTimer,
     this.repository,
@@ -1276,6 +1278,8 @@ class TimerPage extends StatefulWidget {
   final VoidCallback? onSaved, onViewRecords;
   final List<Widget>? roomActions;
   final int? roomGoalMinutes;
+  final bool isLiveRoom;
+  final DateTime? liveRoomStartedAt;
   final ({PrayerTimerMode mode, int minutes})? timerOptions;
   final PrayerTimerDraft? restoredTimer;
   final PrayerFeedRepository? repository;
@@ -1316,9 +1320,23 @@ class _TimerPageState extends State<TimerPage>
   late final _timerSession = newFeedRequestId();
   double _basketDrag = 0;
   bool get _inBasket => widget.basket.isNotEmpty;
+  bool get _isSyncedLiveRoom =>
+      widget.isLiveRoom && widget.roomGoalMinutes == null;
 
   Duration get _topicElapsed =>
       _basketElapsed[_basketIndex] + (clock.elapsed - _basketSwitchedAt);
+
+  int get _displaySeconds {
+    if (_inBasket) return _topicElapsed.inSeconds;
+    if (_isSyncedLiveRoom) {
+      final liveStart = widget.liveRoomStartedAt;
+      if (liveStart != null) {
+        final elapsed = clock.now.difference(liveStart);
+        return elapsed.isNegative ? 0 : elapsed.inSeconds;
+      }
+    }
+    return clock.displaySeconds;
+  }
 
   void _moveBasket(int direction) {
     final next = _basketIndex + direction;
@@ -1450,9 +1468,10 @@ class _TimerPageState extends State<TimerPage>
       ),
       (PrayerTimerDraft(), _) => null,
       (null, final minutes?) => Duration(minutes: minutes),
-      (null, null) when options.mode == PrayerTimerMode.countDown => Duration(
-        minutes: options.minutes,
-      ),
+      (null, null)
+          when !_isSyncedLiveRoom &&
+              options.mode == PrayerTimerMode.countDown =>
+        Duration(minutes: options.minutes),
       _ => null,
     };
     clock = PrayerTimerClock(
@@ -1508,7 +1527,7 @@ class _TimerPageState extends State<TimerPage>
   void _updateTabTitle() => setPrayerTabTitle(
     clock.goalReached
         ? '목표 시간 완료'
-        : '${clockLabel(clock.displaySeconds)} ${clock.running ? '기도 중' : '일시정지'}',
+        : '${clockLabel(_displaySeconds)} ${clock.running ? '기도 중' : '일시정지'}',
   );
 
   void _handleNotification(String action) {
@@ -1792,7 +1811,7 @@ class _TimerPageState extends State<TimerPage>
                     const Icon(Icons.timer_outlined, size: 17),
                     const SizedBox(width: 6),
                     Text(
-                      clockLabel(clock.displaySeconds),
+                      clockLabel(_displaySeconds),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -1968,7 +1987,8 @@ class _TimerPageState extends State<TimerPage>
                                   ),
                           ),
                         ),
-                        if (widget.roomGoalMinutes == null)
+                        if (widget.roomGoalMinutes == null &&
+                            !_isSyncedLiveRoom)
                           _timerAdjustments(foreground),
                         _buildControls(foreground, accent),
                       ],
@@ -2137,17 +2157,15 @@ class _TimerPageState extends State<TimerPage>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       UiText(
-                        _inBasket || clock.goal == null
+                        _isSyncedLiveRoom
+                            ? '라이브 기도 시간'
+                            : _inBasket || clock.goal == null
                             ? '나의 기도 시간'
                             : '남은 기도 시간',
                         style: TextStyle(color: foreground),
                       ),
                       Text(
-                        clockLabel(
-                          _inBasket
-                              ? _topicElapsed.inSeconds
-                              : clock.displaySeconds,
-                        ),
+                        clockLabel(_displaySeconds),
                         style: TextStyle(
                           fontFeatures: const [FontFeature.tabularFigures()],
                           fontSize: 54,
@@ -2167,6 +2185,19 @@ class _TimerPageState extends State<TimerPage>
                             : '잠시 쉬는 중',
                         style: TextStyle(color: accent),
                       ),
+                      if (_isSyncedLiveRoom) ...[
+                        const SizedBox(height: 6),
+                        UiText(
+                          '내 참여 시간 {time}',
+                          values: {'time': clockLabel(clock.elapsed.inSeconds)},
+                          style: TextStyle(
+                            color: foreground.withValues(alpha: 0.85),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

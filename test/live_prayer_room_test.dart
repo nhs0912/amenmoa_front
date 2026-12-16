@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:amenmoa_front/features/experience/experience.dart';
+import 'package:amenmoa_front/features/experience/prayer_timer.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_rooms.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
 import 'package:flutter/material.dart';
@@ -100,6 +101,146 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pump();
     expect(find.text('@joy 님이 들어왔어요.'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets(
+    'syncs live prayer room timer to leader start time while recording only participated time',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final store = PrayerStore()
+        ..prayerTimerMode = PrayerTimerMode.countDown
+        ..prayerTimerGoalMinutes = 10;
+      addTearDown(store.dispose);
+      const base = '/api/v1/prayer-feed';
+      final serverNow = DateTime.utc(2026, 12, 16, 12, 5, 0);
+      final leaderStartedAt = DateTime.utc(2026, 12, 16, 12, 0, 0);
+      final room = {
+        'id': '12',
+        'title': '함께 드리는 라이브 기도',
+        'activeCount': 2,
+        'open': true,
+        'restricted': false,
+        'liveStartedAt': leaderStartedAt.toIso8601String(),
+      };
+      final repository = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://amenmoa.example'),
+        accessToken: () async => 'test-token',
+        isSignedIn: () => true,
+        httpClient: MockClient((request) async {
+          if (request.url.path.startsWith('$base/rooms/12/presence/')) {
+            return http.Response('', 204);
+          }
+          final result = switch (request.url.path) {
+            '$base/rooms' => [room],
+            '$base/rooms/12' => room,
+            '$base/rooms/12/participants' => {
+              'activeCount': 2,
+              'people': [
+                {'id': '1', 'userName': 'leader', 'mine': false},
+                {'id': '2', 'userName': 'me', 'mine': true},
+              ],
+              'liveStartedAt': leaderStartedAt.toIso8601String(),
+              'serverNow': serverNow.toIso8601String(),
+            },
+            _ => throw StateError('Unexpected request ${request.url.path}'),
+          };
+          return http.Response(
+            jsonEncode(result),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                PrayerRoomDirectory(repository: repository, store: store),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('같이 기도하기'));
+      await tester.pumpAndSettle();
+
+      // Displays synced live clock around 05:00, not 00:00 or 10:00 countdown.
+      expect(find.text('라이브 기도 시간'), findsOneWidget);
+      expect(find.text('05:00'), findsOneWidget);
+      expect(find.textContaining('내 참여 시간 00:00'), findsOneWidget);
+      expect(find.text('남은 시간으로 전환'), findsNothing);
+
+      // Finish immediately; personal recorded time is only participated duration (0s), not 300s.
+      await tester.tap(find.text('기도 마치기'));
+      await tester.pumpAndSettle();
+      expect(store.entries, hasLength(1));
+      expect(store.entries.single.seconds, lessThan(10));
+    },
+  );
+
+  testWidgets('keeps goal prayer room as an individual countdown timer', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = PrayerStore();
+    addTearDown(store.dispose);
+    const base = '/api/v1/prayer-feed';
+    final room = {
+      'id': '15',
+      'title': '15분 목표 기도방',
+      'goalMinutes': 15,
+      'activeCount': 1,
+      'open': true,
+      'restricted': false,
+    };
+    final repository = ApiPrayerTopicRepository(
+      baseUri: Uri.parse('https://amenmoa.example'),
+      accessToken: () async => 'test-token',
+      isSignedIn: () => true,
+      httpClient: MockClient((request) async {
+        if (request.url.path.startsWith('$base/rooms/15/presence/')) {
+          return http.Response('', 204);
+        }
+        final result = switch (request.url.path) {
+          '$base/rooms' => [room],
+          '$base/rooms/15' => room,
+          '$base/rooms/15/participants' => {
+            'activeCount': 1,
+            'people': [
+              {'id': '2', 'userName': 'me', 'mine': true},
+            ],
+          },
+          _ => throw StateError('Unexpected request ${request.url.path}'),
+        };
+        return http.Response(
+          jsonEncode(result),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              PrayerRoomDirectory(repository: repository, store: store),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('같이 기도하기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('남은 기도 시간'), findsOneWidget);
+    expect(find.text('15:00'), findsOneWidget);
+    expect(find.text('라이브 기도 시간'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
