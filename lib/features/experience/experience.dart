@@ -323,16 +323,24 @@ class PrayerStore extends ChangeNotifier {
     } catch (_) {
       error = '저장한 정보를 불러오지 못했어요. 다시 실행해 주세요.';
     }
-    if (browserPrayerTimerId case final id? when onResumeTimer != null) {
+    if (onResumeTimer != null && (browserPrayerTimerId != null || kIsWeb)) {
       try {
         final drafts = await _timerJournal.load();
         final now = DateTime.now();
-        final draft = drafts
-            .where((draft) => draft.entry.id == id && draft.canResumeAt(now))
-            .firstOrNull;
+        final id = browserPrayerTimerId;
+        final resumable = drafts.where((draft) => draft.canResumeAt(now));
+        PrayerTimerDraft? draft = id == null
+            ? null
+            : resumable.where((item) => item.entry.id == id).firstOrNull;
+        if (draft == null && kIsWeb && resumable.isNotEmpty) {
+          draft = resumable.reduce(
+            (a, b) => a.entry.date.isAfter(b.entry.date) ? a : b,
+          );
+        }
         if (!_disposed && draft != null) {
+          browserPrayerTimerId = draft.entry.id;
           onResumeTimer(draft);
-        } else if (!_disposed) {
+        } else if (!_disposed && id != null) {
           browserPrayerTimerId = null;
         }
       } on Object {
@@ -1554,7 +1562,7 @@ class _TimerPageState extends State<TimerPage>
   Duration? get _countUpIdleLimit =>
       widget.roomGoalMinutes == null &&
           (kIsWeb || PrayerLiveActivity.supportsActions)
-      ? const Duration(minutes: 30)
+      ? const Duration(hours: 3)
       : null;
 
   void _setTimerGoal(Duration? goal) {
@@ -2233,7 +2241,7 @@ class _TimerPageState extends State<TimerPage>
             ),
           if (awaitingConfirmation && !saveFailed)
             UiText(
-              '아직 기도 중인가요?\n30분이 지나 타이머를 잠시 멈췄어요.',
+              '아직 기도 중인가요?\n3시간이 지나 타이머를 잠시 멈췄어요.',
               textAlign: TextAlign.center,
               style: statusStyle,
             ),

@@ -201,6 +201,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
           );
         case PrayerNotificationKind.topicHeart:
         case PrayerNotificationKind.topicTimerStart:
+        case PrayerNotificationKind.topicTimerFinish:
         case PrayerNotificationKind.mention:
           await openFeedTopic(
             context,
@@ -299,6 +300,20 @@ class _NotificationInboxState extends State<_NotificationInbox> {
         '누군가 “{topic}”으로 기도를 시작했어요.',
         {'topic': topic},
       ),
+      PrayerNotificationKind.topicTimerFinish
+          when actor != null &&
+              item.durationSeconds != null &&
+              item.durationSeconds! > 0 =>
+        AppCopy.text(context, '{actor} 님이 “{topic}”으로 {duration} 기도했어요.', {
+          'actor': actor,
+          'topic': topic,
+          'duration': prayerDurationText(context, item.durationSeconds!),
+        }),
+      PrayerNotificationKind.topicTimerFinish when actor != null =>
+        AppCopy.text(context, '{actor} 님이 “{topic}”으로 기도를 마쳤어요.', {
+          'actor': actor,
+          'topic': topic,
+        }),
       PrayerNotificationKind.topicHeart when actor != null => AppCopy.text(
         context,
         '{actor} 님이 “{topic}”에 하트를 눌렀어요.',
@@ -413,6 +428,8 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                         Icons.favorite_border,
                       PrayerNotificationKind.topicTimerStart =>
                         Icons.timer_outlined,
+                      PrayerNotificationKind.topicTimerFinish =>
+                        Icons.volunteer_activism_outlined,
                       PrayerNotificationKind.mention => Icons.alternate_email,
                       PrayerNotificationKind.mentionDigest =>
                         Icons.summarize_outlined,

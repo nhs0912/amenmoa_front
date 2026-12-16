@@ -132,6 +132,7 @@ class _AppShellState extends State<AppShell> {
                     topicId: entry.topicId,
                     topicAuthor: entry.topicAuthor,
                     restoredTimer: draft,
+                    repository: widget.feedRepository,
                   ),
                 );
               },

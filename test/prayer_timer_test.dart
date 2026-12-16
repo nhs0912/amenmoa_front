@@ -474,6 +474,44 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a long lock-screen prayer draft remains resumable after 45 minutes',
+    (tester) async {
+      final store = PrayerStore();
+      final startedAt = DateTime.utc(2026, 12, 16, 10, 0);
+      final now = startedAt.add(const Duration(minutes: 45));
+      final draft = PrayerTimerDraft(
+        entry: PrayerEntry(
+          'long-locked',
+          '오랜 기도',
+          10,
+          startedAt.add(const Duration(seconds: 10)),
+          '',
+          '개인 기도',
+          startedAt: startedAt,
+        ),
+        runningSince: startedAt,
+        accumulatedMilliseconds: 0,
+      );
+      expect(draft.canResumeAt(now), isTrue);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TimerPage(
+            store: store,
+            title: '오랜 기도',
+            kind: '개인 기도',
+            restoredTimer: draft,
+            now: () => now,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('45:00'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      store.dispose();
+    },
+  );
+
   testWidgets('countdown completes at zero after the device resumes', (
     tester,
   ) async {

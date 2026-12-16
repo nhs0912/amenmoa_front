@@ -7,6 +7,26 @@ function compactText(value) {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
+function formatDuration(totalSeconds, language) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rem = seconds % 60;
+  if (language === 'en') {
+    if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+    if (minutes > 0) return rem > 0 ? `${minutes}m ${rem}s` : `${minutes}m`;
+    return `${rem}s`;
+  }
+  if (language === 'ja') {
+    if (hours > 0) return minutes > 0 ? `${hours}時間${minutes}分` : `${hours}時間`;
+    if (minutes > 0) return rem > 0 ? `${minutes}分${rem}秒` : `${minutes}分`;
+    return `${rem}秒`;
+  }
+  if (hours > 0) return minutes > 0 ? `${hours}시간 ${minutes}분` : `${hours}시간`;
+  if (minutes > 0) return rem > 0 ? `${minutes}분 ${rem}초` : `${minutes}분`;
+  return `${rem}초`;
+}
+
 function notificationCopy(payload, language) {
   const t = (ko, en, ja) => language === 'ja' ? ja : language === 'en' ? en : ko;
   const general = {title: t('아멘모아', 'AmenMoa', 'アーメンモア'), body: t('새 알림이 도착했어요.', 'You have a new notification.', '新しい通知が届きました。')};
@@ -22,6 +42,7 @@ function notificationCopy(payload, language) {
     MENTION: t('기도제목에 나를 태그했어요', 'You were mentioned in a prayer request', '祈りのリクエストでメンションされました'),
     MENTION_DIGEST: t('어제 나를 위한 기도', 'Yesterday’s prayers for you', 'あなたのための昨日の祈り'),
     TOPIC_TIMER_START: t('누군가 내 기도제목으로 기도를 시작했어요', 'Someone started praying for your request', 'あなたのリクエストのために祈りが始まりました'),
+    TOPIC_TIMER_FINISH: t('친구가 내 기도제목으로 기도를 마쳤어요', 'A friend finished praying for your request', '友達があなたの祈りを終えました'),
   };
   const title = Object.hasOwn(titles, payload?.kind) ? titles[payload.kind] : general.title;
   if (payload?.mode === 'HIDDEN') return general;
@@ -88,7 +109,7 @@ function notificationCopy(payload, language) {
     }
     case 'TOPIC_TIMER_START': {
       const actor = compactText(payload.actor);
-      const handle = actor && !actor.startsWith('@') ? `@${actor}` : actor;
+      const handle = actor ? (actor.includes('@') ? actor : `@${actor}`) : '';
       return {
         title,
         body: handle && subject
@@ -96,6 +117,21 @@ function notificationCopy(payload, language) {
           : subject
             ? t(`누군가 ${quoted}으로 기도를 시작했어요.`, `Someone started praying for ${quoted}.`, `「${subject}」のために祈りが始まりました。`)
             : general.body,
+      };
+    }
+    case 'TOPIC_TIMER_FINISH': {
+      const actor = compactText(payload.actor);
+      const handle = actor ? (actor.includes('@') ? actor : `@${actor}`) : '';
+      const duration = /^\d+$/.test(snippet) && Number(snippet) > 0
+        ? formatDuration(Number(snippet), language)
+        : '';
+      return {
+        title,
+        body: handle && subject && duration
+          ? t(`${handle} 님이 ${quoted}으로 ${duration} 기도했어요.`, `${handle} prayed for ${quoted} for ${duration}.`, `${handle} さんが「${subject}」のために${duration}祈りました。`)
+          : handle && subject
+            ? t(`${handle} 님이 ${quoted}으로 기도를 마쳤어요.`, `${handle} finished praying for ${quoted}.`, `${handle} さんが「${subject}」の祈りを終えました。`)
+            : subject || general.body,
       };
     }
     default:
