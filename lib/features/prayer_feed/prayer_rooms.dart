@@ -360,14 +360,25 @@ class _RoomTimerState extends State<_RoomTimer> {
   Set<String>? _knownPeople;
   ({String userName, int count})? _joinNotice;
   late int _activeCount = widget.room.activeCount;
+  DateTime? _liveRoomStartedAt;
   bool _loadingRoster = false;
   bool _inviting = false;
   bool _disposed = false;
   Future<void> _pending = Future.value();
 
+  bool get _isLiveRoom => widget.room.goalMinutes == null;
+
   @override
   void initState() {
     super.initState();
+    if (_isLiveRoom) {
+      final scheduled = widget.room.startsAt;
+      _liveRoomStartedAt =
+          widget.room.liveStartedAt ??
+          (scheduled != null && !scheduled.isAfter(DateTime.now())
+              ? scheduled
+              : null);
+    }
     unawaited(_loadRoster());
     _heartbeat = Timer.periodic(
       const Duration(seconds: 35),
@@ -397,7 +408,21 @@ class _RoomTimerState extends State<_RoomTimer> {
                   (person) => !person.mine && !previous.contains(person.id),
                 )
                 .toList();
-      setState(() => _activeCount = roster.activeCount);
+      DateTime? syncedStart = _liveRoomStartedAt;
+      if (_isLiveRoom && roster.liveStartedAt != null) {
+        if (roster.serverNow != null) {
+          final elapsed = roster.serverNow!.difference(roster.liveStartedAt!);
+          syncedStart = DateTime.now().subtract(
+            elapsed.isNegative ? Duration.zero : elapsed,
+          );
+        } else {
+          syncedStart = roster.liveStartedAt;
+        }
+      }
+      setState(() {
+        _activeCount = roster.activeCount;
+        _liveRoomStartedAt = syncedStart;
+      });
       if (arrived.isNotEmpty && ModalRoute.of(context)?.isCurrent == true) {
         _noticeTimer?.cancel();
         setState(
@@ -490,6 +515,8 @@ class _RoomTimerState extends State<_RoomTimer> {
       title: widget.room.title,
       kind: '기도방',
       roomGoalMinutes: widget.room.goalMinutes,
+      isLiveRoom: _isLiveRoom,
+      liveRoomStartedAt: _isLiveRoom ? _liveRoomStartedAt : null,
       roomActions: [
         if (repository is ApiPrayerTopicRepository) ...[
           IconButton(

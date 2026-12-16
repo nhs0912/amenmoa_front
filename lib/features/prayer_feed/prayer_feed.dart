@@ -228,6 +228,7 @@ class PrayerRoom {
       goalMinutes = json['goalMinutes'] as int?,
       startsAt = DateTime.tryParse(json['startsAt'] as String? ?? ''),
       endsAt = DateTime.tryParse(json['endsAt'] as String? ?? ''),
+      liveStartedAt = DateTime.tryParse(json['liveStartedAt'] as String? ?? ''),
       activeCount = json['activeCount'] as int,
       open = json['open'] as bool,
       restricted = json['restricted'] == true,
@@ -235,7 +236,7 @@ class PrayerRoom {
 
   final String id, title;
   final int? goalMinutes;
-  final DateTime? startsAt, endsAt;
+  final DateTime? startsAt, endsAt, liveStartedAt;
   final int activeCount;
   final bool open, mine, restricted;
 
@@ -248,7 +249,12 @@ typedef LiveRoomMember = ({
   String? name,
   bool mine,
 });
-typedef LiveRoomParticipants = ({int activeCount, List<LiveRoomMember> people});
+typedef LiveRoomParticipants = ({
+  int activeCount,
+  List<LiveRoomMember> people,
+  DateTime? liveStartedAt,
+  DateTime? serverNow,
+});
 
 typedef RoomAudience = ({Map<String, String> guests, List<String> groupIds});
 

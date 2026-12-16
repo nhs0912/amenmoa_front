@@ -217,7 +217,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     }
   }
 
-  Widget _comment(FeedComment comment) {
+  Widget _comment(FeedComment comment, {bool isReply = false}) {
     final name = widget.nameDisplay.format(comment.author, comment.authorName);
     final id = comment.authorId;
     final isAuthor = widget.topic.authorId == null
@@ -233,18 +233,18 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
         onFollowChanged: widget.onFollowChanged,
       ),
     );
-    final colors = Theme.of(context).colorScheme;
     final highlighted = comment.id == widget.highlightedCommentId;
     return Container(
       key: ValueKey(comment.id),
-      margin: const EdgeInsets.only(bottom: 4),
+      margin: const EdgeInsets.only(bottom: 2),
       decoration: highlighted
           ? BoxDecoration(
-              color: colors.primaryContainer.withValues(alpha: .50),
-              borderRadius: BorderRadius.circular(16),
+              color: const Color(0xFFEAF2E5),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFCCE0C1)),
             )
           : null,
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      padding: EdgeInsets.fromLTRB(isReply ? 6 : 8, 12, 4, 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -253,7 +253,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
             memberId: id,
             version: comment.authorAvatarVersion,
             onTap: id == null ? null : openMember,
-            size: 34,
+            size: isReply ? 28 : 34,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -262,9 +262,11 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
               children: [
                 Wrap(
                   spacing: 6,
+                  runSpacing: 2,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     InkWell(
+                      borderRadius: BorderRadius.circular(6),
                       onTap: id == null ? null : openMember,
                       child: Text(
                         comment.mine
@@ -272,25 +274,30 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                 'name': name,
                               })
                             : name,
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          color: Color(0xFF162820),
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                          letterSpacing: -0.15,
+                        ),
                       ),
                     ),
                     if (isAuthor)
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          color: colors.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
+                          color: const Color(0xFFEAF2E5),
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
                             horizontal: 7,
-                            vertical: 3,
+                            vertical: 2,
                           ),
                           child: UiText(
                             '작성자',
                             style: TextStyle(
-                              color: colors.onPrimaryContainer,
+                              color: forest,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
@@ -301,62 +308,112 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   ],
                 ),
                 if (comment.parentAuthor case final author?)
-                  Text.rich(
-                    replyMention(context, '{mention}에게 답글', author),
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.onSurfaceVariant),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text.rich(
+                      replyMention(context, '{mention}에게 답글', author),
+                      style: const TextStyle(
+                        color: Color(0xFF5D7066),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
+                const SizedBox(height: 5),
                 SelectableText.rich(
                   TextSpan(children: mentionSpans(comment.body)),
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(height: 1.55),
+                  style: const TextStyle(
+                    color: Color(0xFF25372E),
+                    fontSize: 15,
+                    height: 1.58,
+                    letterSpacing: -0.1,
+                  ),
                 ),
                 if ((widget.topic.commentsEnabled &&
                         comment.parentId == null) ||
                     comment.mine)
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (widget.topic.commentsEnabled &&
-                          comment.parentId == null)
-                        TextButton(
-                          onPressed: _busy ? null : () => _setReply(comment),
-                          child: const UiText('답글 달기'),
-                        ),
-                      if (comment.mine)
-                        IconButton(
-                          tooltip: AppCopy.text(context, '댓글 삭제'),
-                          onPressed: _busy ? null : () => _remove(comment),
-                          icon: const Icon(Icons.delete_outline, size: 20),
-                        ),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (widget.topic.commentsEnabled &&
+                            comment.parentId == null)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFF53665C),
+                              minimumSize: const Size(0, 32),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            onPressed: _busy ? null : () => _setReply(comment),
+                            child: const UiText('답글 달기'),
+                          ),
+                        if (comment.mine)
+                          IconButton(
+                            tooltip: AppCopy.text(context, '댓글 삭제'),
+                            color: const Color(0xFF7B8C83),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 34,
+                              height: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                            onPressed: _busy ? null : () => _remove(comment),
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                          ),
+                      ],
+                    ),
                   ),
               ],
             ),
           ),
           Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
                 tooltip: AppCopy.text(
                   context,
                   comment.hearted ? '댓글 하트 취소' : '댓글 하트',
                 ),
+                constraints: const BoxConstraints.tightFor(
+                  width: 36,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
                 onPressed:
                     _heartUpdates.contains(comment.id) ||
                         _deleting == comment.id
                     ? null
                     : () => _toggleHeart(comment),
-                color: comment.hearted ? colors.error : colors.onSurfaceVariant,
+                color: comment.hearted
+                    ? const Color(0xFFD94452)
+                    : const Color(0xFF788A81),
                 icon: Icon(
                   comment.hearted ? Icons.favorite : Icons.favorite_border,
-                  size: 20,
+                  size: 19,
                 ),
               ),
               if (comment.heartCount > 0)
                 TextButton(
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(38, 34),
+                    foregroundColor: comment.hearted
+                        ? const Color(0xFFD94452)
+                        : const Color(0xFF53665C),
+                    minimumSize: const Size(32, 24),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     padding: EdgeInsets.zero,
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   onPressed: () => showHeartMembers(
                     context,
@@ -377,219 +434,415 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedPadding(
-    padding: EdgeInsets.only(
-      bottom: widget.onViewTopic == null
-          ? MediaQuery.viewInsetsOf(context).bottom
-          : 0,
-    ),
-    duration: const Duration(milliseconds: 160),
-    child: SafeArea(
-      top: false,
-      child: Column(
-        children: [
-          if (widget.onViewTopic == null)
-            UiText('댓글', style: Theme.of(context).textTheme.titleLarge),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              children: [
-                if (widget.onViewTopic case final view?) ...[
-                  Paper(
-                    color: const Color(0xFFFFFCF6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        Text(
-                          widget.topic.title,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: forest,
-                              ),
-                        ),
-                        if (widget.topic.body.isNotEmpty)
-                          Text(
-                            widget.topic.body,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(height: 1.5),
-                          ),
-                        TextButton.icon(
-                          onPressed: view,
-                          icon: const Icon(Icons.article_outlined, size: 18),
-                          label: const UiText('기도글 전체 보기'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  UiText('댓글', style: Theme.of(context).textTheme.titleMedium),
-                ],
-                if (_loading && _comments.isEmpty)
-                  const LinearProgressIndicator(),
-                if (!_loading && _comments.isEmpty && _loadError == null)
-                  uiNote('아직 댓글이 없어요.'),
-                for (final comment in _comments)
-                  if (comment.parentId == null) ...[
-                    _comment(comment),
-                    for (final reply in _comments.reversed.where(
-                      (item) => item.parentId == comment.id,
-                    ))
-                      Padding(
-                        padding: const EdgeInsets.only(left: 24),
-                        child: _reply(reply),
+  Widget build(BuildContext context) {
+    final topLevelComments = [
+      for (final comment in _comments)
+        if (comment.parentId == null ||
+            !_comments.any((item) => item.id == comment.parentId))
+          comment,
+    ];
+    return AnimatedPadding(
+      padding: EdgeInsets.only(
+        bottom: widget.onViewTopic == null
+            ? MediaQuery.viewInsetsOf(context).bottom
+            : 0,
+      ),
+      duration: const Duration(milliseconds: 160),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            if (widget.onViewTopic == null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+                child: Row(
+                  children: [
+                    const UiText(
+                      '댓글',
+                      style: TextStyle(
+                        color: Color(0xFF142820),
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
                       ),
-                  ] else if (!_comments.any(
-                    (item) => item.id == comment.parentId,
-                  ))
-                    Padding(
-                      padding: const EdgeInsets.only(left: 24),
-                      child: _reply(comment),
                     ),
-                if (_loadError case final error?) ...[
-                  UiErrorText(error),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _load(more: _before != null),
-                    child: const UiText('댓글 다시 불러오기'),
-                  ),
-                ] else if (_before != null)
-                  TextButton(
-                    onPressed: _busy ? null : () => _load(more: true),
-                    child: UiText(_loading ? '불러오는 중' : '이전 댓글 더 보기'),
-                  ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_error case final error?)
-                  UiErrorText(
-                    error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                if (!widget.topic.commentsEnabled)
-                  const UiText('댓글이 꺼져 있어요.')
-                else ...[
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final emoji in const [
-                          '🙏',
-                          '❤️',
-                          '🙌',
-                          '😊',
-                          '🕊️',
-                          '✨',
-                        ])
-                          TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () =>
-                                      insertFeedText(_body, _bodyFocus, emoji),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              minimumSize: const Size(44, 44),
-                            ),
-                            child: Text(
-                              emoji,
-                              style: const TextStyle(fontSize: 21),
-                            ),
+                    if (_comments.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF2E5),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${_comments.length}',
+                          style: const TextStyle(
+                            color: forest,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
                           ),
-                      ],
-                    ),
-                  ),
-                  if (_replyTo case final parent?)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: Color(0xFFEEEAE0)),
+            ],
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 10, 14, 16),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: [
+                  if (widget.onViewTopic case final view?) ...[
+                    Material(
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: const BorderSide(color: Color(0xFFE7E2D8)),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 12),
-                        child: Row(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text.rich(
-                                replyMention(
-                                  context,
-                                  '{mention}에게 답글 작성 중',
-                                  parent.author,
-                                ),
+                            Text(
+                              widget.topic.title,
+                              style: const TextStyle(
+                                color: Color(0xFF12231B),
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                height: 1.4,
+                                letterSpacing: -0.3,
                               ),
                             ),
-                            IconButton(
-                              tooltip: AppCopy.text(context, '답글 취소'),
-                              onPressed: _busy ? null : () => _setReply(null),
-                              icon: const Icon(Icons.close),
+                            if (widget.topic.body.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                widget.topic.body,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF2B3C34),
+                                  fontSize: 14.5,
+                                  height: 1.6,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            const Divider(height: 1, color: Color(0xFFF0ECE3)),
+                            const SizedBox(height: 4),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: forest,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 6,
+                                ),
+                                minimumSize: const Size(0, 36),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                textStyle: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              onPressed: view,
+                              icon: const Icon(
+                                Icons.article_outlined,
+                                size: 17,
+                              ),
+                              label: const UiText('기도글 전체 보기'),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  MentionSuggestions(
-                    controller: _body,
-                    focusNode: _bodyFocus,
-                    repository: widget.repository,
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _body,
-                          focusNode: _bodyFocus,
-                          decoration: const InputDecoration(
-                            label: UiText('댓글 쓰기'),
-                            counterText: '',
-                          ),
-                          enabled: !_saving,
-                          maxLength: 1000,
-                          minLines: 1,
-                          maxLines: 3,
+                    const SizedBox(height: 18),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: UiText(
+                        '댓글',
+                        style: TextStyle(
+                          color: Color(0xFF142820),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
                         ),
                       ),
-                      FeedEmojiButton(
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  if (_loading && _comments.isEmpty)
+                    const LinearProgressIndicator(),
+                  if (!_loading && _comments.isEmpty && _loadError == null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 32,
+                        horizontal: 8,
+                      ),
+                      child: Center(
+                        child: Text(
+                          AppCopy.text(context, '아직 댓글이 없어요.'),
+                          style: const TextStyle(
+                            color: Color(0xFF6B7D73),
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  for (
+                    var index = 0;
+                    index < topLevelComments.length;
+                    index++
+                  ) ...[
+                    if (index > 0)
+                      const Divider(height: 1, color: Color(0xFFF0ECE3)),
+                    if (topLevelComments[index].parentId == null) ...[
+                      _comment(topLevelComments[index]),
+                      for (final reply in _comments.reversed.where(
+                        (item) => item.parentId == topLevelComments[index].id,
+                      ))
+                        _reply(reply),
+                    ] else
+                      _reply(topLevelComments[index]),
+                  ],
+                  if (_loadError case final error?) ...[
+                    UiErrorText(error),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _load(more: _before != null),
+                      child: const UiText('댓글 다시 불러오기'),
+                    ),
+                  ] else if (_before != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: TextButton(
+                        onPressed: _busy ? null : () => _load(more: true),
+                        child: UiText(_loading ? '불러오는 중' : '이전 댓글 더 보기'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: Color(0xFFE7E2D8))),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_error case final error?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: UiErrorText(
+                          error,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    if (!widget.topic.commentsEnabled)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: UiText(
+                          '댓글이 꺼져 있어요.',
+                          style: TextStyle(color: Color(0xFF6B7D73)),
+                        ),
+                      )
+                    else ...[
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final emoji in const [
+                              '🙏',
+                              '❤️',
+                              '🙌',
+                              '😊',
+                              '🕊️',
+                              '✨',
+                            ])
+                              TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => insertFeedText(
+                                        _body,
+                                        _bodyFocus,
+                                        emoji,
+                                      ),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  minimumSize: const Size(40, 36),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text(
+                                  emoji,
+                                  style: const TextStyle(fontSize: 20),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (_replyTo case final parent?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 6),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF2F6EE),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFD8E5D0),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                left: 12,
+                                right: 2,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text.rich(
+                                      replyMention(
+                                        context,
+                                        '{mention}에게 답글 작성 중',
+                                        parent.author,
+                                      ),
+                                      style: const TextStyle(
+                                        color: forest,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: AppCopy.text(context, '답글 취소'),
+                                    color: forest,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 34,
+                                      height: 34,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _setReply(null),
+                                    icon: const Icon(Icons.close, size: 18),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      MentionSuggestions(
                         controller: _body,
                         focusNode: _bodyFocus,
-                        enabled: !_saving,
+                        repository: widget.repository,
                       ),
-                      TextButton(
-                        onPressed: _busy ? null : _submit,
-                        child: UiText(_saving ? '저장 중' : '댓글 올리기'),
+                      const SizedBox(height: 6),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _body,
+                              focusNode: _bodyFocus,
+                              decoration: InputDecoration(
+                                hintText: AppCopy.text(context, '댓글 쓰기'),
+                                hintStyle: const TextStyle(
+                                  color: Color(0xFF7B8C83),
+                                  fontSize: 14.5,
+                                ),
+                                filled: true,
+                                fillColor: const Color(0xFFF6F4EE),
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 11,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFE3DDD0),
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFE3DDD0),
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                  borderSide: const BorderSide(
+                                    color: forest,
+                                    width: 1.4,
+                                  ),
+                                ),
+                                counterText: '',
+                              ),
+                              enabled: !_saving,
+                              maxLength: 1000,
+                              minLines: 1,
+                              maxLines: 3,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          FeedEmojiButton(
+                            controller: _body,
+                            focusNode: _bodyFocus,
+                            enabled: !_saving,
+                          ),
+                          const SizedBox(width: 4),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: forest,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 9,
+                              ),
+                              shape: const StadiumBorder(),
+                              textStyle: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            onPressed: _busy ? null : _submit,
+                            child: UiText(_saving ? '저장 중' : '댓글 올리기'),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
-              ],
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _reply(FeedComment comment) => Container(
-    decoration: BoxDecoration(
-      border: Border(
-        left: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
+    margin: const EdgeInsets.only(left: 26),
+    decoration: const BoxDecoration(
+      border: Border(left: BorderSide(color: Color(0xFFE4DFD4), width: 2)),
     ),
     padding: const EdgeInsets.only(left: 10),
-    child: _comment(comment),
+    child: _comment(comment, isReply: true),
   );
 }

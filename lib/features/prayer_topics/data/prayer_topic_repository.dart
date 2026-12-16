@@ -883,6 +883,8 @@ class ApiPrayerTopicRepository
             mine: member['mine'] == true,
           ),
       ],
+      liveStartedAt: DateTime.tryParse(data['liveStartedAt'] as String? ?? ''),
+      serverNow: DateTime.tryParse(data['serverNow'] as String? ?? ''),
     );
   }
 
