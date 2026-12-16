@@ -1206,4 +1206,12 @@ const englishCopy = <String, String>{
   "{actor} 님이 팔로우했어요.": "{actor} started following you.",
   "{actor} 님이 “{topic}”에 하트를 눌렀어요.": "{actor} liked your prayer “{topic}”.",
   "누군가 “{topic}”으로 기도를 시작했어요.": "Someone started praying for “{topic}”.",
+  "기도 글씨 크기": "Prayer text size",
+  "기도 제목": "Prayer title",
+  "기도 내용": "Prayer content",
+  "기본값": "Reset",
+  "기도 제목 작게": "Decrease prayer title size",
+  "기도 제목 크게": "Increase prayer title size",
+  "기도 내용 작게": "Decrease prayer content size",
+  "기도 내용 크게": "Increase prayer content size",
 };

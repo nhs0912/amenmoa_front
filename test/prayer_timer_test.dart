@@ -46,6 +46,8 @@ void main() {
     await store.load();
     store.prayerTimerMode = PrayerTimerMode.countDown;
     store.prayerTimerGoalMinutes = 15;
+    store.prayerTimerTitleScale = 1.3;
+    store.prayerTimerBodyScale = 0.85;
     store.prayerLiveActivity = true;
     await store.save();
 
@@ -53,6 +55,8 @@ void main() {
     await restored.load();
     expect(restored.prayerTimerMode, PrayerTimerMode.countDown);
     expect(restored.prayerTimerGoalMinutes, 15);
+    expect(restored.prayerTimerTitleScale, 1.3);
+    expect(restored.prayerTimerBodyScale, 0.85);
     expect(restored.prayerLiveActivity, isTrue);
     store.dispose();
     restored.dispose();
@@ -540,5 +544,144 @@ void main() {
       store.dispose();
     },
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+  );
+
+  testWidgets(
+    'timer adjusts prayer title and body text sizes independently and saves',
+    (tester) async {
+      final store = PrayerStore(userId: 'member');
+      addTearDown(store.dispose);
+      const title = '가족의 평안을 위한 기도';
+      const body = '오늘도 건강과 평안으로 지켜 주세요.';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TimerPage(
+            store: store,
+            title: title,
+            body: body,
+            kind: '개인 기도',
+            now: () => DateTime.utc(2026, 12, 12),
+          ),
+        ),
+      );
+
+      double titleFontSize() => tester
+          .widget<Text>(
+            find.byWidgetPredicate(
+              (widget) => widget is Text && widget.semanticsLabel == title,
+            ),
+          )
+          .style!
+          .fontSize!;
+      double bodyFontSize() =>
+          tester.widget<Text>(find.text(body)).style!.fontSize!;
+
+      expect(titleFontSize(), closeTo(22, .01));
+      expect(bodyFontSize(), closeTo(14, .01));
+
+      await tester.tap(find.byTooltip('글씨 크기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('기도 글씨 크기'), findsOneWidget);
+      expect(find.text('기도 제목'), findsOneWidget);
+      expect(find.text('기도 내용'), findsOneWidget);
+      expect(find.text('100%'), findsNWidgets(2));
+      expect(find.text('기본값'), findsNothing);
+
+      await tester.tap(find.byTooltip('기도 제목 크게'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('기도 제목 크게'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('기도 내용 작게'));
+      await tester.pump();
+
+      expect(find.text('130%'), findsOneWidget);
+      expect(find.text('85%'), findsOneWidget);
+      expect(find.text('기본값'), findsOneWidget);
+      expect(titleFontSize(), closeTo(22 * 1.3, .01));
+      expect(bodyFontSize(), closeTo(14 * 0.85, .01));
+
+      final restored = PrayerStore(userId: 'member');
+      addTearDown(restored.dispose);
+      await tester.runAsync(restored.load);
+      expect(restored.prayerTimerTitleScale, 1.3);
+      expect(restored.prayerTimerBodyScale, 0.85);
+
+      await tester.tap(find.text('기본값'));
+      await tester.pump();
+      expect(find.text('100%'), findsNWidgets(2));
+      expect(find.text('기본값'), findsNothing);
+      expect(titleFontSize(), closeTo(22, .01));
+      expect(bodyFontSize(), closeTo(14, .01));
+
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.text('기도 글씨 크기'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'reader view applies scaled title and body sizes safely on compact screens',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 460));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final store = PrayerStore()
+        ..prayerTimerTitleScale = 1.75
+        ..prayerTimerBodyScale = 1.5;
+      addTearDown(store.dispose);
+      const title = '오늘의 감사 기도제목';
+      final body = List.filled(8, '하루를 지켜 주심에 감사드립니다.').join('\n');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TimerPage(
+            store: store,
+            title: title,
+            body: body,
+            kind: '개인 기도',
+            now: () => DateTime.utc(2026, 12, 12),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('글씨 크기'), findsOneWidget);
+
+      await tester.tap(find.text('전체 보기'));
+      await tester.pump();
+      expect(find.text('기도 상세'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final readerText = tester.widget<Text>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              widget.textSpan != null &&
+              widget.textSpan!.toPlainText().contains(title),
+        ),
+      );
+      final spans = (readerText.textSpan! as TextSpan).children!;
+      expect(
+        (spans.first as TextSpan).style!.fontSize,
+        closeTo(20 * 1.75, .01),
+      );
+      expect((spans.last as TextSpan).style!.fontSize, closeTo(17 * 1.5, .01));
+
+      await tester.tap(find.byTooltip('글씨 크기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('기도 내용 작게'));
+      await tester.pump();
+      expect(store.prayerTimerBodyScale, 1.3);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(OutlinedButton, '어두운 모드'));
+      await tester.pump();
+      expect(find.byTooltip('글씨 크기'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+    },
   );
 }

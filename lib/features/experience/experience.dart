@@ -209,6 +209,8 @@ class PrayerStore extends ChangeNotifier {
   PrayerTimerMode prayerTimerMode = PrayerTimerMode.countUp;
   int prayerTimerGoalMinutes = defaultPrayerTimerGoal;
   bool prayerTimerUsesCustomGoal = false;
+  double prayerTimerTitleScale = defaultPrayerTimerTextScale;
+  double prayerTimerBodyScale = defaultPrayerTimerTextScale;
   bool prayerLiveActivity = PrayerLiveActivity.enabledByDefault;
   PrayerDayBasis prayerDayBasis = PrayerDayBasis.device;
   String currentRegion = '';
@@ -286,6 +288,12 @@ class PrayerStore extends ChangeNotifier {
       prayerTimerUsesCustomGoal =
           (p.getBool(_key('prayerTimerUsesCustomGoal')) ?? false) ||
           !prayerTimerGoals.contains(prayerTimerGoalMinutes);
+      prayerTimerTitleScale = normalizePrayerTimerTextScale(
+        p.getDouble(_key('prayerTimerTitleScale')),
+      );
+      prayerTimerBodyScale = normalizePrayerTimerTextScale(
+        p.getDouble(_key('prayerTimerBodyScale')),
+      );
       prayerLiveActivity =
           p.getBool(_key('prayerLiveActivity')) ??
           PrayerLiveActivity.enabledByDefault;
@@ -368,6 +376,12 @@ class PrayerStore extends ChangeNotifier {
     final savedTimerMode = prayerTimerMode;
     final savedTimerGoal = prayerTimerGoalMinutes;
     final savedCustomGoal = prayerTimerUsesCustomGoal;
+    final savedTimerTitleScale = normalizePrayerTimerTextScale(
+      prayerTimerTitleScale,
+    );
+    final savedTimerBodyScale = normalizePrayerTimerTextScale(
+      prayerTimerBodyScale,
+    );
     final savedLiveActivity = prayerLiveActivity;
     final savedDayBasis = prayerDayBasis;
     final savedRegion = currentRegion;
@@ -392,6 +406,8 @@ class PrayerStore extends ChangeNotifier {
           ),
           p.setInt(_key('prayerTimerGoalMinutes'), savedTimerGoal),
           p.setBool(_key('prayerTimerUsesCustomGoal'), savedCustomGoal),
+          p.setDouble(_key('prayerTimerTitleScale'), savedTimerTitleScale),
+          p.setDouble(_key('prayerTimerBodyScale'), savedTimerBodyScale),
           p.setBool(_key('prayerLiveActivity'), savedLiveActivity),
           p.setString(_key('prayerDayBasis'), savedDayBasis.name),
           p.setString(_key('currentRegion'), savedRegion),
@@ -1660,6 +1676,42 @@ class _TimerPageState extends State<TimerPage>
     );
   }
 
+  void _setTopicTextScale({double? titleScale, double? bodyScale}) {
+    final store = widget.store;
+    if (titleScale != null) {
+      store.prayerTimerTitleScale = normalizePrayerTimerTextScale(titleScale);
+    }
+    if (bodyScale != null) {
+      store.prayerTimerBodyScale = normalizePrayerTimerTextScale(bodyScale);
+    }
+    unawaited(store.save());
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _showTextSizeSheet() => showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: const Color(0xFF1A4337),
+    barrierColor: Colors.black26,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetContext) => ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) => PrayerTimerTextSizeSheet(
+        titleScale: widget.store.prayerTimerTitleScale,
+        bodyScale: widget.store.prayerTimerBodyScale,
+        onTitleScaleChanged: (scale) => _setTopicTextScale(titleScale: scale),
+        onBodyScaleChanged: (scale) => _setTopicTextScale(bodyScale: scale),
+        onReset: () => _setTopicTextScale(
+          titleScale: defaultPrayerTimerTextScale,
+          bodyScale: defaultPrayerTimerTextScale,
+        ),
+        onClose: () => Navigator.of(sheetContext).pop(),
+      ),
+    ),
+  );
+
   void _back() {
     if (_readingTopic) {
       setState(() => _readingTopic = false);
@@ -1678,6 +1730,11 @@ class _TimerPageState extends State<TimerPage>
     final title = _inBasket ? widget.basket[_basketIndex].title : widget.title;
     final body = (_inBasket ? widget.basket[_basketIndex].body : widget.body)
         .trim();
+    final titleScale = widget.store.prayerTimerTitleScale;
+    final bodyScale = widget.store.prayerTimerBodyScale;
+    final hasCustomTopicScale =
+        titleScale != defaultPrayerTimerTextScale ||
+        bodyScale != defaultPrayerTimerTextScale;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -1702,6 +1759,13 @@ class _TimerPageState extends State<TimerPage>
           ),
           actions: [
             ...?widget.roomActions,
+            if (!_dimScreen)
+              IconButton(
+                tooltip: AppCopy.text(context, '글씨 크기'),
+                color: hasCustomTopicScale ? accent : foreground,
+                onPressed: finishing ? null : _showTextSizeSheet,
+                icon: const Icon(Icons.format_size_rounded),
+              ),
             if (_readingTopic)
               Container(
                 margin: const EdgeInsetsDirectional.only(end: 16),
@@ -1841,6 +1905,8 @@ class _TimerPageState extends State<TimerPage>
                                 ? PrayerTimerTopicReader(
                                     title: title,
                                     body: body,
+                                    titleScale: titleScale,
+                                    bodyScale: bodyScale,
                                   )
                                 : LayoutBuilder(
                                     builder: (context, constraints) {
@@ -1851,6 +1917,8 @@ class _TimerPageState extends State<TimerPage>
                                       final topic = PrayerTimerTopic(
                                         title: title,
                                         body: body,
+                                        titleScale: titleScale,
+                                        bodyScale: bodyScale,
                                         onRead: () => setState(
                                           () => _readingTopic = true,
                                         ),
