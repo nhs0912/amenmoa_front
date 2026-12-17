@@ -205,32 +205,35 @@ void main() {
   }
 
   for (final provider in ['google', 'custom:line']) {
-    test('$provider linking sends the provider without Kakao scope override', () async {
-      final auth = AuthFixture();
-      addTearDown(auth.dispose);
-      await auth.signIn();
-      auth.route = (request) async {
-        expect(request.url.path, '/auth/v1/user/identities/authorize');
-        expect(request.headers['authorization'], startsWith('Bearer '));
-        expect(request.url.queryParameters['provider'], provider);
-        expect(request.url.queryParameters.containsKey('scope'), isFalse);
-        return response({
-          'error_code': 'manual_linking_disabled',
-          'msg': 'Manual linking is disabled',
-        }, 422);
-      };
+    test(
+      '$provider linking sends the provider without Kakao scope override',
+      () async {
+        final auth = AuthFixture();
+        addTearDown(auth.dispose);
+        await auth.signIn();
+        auth.route = (request) async {
+          expect(request.url.path, '/auth/v1/user/identities/authorize');
+          expect(request.headers['authorization'], startsWith('Bearer '));
+          expect(request.url.queryParameters['provider'], provider);
+          expect(request.url.queryParameters.containsKey('scope'), isFalse);
+          return response({
+            'error_code': 'manual_linking_disabled',
+            'msg': 'Manual linking is disabled',
+          }, 422);
+        };
 
-      await expectLater(
-        auth.repository.openSocial(provider, link: true),
-        throwsA(
-          isA<SocialAuthFailure>().having(
-            (failure) => failure.message,
-            'message',
-            '현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.',
+        await expectLater(
+          auth.repository.openSocial(provider, link: true),
+          throwsA(
+            isA<SocialAuthFailure>().having(
+              (failure) => failure.message,
+              'message',
+              '현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.',
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 
   for (final link in [false, true]) {

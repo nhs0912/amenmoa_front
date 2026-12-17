@@ -190,7 +190,12 @@ class _SocialButtonsState extends State<SocialButtons>
 
   static const _enabledProviders = {'google', 'kakao', 'custom:line'};
 
-  static ({Color background, Color foreground, BorderSide? side, String loginLabel})
+  static ({
+    Color background,
+    Color foreground,
+    BorderSide? side,
+    String loginLabel,
+  })
   _styleFor(String id) => switch (id) {
     'google' => (
       background: Colors.white,
