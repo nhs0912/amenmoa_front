@@ -586,9 +586,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     unawaited(
       showModalBottomSheet<void>(
         context: context,
-        backgroundColor: const Color(0xFFFAF8F3),
+        backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         isScrollControlled: true,
         useSafeArea: true,

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
@@ -8,9 +10,16 @@ import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_member_page.dart';
 import 'feed_presentation.dart';
 import 'feed_text_input.dart';
-import 'prayer_participants_page.dart';
-import 'prayer_feed.dart';
 import 'mention_suggestions.dart';
+import 'prayer_feed.dart';
+import 'prayer_participants_page.dart';
+
+const _igTextPrimary = Color(0xFF111111);
+const _igTextSecondary = Color(0xFF737373);
+const _igDivider = Color(0xFFEFEFEF);
+const _igBorder = Color(0xFFDBDBDB);
+const _igHeartRed = Color(0xFFFF3040);
+const _igDangerRed = Color(0xFFED4956);
 
 class FeedCommentsPage extends StatefulWidget {
   const FeedCommentsPage({
@@ -47,22 +56,36 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
   ({String body, String? parentId, String requestId})? _lastSubmission;
   bool _loading = true;
   bool _saving = false;
+  bool _hasDraft = false;
   String? _deleting;
   final _heartUpdates = <String>{};
+  final _expandedReplyParents = <String>{};
 
   bool get _busy => _loading || _saving || _deleting != null;
 
   @override
   void initState() {
     super.initState();
+    _body.addListener(_onDraftChanged);
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    _body.removeListener(_onDraftChanged);
     _body.dispose();
     _bodyFocus.dispose();
     super.dispose();
+  }
+
+  void _onDraftChanged() {
+    final trimmed = _body.text.trim();
+    final hasDraft =
+        trimmed.isNotEmpty &&
+        (_replyTo == null || trimmed != '@${_replyTo!.author}');
+    if (hasDraft != _hasDraft) {
+      setState(() => _hasDraft = hasDraft);
+    }
   }
 
   String _message(Object error, String fallback) =>
@@ -79,8 +102,18 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
         before: more ? _before : null,
       );
       if (!mounted) return;
+      final nextComments = more ? [..._comments, ...page.items] : page.items;
+      final highlightedId = widget.highlightedCommentId;
+      if (highlightedId != null) {
+        for (final item in nextComments) {
+          if (item.id == highlightedId && item.parentId != null) {
+            _expandedReplyParents.add(item.parentId!);
+            break;
+          }
+        }
+      }
       setState(() {
-        _comments = more ? [..._comments, ...page.items] : page.items;
+        _comments = nextComments;
         _before = page.nextBefore;
       });
     } on Object catch (error) {
@@ -98,7 +131,9 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       setState(() => _error = '댓글을 입력해 주세요.');
       return;
     }
-    final parentId = _replyTo?.id;
+    final parentId = _replyTo == null
+        ? null
+        : (_replyTo!.parentId ?? _replyTo!.id);
     final previous = _lastSubmission;
     final requestId =
         previous != null &&
@@ -121,10 +156,20 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       );
       if (!_comments.any((item) => item.id == comment.id)) {
         onChanged(1);
-        if (mounted) setState(() => _comments = [comment, ..._comments]);
+        if (mounted) {
+          setState(() {
+            _comments = [comment, ..._comments];
+            if (comment.parentId != null) {
+              _expandedReplyParents.add(comment.parentId!);
+            }
+          });
+        }
       }
       if (mounted) {
-        setState(() => _replyTo = null);
+        setState(() {
+          _replyTo = null;
+          _hasDraft = false;
+        });
         _lastSubmission = null;
         _body.clear();
         FocusScope.of(context).unfocus();
@@ -149,7 +194,27 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       text: '$prefix$draft',
       selection: TextSelection.collapsed(offset: prefix.length + draft.length),
     );
+    _onDraftChanged();
     if (comment != null) _bodyFocus.requestFocus();
+  }
+
+  Future<void> _shareComment(FeedComment comment) async {
+    final displayName = widget.nameDisplay.format(
+      comment.author,
+      comment.authorName,
+    );
+    final text = '$displayName: ${comment.body}';
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: const UiText('댓글을 복사했어요.'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _remove(FeedComment comment) async {
@@ -163,6 +228,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
             child: const UiText('취소'),
           ),
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: _igDangerRed),
             onPressed: () => Navigator.pop(context, true),
             child: const UiText('삭제'),
           ),
@@ -188,6 +254,57 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       }
     } finally {
       if (mounted) setState(() => _deleting = null);
+    }
+  }
+
+  Future<void> _showCommentActions(
+    FeedComment comment,
+    BuildContext itemContext,
+  ) async {
+    if (_busy) return;
+    unawaited(HapticFeedback.mediumImpact());
+    Rect? anchorRect;
+    final renderObject = itemContext.findRenderObject();
+    if (renderObject is RenderBox && renderObject.hasSize) {
+      final topLeft = renderObject.localToGlobal(Offset.zero);
+      anchorRect = topLeft & renderObject.size;
+    }
+
+    final action = await showGeneralDialog<_CommentMenuAction>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: AppCopy.text(context, '닫기'),
+      barrierColor: Colors.black.withValues(alpha: 0.28),
+      transitionDuration: const Duration(milliseconds: 170),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) =>
+          _CommentActionOverlay(
+            comment: comment,
+            anchorRect: anchorRect,
+            repository: widget.repository,
+            nameDisplay: widget.nameDisplay,
+          ),
+      transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _CommentMenuAction.share:
+        await _shareComment(comment);
+      case _CommentMenuAction.delete:
+        await _remove(comment);
     }
   }
 
@@ -234,211 +351,274 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       ),
     );
     final highlighted = comment.id == widget.highlightedCommentId;
-    return Container(
-      key: ValueKey(comment.id),
-      margin: const EdgeInsets.only(bottom: 2),
-      decoration: highlighted
-          ? BoxDecoration(
-              color: const Color(0xFFEAF2E5),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFCCE0C1)),
-            )
-          : null,
-      padding: EdgeInsets.fromLTRB(isReply ? 6 : 8, 12, 4, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FeedAvatar(
-            repository: widget.repository,
-            memberId: id,
-            version: comment.authorAvatarVersion,
-            onTap: id == null ? null : openMember,
-            size: isReply ? 28 : 34,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+    final showReplyToSubtitle =
+        comment.parentAuthor != null &&
+        !comment.body.trimLeft().startsWith('@${comment.parentAuthor}');
+
+    return Builder(
+      builder: (itemContext) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPress: _busy
+            ? null
+            : () => _showCommentActions(comment, itemContext),
+        onSecondaryTap: _busy
+            ? null
+            : () => _showCommentActions(comment, itemContext),
+        child: Container(
+          key: ValueKey(comment.id),
+          margin: highlighted
+              ? EdgeInsets.fromLTRB(isReply ? 50 : 10, 2, 10, 2)
+              : EdgeInsets.zero,
+          decoration: highlighted
+              ? BoxDecoration(
+                  color: const Color(0xFFF2F6F3),
+                  borderRadius: BorderRadius.circular(14),
+                )
+              : null,
+          padding: highlighted
+              ? const EdgeInsets.fromLTRB(10, 10, 8, 8)
+              : EdgeInsets.fromLTRB(isReply ? 58 : 16, 10, 10, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: FeedAvatar(
+                  repository: widget.repository,
+                  memberId: id,
+                  version: comment.authorAvatarVersion,
+                  onTap: id == null ? null : openMember,
+                  size: isReply ? 26 : 34,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(6),
-                      onTap: id == null ? null : openMember,
-                      child: Text(
-                        comment.mine
-                            ? AppCopy.text(context, '{name} · 나', {
-                                'name': name,
-                              })
-                            : name,
-                        style: const TextStyle(
-                          color: Color(0xFF162820),
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          height: 1.25,
-                          letterSpacing: -0.15,
-                        ),
-                      ),
-                    ),
-                    if (isAuthor)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEAF2E5),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          child: UiText(
-                            '작성자',
-                            style: TextStyle(
-                              color: forest,
-                              fontSize: 11,
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        InkWell(
+                          borderRadius: BorderRadius.circular(4),
+                          onTap: id == null ? null : openMember,
+                          child: Text(
+                            name,
+                            style: const TextStyle(
+                              color: _igTextPrimary,
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
+                              height: 1.25,
+                              letterSpacing: -0.15,
                             ),
                           ),
                         ),
+                        _CompactTimestamp(comment.createdAt),
+                        if (isAuthor) ...[
+                          const Text(
+                            '·',
+                            style: TextStyle(
+                              color: _igTextSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const UiText(
+                            '작성자',
+                            style: TextStyle(
+                              color: _igTextSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ] else if (comment.mine) ...[
+                          const Text(
+                            '·',
+                            style: TextStyle(
+                              color: _igTextSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const UiText(
+                            '나',
+                            style: TextStyle(
+                              color: _igTextSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (showReplyToSubtitle)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text.rich(
+                          replyMention(
+                            context,
+                            '{mention}에게 답글',
+                            comment.parentAuthor!,
+                          ),
+                          style: const TextStyle(
+                            color: _igTextSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
-                    FeedTimestamp(comment.createdAt),
-                  ],
-                ),
-                if (comment.parentAuthor case final author?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text.rich(
-                      replyMention(context, '{mention}에게 답글', author),
+                    const SizedBox(height: 3),
+                    MentionText(
+                      comment.body,
                       style: const TextStyle(
-                        color: Color(0xFF5D7066),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
+                        color: _igTextPrimary,
+                        fontSize: 14,
+                        height: 1.42,
+                        letterSpacing: -0.1,
+                      ),
+                      onTapMention: (userName) => openMentionProfile(
+                        context,
+                        repository: widget.repository,
+                        userName: userName,
+                        store: widget.store,
+                        nameDisplay: widget.nameDisplay,
+                        onFollowChanged: widget.onFollowChanged,
                       ),
                     ),
-                  ),
-                const SizedBox(height: 5),
-                MentionText(
-                  comment.body,
-                  style: const TextStyle(
-                    color: Color(0xFF25372E),
-                    fontSize: 15,
-                    height: 1.58,
-                    letterSpacing: -0.1,
-                  ),
-                  onTapMention: (userName) => openMentionProfile(
-                    context,
-                    repository: widget.repository,
-                    userName: userName,
-                    store: widget.store,
-                    nameDisplay: widget.nameDisplay,
-                    onFollowChanged: widget.onFollowChanged,
-                  ),
-                ),
-                if ((widget.topic.commentsEnabled &&
-                        comment.parentId == null) ||
-                    comment.mine)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Wrap(
-                      spacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (widget.topic.commentsEnabled &&
-                            comment.parentId == null)
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF53665C),
-                              minimumSize: const Size(0, 32),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 4,
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 12.5,
+                    if (widget.topic.commentsEnabled)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(4),
+                          onTap: _busy ? null : () => _setReply(comment),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: 3,
+                              horizontal: 2,
+                            ),
+                            child: UiText(
+                              '답글 달기',
+                              style: TextStyle(
+                                color: _igTextSecondary,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            onPressed: _busy ? null : () => _setReply(comment),
-                            child: const UiText('답글 달기'),
                           ),
-                        if (comment.mine)
-                          IconButton(
-                            tooltip: AppCopy.text(context, '댓글 삭제'),
-                            color: const Color(0xFF7B8C83),
-                            constraints: const BoxConstraints.tightFor(
-                              width: 34,
-                              height: 32,
-                            ),
-                            padding: EdgeInsets.zero,
-                            onPressed: _busy ? null : () => _remove(comment),
-                            icon: const Icon(Icons.delete_outline, size: 18),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: AppCopy.text(
-                  context,
-                  comment.hearted ? '댓글 하트 취소' : '댓글 하트',
-                ),
-                constraints: const BoxConstraints.tightFor(
-                  width: 36,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                onPressed:
-                    _heartUpdates.contains(comment.id) ||
-                        _deleting == comment.id
-                    ? null
-                    : () => _toggleHeart(comment),
-                color: comment.hearted
-                    ? const Color(0xFFD94452)
-                    : const Color(0xFF788A81),
-                icon: Icon(
-                  comment.hearted ? Icons.favorite : Icons.favorite_border,
-                  size: 19,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (comment.heartCount > 0)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: comment.hearted
-                        ? const Color(0xFFD94452)
-                        : const Color(0xFF53665C),
-                    minimumSize: const Size(32, 24),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: EdgeInsets.zero,
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: AppCopy.text(
+                        context,
+                        comment.hearted ? '댓글 하트 취소' : '댓글 하트',
+                      ),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 28,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed:
+                          _heartUpdates.contains(comment.id) ||
+                              _deleting == comment.id
+                          ? null
+                          : () => _toggleHeart(comment),
+                      color: comment.hearted ? _igHeartRed : _igTextSecondary,
+                      icon: Icon(
+                        comment.hearted
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        size: 16,
+                      ),
                     ),
-                  ),
-                  onPressed: () => showHeartMembers(
-                    context,
-                    topic: widget.topic,
-                    repository: widget.repository,
-                    commentId: comment.id,
-                    store: widget.store,
-                    onFollowChanged: widget.onFollowChanged,
-                    nameDisplay: widget.nameDisplay,
-                  ),
-                  child: Text('${comment.heartCount}'),
+                    if (comment.heartCount > 0)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(4),
+                        onTap: () => showHeartMembers(
+                          context,
+                          topic: widget.topic,
+                          repository: widget.repository,
+                          commentId: comment.id,
+                          store: widget.store,
+                          onFollowChanged: widget.onFollowChanged,
+                          nameDisplay: widget.nameDisplay,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          child: Text(
+                            '${comment.heartCount}',
+                            style: TextStyle(
+                              color: comment.hearted
+                                  ? _igHeartRed
+                                  : _igTextSecondary,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
-        ],
+        ),
       ),
     );
+  }
+
+  Widget _replyToggle({
+    required String label,
+    required VoidCallback onTap,
+    Map<String, Object> values = const {},
+  }) => Padding(
+    padding: const EdgeInsets.only(left: 60, top: 2, bottom: 8, right: 16),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 24, height: 1, color: const Color(0xFFD9D9D9)),
+              const SizedBox(width: 10),
+              UiText(
+                label,
+                values: values,
+                style: const TextStyle(
+                  color: _igTextSecondary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  FeedComment? get _myLatestComment {
+    for (final item in _comments) {
+      if (item.mine) return item;
+    }
+    return null;
   }
 
   @override
@@ -449,243 +629,249 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
             !_comments.any((item) => item.id == comment.parentId))
           comment,
     ];
-    return AnimatedPadding(
-      padding: EdgeInsets.only(
-        bottom: widget.onViewTopic == null
-            ? MediaQuery.viewInsetsOf(context).bottom
-            : 0,
-      ),
-      duration: const Duration(milliseconds: 160),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            if (widget.onViewTopic == null) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
-                child: Row(
-                  children: [
-                    const UiText(
-                      '댓글',
-                      style: TextStyle(
-                        color: Color(0xFF142820),
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
+    final myComment = _myLatestComment;
+
+    return ColoredBox(
+      color: Colors.white,
+      child: AnimatedPadding(
+        padding: EdgeInsets.only(
+          bottom: widget.onViewTopic == null
+              ? MediaQuery.viewInsetsOf(context).bottom
+              : 0,
+        ),
+        duration: const Duration(milliseconds: 160),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              if (widget.onViewTopic == null) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const UiText(
+                            '댓글',
+                            style: TextStyle(
+                              color: _igTextPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          if (_comments.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '${_comments.length}',
+                              style: const TextStyle(
+                                color: _igTextSecondary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ),
-                    if (_comments.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: _igDivider),
+              ],
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(top: 6, bottom: 16),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    if (widget.onViewTopic case final view?) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                        child: Material(
+                          color: const Color(0xFFFAFAFA),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: const BorderSide(color: _igDivider),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                MentionText(
+                                  widget.topic.title,
+                                  style: const TextStyle(
+                                    color: _igTextPrimary,
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.4,
+                                    letterSpacing: -0.25,
+                                  ),
+                                  onTapMention: (userName) =>
+                                      openMentionProfile(
+                                        context,
+                                        repository: widget.repository,
+                                        userName: userName,
+                                        store: widget.store,
+                                        nameDisplay: widget.nameDisplay,
+                                        onFollowChanged: widget.onFollowChanged,
+                                      ),
+                                ),
+                                if (widget.topic.body.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  MentionText(
+                                    widget.topic.body,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFF333333),
+                                      fontSize: 14,
+                                      height: 1.5,
+                                    ),
+                                    onTapMention: (userName) =>
+                                        openMentionProfile(
+                                          context,
+                                          repository: widget.repository,
+                                          userName: userName,
+                                          store: widget.store,
+                                          nameDisplay: widget.nameDisplay,
+                                          onFollowChanged:
+                                              widget.onFollowChanged,
+                                        ),
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                const Divider(height: 1, color: _igDivider),
+                                const SizedBox(height: 2),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: forest,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: const Size(0, 34),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    textStyle: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  onPressed: view,
+                                  icon: const Icon(
+                                    Icons.article_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const UiText('기도글 전체 보기'),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEAF2E5),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${_comments.length}',
-                          style: const TextStyle(
-                            color: forest,
-                            fontSize: 12.5,
+                      ),
+                      const Divider(height: 1, color: _igDivider),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: UiText(
+                          '댓글',
+                          style: TextStyle(
+                            color: _igTextPrimary,
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
                           ),
                         ),
                       ),
                     ],
+                    if (_loading && _comments.isEmpty)
+                      const LinearProgressIndicator(minHeight: 2),
+                    if (!_loading && _comments.isEmpty && _loadError == null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 48,
+                          horizontal: 24,
+                        ),
+                        child: Center(
+                          child: Text(
+                            AppCopy.text(context, '아직 댓글이 없어요.'),
+                            style: const TextStyle(
+                              color: _igTextSecondary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    for (final topLevel in topLevelComments) ...[
+                      if (topLevel.parentId == null) ...[
+                        _comment(topLevel),
+                        ..._buildRepliesSection(topLevel),
+                      ] else
+                        _comment(topLevel, isReply: true),
+                    ],
+                    if (_loadError case final error?) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: UiErrorText(error),
+                      ),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _load(more: _before != null),
+                        child: const UiText('댓글 다시 불러오기'),
+                      ),
+                    ] else if (_before != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: TextButton(
+                          onPressed: _busy ? null : () => _load(more: true),
+                          child: UiText(_loading ? '불러오는 중' : '이전 댓글 더 보기'),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: Color(0xFFEEEAE0)),
-            ],
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 10, 14, 16),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                children: [
-                  if (widget.onViewTopic case final view?) ...[
-                    Material(
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        side: const BorderSide(color: Color(0xFFE7E2D8)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            MentionText(
-                              widget.topic.title,
-                              style: const TextStyle(
-                                color: Color(0xFF12231B),
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                height: 1.4,
-                                letterSpacing: -0.3,
-                              ),
-                              onTapMention: (userName) => openMentionProfile(
-                                context,
-                                repository: widget.repository,
-                                userName: userName,
-                                store: widget.store,
-                                nameDisplay: widget.nameDisplay,
-                                onFollowChanged: widget.onFollowChanged,
-                              ),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: _igDivider)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_error case final error?)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                          child: UiErrorText(
+                            error,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                              fontSize: 12.5,
                             ),
-                            if (widget.topic.body.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              MentionText(
-                                widget.topic.body,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFF2B3C34),
-                                  fontSize: 14.5,
-                                  height: 1.6,
-                                ),
-                                onTapMention: (userName) => openMentionProfile(
-                                  context,
-                                  repository: widget.repository,
-                                  userName: userName,
-                                  store: widget.store,
-                                  nameDisplay: widget.nameDisplay,
-                                  onFollowChanged: widget.onFollowChanged,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 10),
-                            const Divider(height: 1, color: Color(0xFFF0ECE3)),
-                            const SizedBox(height: 4),
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                foregroundColor: forest,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 6,
-                                ),
-                                minimumSize: const Size(0, 36),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                textStyle: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              onPressed: view,
-                              icon: const Icon(
-                                Icons.article_outlined,
-                                size: 17,
-                              ),
-                              label: const UiText('기도글 전체 보기'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4),
-                      child: UiText(
-                        '댓글',
-                        style: TextStyle(
-                          color: Color(0xFF142820),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                  if (_loading && _comments.isEmpty)
-                    const LinearProgressIndicator(),
-                  if (!_loading && _comments.isEmpty && _loadError == null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 32,
-                        horizontal: 8,
-                      ),
-                      child: Center(
-                        child: Text(
-                          AppCopy.text(context, '아직 댓글이 없어요.'),
-                          style: const TextStyle(
-                            color: Color(0xFF6B7D73),
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                      ),
-                    ),
-                  for (
-                    var index = 0;
-                    index < topLevelComments.length;
-                    index++
-                  ) ...[
-                    if (index > 0)
-                      const Divider(height: 1, color: Color(0xFFF0ECE3)),
-                    if (topLevelComments[index].parentId == null) ...[
-                      _comment(topLevelComments[index]),
-                      for (final reply in _comments.reversed.where(
-                        (item) => item.parentId == topLevelComments[index].id,
-                      ))
-                        _reply(reply),
-                    ] else
-                      _reply(topLevelComments[index]),
-                  ],
-                  if (_loadError case final error?) ...[
-                    UiErrorText(error),
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _load(more: _before != null),
-                      child: const UiText('댓글 다시 불러오기'),
-                    ),
-                  ] else if (_before != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: TextButton(
-                        onPressed: _busy ? null : () => _load(more: true),
-                        child: UiText(_loading ? '불러오는 중' : '이전 댓글 더 보기'),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFE7E2D8))),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_error case final error?)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: UiErrorText(
-                          error,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                      if (!widget.topic.commentsEnabled)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 4,
                           ),
-                        ),
-                      ),
-                    if (!widget.topic.commentsEnabled)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: UiText(
-                          '댓글이 꺼져 있어요.',
-                          style: TextStyle(color: Color(0xFF6B7D73)),
-                        ),
-                      )
-                    else ...[
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
+                          child: UiText(
+                            '댓글이 꺼져 있어요.',
+                            style: TextStyle(
+                              color: _igTextSecondary,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        )
+                      else ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
                             for (final emoji in const [
                               '🙏',
@@ -695,180 +881,503 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                               '🕊️',
                               '✨',
                             ])
-                              TextButton(
-                                onPressed: _busy
+                              InkWell(
+                                borderRadius: BorderRadius.circular(18),
+                                onTap: _busy
                                     ? null
                                     : () => insertFeedText(
                                         _body,
                                         _bodyFocus,
                                         emoji,
                                       ),
-                                style: TextButton.styleFrom(
+                                child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
+                                    horizontal: 8,
+                                    vertical: 5,
                                   ),
-                                  minimumSize: const Size(40, 36),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: Text(
-                                  emoji,
-                                  style: const TextStyle(fontSize: 20),
+                                  child: Text(
+                                    emoji,
+                                    style: const TextStyle(fontSize: 22),
+                                  ),
                                 ),
                               ),
                           ],
                         ),
-                      ),
-                      if (_replyTo case final parent?)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4, bottom: 6),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF2F6EE),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFFD8E5D0),
-                              ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                left: 12,
-                                right: 2,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text.rich(
-                                      replyMention(
-                                        context,
-                                        '{mention}에게 답글 작성 중',
-                                        parent.author,
-                                      ),
-                                      style: const TextStyle(
-                                        color: forest,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: AppCopy.text(context, '답글 취소'),
-                                    color: forest,
-                                    constraints: const BoxConstraints.tightFor(
-                                      width: 34,
-                                      height: 34,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _setReply(null),
-                                    icon: const Icon(Icons.close, size: 18),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        MentionSuggestions(
+                          controller: _body,
+                          focusNode: _bodyFocus,
+                          repository: widget.repository,
                         ),
-                      MentionSuggestions(
-                        controller: _body,
-                        focusNode: _bodyFocus,
-                        repository: widget.repository,
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _body,
-                              focusNode: _bodyFocus,
-                              magnifierConfiguration:
-                                  TextMagnifierConfiguration.disabled,
-                              decoration: InputDecoration(
-                                hintText: AppCopy.text(context, '댓글 쓰기'),
-                                hintStyle: const TextStyle(
-                                  color: Color(0xFF7B8C83),
-                                  fontSize: 14.5,
-                                ),
-                                filled: true,
-                                fillColor: const Color(0xFFF6F4EE),
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 11,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFFE3DDD0),
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFFE3DDD0),
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                  borderSide: const BorderSide(
-                                    color: forest,
-                                    width: 1.4,
-                                  ),
-                                ),
-                                counterText: '',
-                              ),
-                              enabled: !_saving,
-                              maxLength: 1000,
-                              minLines: 1,
-                              maxLines: 3,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          FeedEmojiButton(
-                            controller: _body,
-                            focusNode: _bodyFocus,
-                            enabled: !_saving,
-                          ),
-                          const SizedBox(width: 4),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: forest,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(0, 40),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 9,
-                              ),
-                              shape: const StadiumBorder(),
-                              textStyle: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
+                        const SizedBox(height: 6),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: FeedAvatar(
+                                repository: widget.repository,
+                                memberId: myComment?.authorId,
+                                version: myComment?.authorAvatarVersion,
+                                size: 34,
                               ),
                             ),
-                            onPressed: _busy ? null : _submit,
-                            child: UiText(_saving ? '저장 중' : '댓글 올리기'),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Container(
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(22),
+                                  border: Border.all(color: _igBorder),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (_replyTo case final parent?)
+                                      ColoredBox(
+                                        color: const Color(0xFFF2F2F2),
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            14,
+                                            6,
+                                            6,
+                                            6,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text.rich(
+                                                  replyMention(
+                                                    context,
+                                                    '{mention}에게 답글 작성 중',
+                                                    parent.author,
+                                                  ),
+                                                  style: const TextStyle(
+                                                    color: _igTextSecondary,
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: AppCopy.text(
+                                                  context,
+                                                  '답글 취소',
+                                                ),
+                                                color: _igTextSecondary,
+                                                constraints:
+                                                    const BoxConstraints.tightFor(
+                                                      width: 28,
+                                                      height: 28,
+                                                    ),
+                                                padding: EdgeInsets.zero,
+                                                onPressed: _busy
+                                                    ? null
+                                                    : () => _setReply(null),
+                                                icon: const Icon(
+                                                  Icons.close,
+                                                  size: 16,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Expanded(
+                                          child: TextField(
+                                            controller: _body,
+                                            focusNode: _bodyFocus,
+                                            magnifierConfiguration:
+                                                TextMagnifierConfiguration
+                                                    .disabled,
+                                            style: const TextStyle(
+                                              color: _igTextPrimary,
+                                              fontSize: 14,
+                                            ),
+                                            decoration: InputDecoration(
+                                              hintText: AppCopy.text(
+                                                context,
+                                                '댓글 쓰기',
+                                              ),
+                                              hintStyle: const TextStyle(
+                                                color: _igTextSecondary,
+                                                fontSize: 14,
+                                              ),
+                                              filled: false,
+                                              isDense: true,
+                                              contentPadding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    14,
+                                                    11,
+                                                    6,
+                                                    11,
+                                                  ),
+                                              border: InputBorder.none,
+                                              enabledBorder: InputBorder.none,
+                                              focusedBorder: InputBorder.none,
+                                              counterText: '',
+                                            ),
+                                            enabled: !_saving,
+                                            maxLength: 1000,
+                                            minLines: 1,
+                                            maxLines: 3,
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 3,
+                                          ),
+                                          child: FeedEmojiButton(
+                                            controller: _body,
+                                            focusNode: _bodyFocus,
+                                            enabled: !_saving,
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            0,
+                                            4,
+                                            5,
+                                            4,
+                                          ),
+                                          child: Tooltip(
+                                            message: AppCopy.text(
+                                              context,
+                                              _saving ? '저장 중' : '댓글 올리기',
+                                            ),
+                                            child: Material(
+                                              color: _hasDraft && !_busy
+                                                  ? forest
+                                                  : const Color(0xFFD9DFDC),
+                                              shape: const StadiumBorder(),
+                                              child: InkWell(
+                                                customBorder:
+                                                    const StadiumBorder(),
+                                                onTap: _busy ? null : _submit,
+                                                child: SizedBox(
+                                                  width: 34,
+                                                  height: 32,
+                                                  child: Center(
+                                                    child: _saving
+                                                        ? const SizedBox.square(
+                                                            dimension: 14,
+                                                            child:
+                                                                CircularProgressIndicator(
+                                                                  strokeWidth:
+                                                                      2,
+                                                                  color: Colors
+                                                                      .white,
+                                                                ),
+                                                          )
+                                                        : const Icon(
+                                                            Icons
+                                                                .arrow_upward_rounded,
+                                                            color: Colors.white,
+                                                            size: 18,
+                                                          ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _reply(FeedComment comment) => Container(
-    margin: const EdgeInsets.only(left: 26),
-    decoration: const BoxDecoration(
-      border: Border(left: BorderSide(color: Color(0xFFE4DFD4), width: 2)),
+  List<Widget> _buildRepliesSection(FeedComment parent) {
+    final replies = _comments.reversed
+        .where((item) => item.parentId == parent.id)
+        .toList();
+    if (replies.isEmpty) return const [];
+    final expanded = _expandedReplyParents.contains(parent.id);
+    if (!expanded) {
+      return [
+        _replyToggle(
+          label: '답글 {count}개 보기',
+          values: {'count': replies.length},
+          onTap: () => setState(() => _expandedReplyParents.add(parent.id)),
+        ),
+      ];
+    }
+    return [
+      for (final reply in replies) _comment(reply, isReply: true),
+      _replyToggle(
+        label: '답글 숨기기',
+        onTap: () => setState(() => _expandedReplyParents.remove(parent.id)),
+      ),
+    ];
+  }
+}
+
+enum _CommentMenuAction { share, delete }
+
+class _CommentActionOverlay extends StatelessWidget {
+  const _CommentActionOverlay({
+    required this.comment,
+    required this.anchorRect,
+    required this.repository,
+    required this.nameDisplay,
+  });
+
+  final FeedComment comment;
+  final Rect? anchorRect;
+  final PrayerFeedRepository repository;
+  final FeedNameDisplay nameDisplay;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final screen = media.size;
+    final padding = media.padding;
+    final name = nameDisplay.format(comment.author, comment.authorName);
+
+    final menuHeight = comment.mine ? 106.0 : 54.0;
+    final estimatedCardHeight = (anchorRect?.height ?? 84.0).clamp(64.0, 180.0);
+    final totalHeight = estimatedCardHeight + 10 + menuHeight;
+
+    final rawTop = anchorRect?.top ?? (screen.height - totalHeight) / 2;
+    final minTop = padding.top + 16;
+    final maxTop = (screen.height - padding.bottom - totalHeight - 16).clamp(
+      minTop,
+      screen.height,
+    );
+    final cardTop = rawTop.clamp(minTop, maxTop);
+    final horizontalMargin = screen.width > 640
+        ? (screen.width - 560) / 2
+        : 16.0;
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+          Positioned(
+            top: cardTop,
+            left: horizontalMargin,
+            right: horizontalMargin,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.14),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FeedAvatar(
+                        repository: repository,
+                        memberId: comment.authorId,
+                        version: comment.authorAvatarVersion,
+                        size: 34,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    name,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: _igTextPrimary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  localizedFeedTime(
+                                    context,
+                                    comment.createdAt.toLocal(),
+                                  ),
+                                  style: const TextStyle(
+                                    color: _igTextSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              comment.body,
+                              maxLines: 4,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _igTextPrimary,
+                                fontSize: 14,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: 224,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.14),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CommentMenuRow(
+                        icon: Icons.send_outlined,
+                        label: '공유',
+                        color: _igTextPrimary,
+                        onTap: () =>
+                            Navigator.of(context).pop(_CommentMenuAction.share),
+                      ),
+                      if (comment.mine) ...[
+                        const Divider(height: 1, color: _igDivider),
+                        _CommentMenuRow(
+                          icon: Icons.delete_outline,
+                          label: '삭제',
+                          color: _igDangerRed,
+                          onTap: () =>
+                              Navigator.of(context)
+                                  .pop(_CommentMenuAction.delete),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CommentMenuRow extends StatelessWidget {
+  const _CommentMenuRow({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 14),
+          Expanded(
+            child: UiText(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 15.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
-    padding: const EdgeInsets.only(left: 10),
-    child: _comment(comment, isReply: true),
   );
+}
+
+class _CompactTimestamp extends StatefulWidget {
+  const _CompactTimestamp(this.date);
+
+  final DateTime date;
+
+  @override
+  State<_CompactTimestamp> createState() => _CompactTimestampState();
+}
+
+class _CompactTimestampState extends State<_CompactTimestamp> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = widget.date.toLocal();
+    final minutes = date.minute.toString().padLeft(2, '0');
+    final hours = date.hour.toString().padLeft(2, '0');
+    return GestureDetector(
+      onTap: () => setState(() => _expanded = !_expanded),
+      child: Text(
+        _expanded
+            ? (!AppCopy.isKorean(context)
+                  ? '${MaterialLocalizations.of(context).formatMediumDate(date)} $hours:$minutes'
+                  : '${date.year}년 ${date.month}월 ${date.day}일 $hours:$minutes')
+            : localizedFeedTime(context, date),
+        style: const TextStyle(
+          color: _igTextSecondary,
+          fontSize: 12,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+    );
+  }
 }

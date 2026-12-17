@@ -1230,4 +1230,8 @@ const englishCopy = <String, String>{
   "기도 제목 크게": "Increase prayer title size",
   "기도 내용 작게": "Decrease prayer content size",
   "기도 내용 크게": "Increase prayer content size",
+  "공유": "Share",
+  "댓글을 복사했어요.": "Comment copied.",
+  "답글 {count}개 보기": "View {count} replies",
+  "답글 숨기기": "Hide replies",
 };
