@@ -211,6 +211,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           TextFormField(
             controller: _title,
             focusNode: _titleFocus,
+            magnifierConfiguration: TextMagnifierConfiguration.disabled,
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '기도제목'),
               suffixIcon: FeedEmojiButton(
@@ -233,6 +234,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           TextFormField(
             controller: _body,
             focusNode: _bodyFocus,
+            magnifierConfiguration: TextMagnifierConfiguration.disabled,
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '내용 (선택)'),
               suffixIcon: FeedEmojiButton(
@@ -254,6 +256,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           TextFormField(
             controller: _tags,
             focusNode: _tagsFocus,
+            magnifierConfiguration: TextMagnifierConfiguration.disabled,
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '태그 (선택)'),
               helperText: AppCopy.text(

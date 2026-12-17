@@ -205,6 +205,8 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                   children: [
                                     const UiText('함께할 기도', style: _label),
                                     TextFormField(
+                                      magnifierConfiguration:
+                                          TextMagnifierConfiguration.disabled,
                                       decoration: inputDecoration.copyWith(
                                         hintText: '기도 제목을 적어주세요',
                                       ),
@@ -238,6 +240,8 @@ class _PrayerTopicFormState extends State<PrayerTopicForm> {
                                     ),
                                     const UiText('함께할 기도 내용', style: _label),
                                     TextFormField(
+                                      magnifierConfiguration:
+                                          TextMagnifierConfiguration.disabled,
                                       decoration: inputDecoration.copyWith(
                                         hintText: '함께 기도하고 싶은 마음을 나눠주세요.',
                                       ),

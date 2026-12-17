@@ -470,9 +470,9 @@ class _PasswordChecklist extends StatelessWidget {
         : const Color(0xFFAF3B32);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
       decoration: BoxDecoration(
-        color: complete ? const Color(0xFFEDF6EE) : const Color(0xFFFFFEFB),
+        color: complete ? const Color(0xFFEDF6EE) : const Color(0xFFFAF9F4),
         border: Border.all(
           color: complete ? const Color(0xFFBBDAC7) : const Color(0xFFE3E2D9),
         ),
@@ -480,25 +480,41 @@ class _PasswordChecklist extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
+        spacing: 8,
         children: [
           Row(
-            spacing: 8,
+            spacing: 6,
             children: [
+              Icon(
+                complete
+                    ? Icons.verified_user_outlined
+                    : Icons.lock_outline_rounded,
+                size: 15,
+                color: complete ? green : AppTheme.seedColor,
+              ),
               Expanded(
                 child: UiText(
                   complete ? '비밀번호 조건을 모두 충족했어요' : '비밀번호 조건',
-                  style: theme.textTheme.labelLarge?.copyWith(
+                  style: theme.textTheme.labelMedium?.copyWith(
                     color: AppTheme.seedColor,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              Text(
-                '$count / ${rules.length}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: green,
-                  fontWeight: FontWeight.w700,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: complete
+                      ? const Color(0xFFD9EEDF)
+                      : const Color(0xFFEFECE3),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count / ${rules.length}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: complete ? green : const Color(0xFF3E4E46),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -510,7 +526,7 @@ class _PasswordChecklist extends StatelessWidget {
                 Expanded(
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
-                    height: 4,
+                    height: 3.5,
                     decoration: BoxDecoration(
                       color: i < count ? green : const Color(0xFFE5E9E3),
                       borderRadius: BorderRadius.circular(4),
@@ -519,46 +535,57 @@ class _PasswordChecklist extends StatelessWidget {
                 ),
             ],
           ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final twoColumns =
-                  width >= MediaQuery.textScalerOf(context).scale(268);
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final rule in rules.entries)
-                    SizedBox(
-                      width: twoColumns ? (width - 8) / 2 : width,
-                      child: Semantics(
-                        checked: rule.value,
-                        child: Row(
-                          spacing: 6,
-                          children: [
-                            Icon(
-                              rule.value
-                                  ? Icons.check_circle_rounded
-                                  : Icons.radio_button_unchecked_rounded,
-                              size: 16,
-                              color: rule.value ? green : pending,
-                            ),
-                            Flexible(
-                              child: UiText(
-                                rule.key,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: rule.value ? green : pending,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final rule in rules.entries)
+                Semantics(
+                  checked: rule.value,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
                     ),
-                ],
-              );
-            },
+                    decoration: BoxDecoration(
+                      color: rule.value
+                          ? const Color(0xFFE6F4EC)
+                          : password.isEmpty
+                          ? const Color(0xFFF2F1EB)
+                          : const Color(0xFFFDF0EF),
+                      border: Border.all(
+                        color: rule.value
+                            ? const Color(0xFFB7DEC8)
+                            : password.isEmpty
+                            ? const Color(0xFFE3E2D9)
+                            : const Color(0xFFF0C9C6),
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        Icon(
+                          rule.value
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 13,
+                          color: rule.value ? green : pending,
+                        ),
+                        UiText(
+                          rule.key,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: rule.value ? green : pending,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -852,11 +879,17 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
             ),
             _buildEmailAvailabilityStatus(),
             if (!_pending) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _password,
+                builder: (context, value, _) => _PasswordChecklist(value.text),
+              ),
+              const SizedBox(height: 10),
               TextFormField(
                 key: const ValueKey('email-signup-password'),
                 controller: _password,
                 focusNode: _passwordFocus,
+                magnifierConfiguration: TextMagnifierConfiguration.disabled,
                 enabled: !_busy,
                 obscureText: _obscurePassword,
                 autofillHints: kIsWeb
@@ -891,13 +924,8 @@ class _EmailSignUpPageState extends State<EmailSignUpPage> {
                   }
                   return _passwordRules(value).values.every((met) => met)
                       ? null
-                      : AppCopy.text(context, '아래 조건을 모두 충족해 주세요.');
+                      : AppCopy.text(context, '비밀번호 조건을 모두 충족해 주세요.');
                 },
-              ),
-              const SizedBox(height: 8),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _password,
-                builder: (context, value, _) => _PasswordChecklist(value.text),
               ),
               const SizedBox(height: 16),
               TextFormField(

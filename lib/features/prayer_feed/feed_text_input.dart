@@ -1,6 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/localization/app_language.dart';
+
+const mentionHighlightColor = Color(0xFF146746);
 
 final _mention = RegExp(
   r'(?:^|[^\p{L}\p{M}\p{N}_.@-])(@[\p{L}\p{M}\p{N}_.-]+)',
@@ -19,13 +22,93 @@ List<TextSpan> mentionSpans(String text) {
     spans.add(
       TextSpan(
         text: mention,
-        style: const TextStyle(fontWeight: FontWeight.w800),
+        style: const TextStyle(
+          color: mentionHighlightColor,
+          fontWeight: FontWeight.w800,
+        ),
       ),
     );
     offset = match.end;
   }
   if (offset < text.length) spans.add(TextSpan(text: text.substring(offset)));
   return spans;
+}
+
+class MentionText extends StatefulWidget {
+  const MentionText(
+    this.text, {
+    super.key,
+    this.style,
+    this.maxLines,
+    this.overflow,
+    this.onTapMention,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final ValueChanged<String>? onTapMention;
+
+  @override
+  State<MentionText> createState() => _MentionTextState();
+}
+
+class _MentionTextState extends State<MentionText> {
+  final List<TapGestureRecognizer> _recognizers = [];
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  void _disposeRecognizers() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _disposeRecognizers();
+    final spans = <TextSpan>[];
+    var offset = 0;
+    for (final match in _mention.allMatches(widget.text)) {
+      final mention = match.group(1)!;
+      final start = match.end - mention.length;
+      if (offset < start) {
+        spans.add(TextSpan(text: widget.text.substring(offset, start)));
+      }
+      final userName = mention.substring(1);
+      TapGestureRecognizer? recognizer;
+      if (widget.onTapMention != null) {
+        recognizer = TapGestureRecognizer()
+          ..onTap = () => widget.onTapMention!(userName);
+        _recognizers.add(recognizer);
+      }
+      spans.add(
+        TextSpan(
+          text: mention,
+          style: const TextStyle(
+            color: mentionHighlightColor,
+            fontWeight: FontWeight.w800,
+          ),
+          recognizer: recognizer,
+        ),
+      );
+      offset = match.end;
+    }
+    if (offset < widget.text.length) {
+      spans.add(TextSpan(text: widget.text.substring(offset)));
+    }
+    return Text.rich(
+      TextSpan(style: widget.style, children: spans),
+      maxLines: widget.maxLines,
+      overflow: widget.overflow,
+    );
+  }
 }
 
 TextSpan replyMention(BuildContext context, String copy, String userName) {
@@ -35,7 +118,10 @@ TextSpan replyMention(BuildContext context, String copy, String userName) {
       TextSpan(text: parts.first),
       TextSpan(
         text: '@$userName',
-        style: const TextStyle(fontWeight: FontWeight.w800),
+        style: const TextStyle(
+          color: mentionHighlightColor,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       TextSpan(text: parts.last),
     ],

@@ -10,6 +10,7 @@ import 'community_picker.dart';
 import 'feed_comments_page.dart';
 import 'feed_member_page.dart';
 import 'feed_presentation.dart';
+import 'feed_text_input.dart';
 import 'group_announcements.dart';
 import 'prayer_participants_page.dart';
 import 'prayer_feed.dart';
@@ -2002,7 +2003,7 @@ class _TopicCard extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Expanded(
-                                  child: Text(
+                                  child: MentionText(
                                     topic.title,
                                     style: const TextStyle(
                                       color: Color(0xFF12231B),
@@ -2011,6 +2012,13 @@ class _TopicCard extends StatelessWidget {
                                       height: 1.42,
                                       letterSpacing: -0.35,
                                     ),
+                                    onTapMention: (userName) =>
+                                        openMentionProfile(
+                                          context,
+                                          repository: repository,
+                                          userName: userName,
+                                          store: store,
+                                        ),
                                   ),
                                 ),
                                 const Padding(
@@ -2025,7 +2033,7 @@ class _TopicCard extends StatelessWidget {
                             ),
                             if (topic.body.isNotEmpty) ...[
                               const SizedBox(height: 8),
-                              Text(
+                              MentionText(
                                 topic.body,
                                 maxLines: largeText ? 5 : 4,
                                 overflow: TextOverflow.ellipsis,
@@ -2034,6 +2042,12 @@ class _TopicCard extends StatelessWidget {
                                   fontSize: 15.5,
                                   height: 1.68,
                                   letterSpacing: -0.1,
+                                ),
+                                onTapMention: (userName) => openMentionProfile(
+                                  context,
+                                  repository: repository,
+                                  userName: userName,
+                                  store: store,
                                 ),
                               ),
                             ],
@@ -2051,7 +2065,7 @@ class _TopicCard extends StatelessWidget {
                         children: [
                           const Divider(height: 1, color: Color(0xFFF0ECE3)),
                           const SizedBox(height: 16),
-                          Text(
+                          MentionText(
                             topic.title,
                             style: const TextStyle(
                               color: Color(0xFF12231B),
@@ -2060,16 +2074,28 @@ class _TopicCard extends StatelessWidget {
                               height: 1.4,
                               letterSpacing: -0.35,
                             ),
+                            onTapMention: (userName) => openMentionProfile(
+                              context,
+                              repository: repository,
+                              userName: userName,
+                              store: store,
+                            ),
                           ),
                           if (topic.body.isNotEmpty) ...[
                             const SizedBox(height: 12),
-                            SelectableText(
+                            MentionText(
                               topic.body,
                               style: const TextStyle(
                                 color: Color(0xFF25372E),
                                 fontSize: 16,
                                 height: 1.78,
                                 letterSpacing: -0.1,
+                              ),
+                              onTapMention: (userName) => openMentionProfile(
+                                context,
+                                repository: repository,
+                                userName: userName,
+                                store: store,
                               ),
                             ),
                           ],

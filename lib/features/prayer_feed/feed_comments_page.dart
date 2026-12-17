@@ -320,13 +320,21 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     ),
                   ),
                 const SizedBox(height: 5),
-                SelectableText.rich(
-                  TextSpan(children: mentionSpans(comment.body)),
+                MentionText(
+                  comment.body,
                   style: const TextStyle(
                     color: Color(0xFF25372E),
                     fontSize: 15,
                     height: 1.58,
                     letterSpacing: -0.1,
+                  ),
+                  onTapMention: (userName) => openMentionProfile(
+                    context,
+                    repository: widget.repository,
+                    userName: userName,
+                    store: widget.store,
+                    nameDisplay: widget.nameDisplay,
+                    onFollowChanged: widget.onFollowChanged,
                   ),
                 ),
                 if ((widget.topic.commentsEnabled &&
@@ -510,7 +518,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            MentionText(
                               widget.topic.title,
                               style: const TextStyle(
                                 color: Color(0xFF12231B),
@@ -519,10 +527,18 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                 height: 1.4,
                                 letterSpacing: -0.3,
                               ),
+                              onTapMention: (userName) => openMentionProfile(
+                                context,
+                                repository: widget.repository,
+                                userName: userName,
+                                store: widget.store,
+                                nameDisplay: widget.nameDisplay,
+                                onFollowChanged: widget.onFollowChanged,
+                              ),
                             ),
                             if (widget.topic.body.isNotEmpty) ...[
                               const SizedBox(height: 8),
-                              Text(
+                              MentionText(
                                 widget.topic.body,
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
@@ -530,6 +546,14 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                   color: Color(0xFF2B3C34),
                                   fontSize: 14.5,
                                   height: 1.6,
+                                ),
+                                onTapMention: (userName) => openMentionProfile(
+                                  context,
+                                  repository: widget.repository,
+                                  userName: userName,
+                                  store: widget.store,
+                                  nameDisplay: widget.nameDisplay,
+                                  onFollowChanged: widget.onFollowChanged,
                                 ),
                               ),
                             ],
@@ -758,6 +782,8 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                             child: TextField(
                               controller: _body,
                               focusNode: _bodyFocus,
+                              magnifierConfiguration:
+                                  TextMagnifierConfiguration.disabled,
                               decoration: InputDecoration(
                                 hintText: AppCopy.text(context, '댓글 쓰기'),
                                 hintStyle: const TextStyle(

@@ -13,6 +13,59 @@ import 'prayer_participants_page.dart';
 import 'profile_photo.dart';
 import 'topic_composer_page.dart';
 
+Future<void> openMentionProfile(
+  BuildContext context, {
+  required PrayerFeedRepository repository,
+  required String userName,
+  PrayerStore? store,
+  FeedNameDisplay nameDisplay = FeedNameDisplay.userName,
+  ValueChanged<FeedMember>? onFollowChanged,
+}) async {
+  final target = userName.trim().toLowerCase();
+  if (target.isEmpty) return;
+  String? matchedId;
+  try {
+    final results = await repository.searchFeedMembers(userName);
+    for (final member in results) {
+      if (member.userName.trim().toLowerCase() == target) {
+        matchedId = member.id;
+        break;
+      }
+    }
+  } on Object {
+    // Fall back to following list lookup below.
+  }
+  if (matchedId == null) {
+    try {
+      final following = await repository.loadFollowing();
+      for (final person in following) {
+        if (person.nickname.trim().toLowerCase() == target) {
+          matchedId = person.id;
+          break;
+        }
+      }
+    } on Object {
+      // Ignore and show not-found feedback below.
+    }
+  }
+  if (!context.mounted) return;
+  if (matchedId == null) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: UiErrorText('회원 프로필을 찾지 못했어요.')));
+    return;
+  }
+  openPage(
+    context,
+    FeedMemberPage(
+      repository: repository,
+      memberId: matchedId,
+      store: store,
+      nameDisplay: nameDisplay,
+      onFollowChanged: onFollowChanged,
+    ),
+  );
+}
+
 class FeedMemberPage extends StatefulWidget {
   const FeedMemberPage({
     super.key,
