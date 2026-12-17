@@ -733,7 +733,7 @@ class LoginScreen extends StatelessWidget {
                   SocialButtons(
                     repository: repository,
                     link: false,
-                    kakaoOnly: true,
+                    enabledOnly: true,
                   ),
                 _LoginOption(
                   label: '이메일로 로그인',
@@ -748,7 +748,7 @@ class LoginScreen extends StatelessWidget {
                       SocialButtons(
                         repository: repository,
                         link: false,
-                        hideKakao: true,
+                        pendingOnly: true,
                       ),
                     ],
                   ),

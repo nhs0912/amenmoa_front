@@ -24,14 +24,14 @@ class SocialButtons extends StatefulWidget {
     super.key,
     required this.repository,
     required this.link,
-    this.kakaoOnly = false,
-    this.hideKakao = false,
+    this.enabledOnly = false,
+    this.pendingOnly = false,
   });
 
   final SupabaseEmailAuthRepository repository;
   final bool link;
-  final bool kakaoOnly;
-  final bool hideKakao;
+  final bool enabledOnly;
+  final bool pendingOnly;
 
   @override
   State<SocialButtons> createState() => _SocialButtonsState();
@@ -182,19 +182,49 @@ class _SocialButtonsState extends State<SocialButtons>
   }
 
   static const _providers = [
-    ('kakao', '카카오톡', 'kakaotalk'),
     ('google', 'Google', 'google'),
+    ('kakao', '카카오톡', 'kakaotalk'),
     ('custom:line', 'LINE', 'line'),
     ('apple', 'Apple', 'apple'),
   ];
+
+  static const _enabledProviders = {'google', 'kakao', 'custom:line'};
+
+  static ({Color background, Color foreground, BorderSide? side, String loginLabel})
+  _styleFor(String id) => switch (id) {
+    'google' => (
+      background: Colors.white,
+      foreground: const Color(0xFF1F1F1F),
+      side: const BorderSide(color: Color(0xFFDADCE0)),
+      loginLabel: 'Google로 계속하기',
+    ),
+    'kakao' => (
+      background: const Color(0xFFFEE500),
+      foreground: const Color(0xFF191919),
+      side: null,
+      loginLabel: '카카오톡으로 계속하기',
+    ),
+    'custom:line' => (
+      background: const Color(0xFF06C755),
+      foreground: Colors.white,
+      side: null,
+      loginLabel: 'LINE으로 계속하기',
+    ),
+    _ => (
+      background: const Color(0xFF191919),
+      foreground: Colors.white,
+      side: null,
+      loginLabel: 'Apple로 계속하기',
+    ),
+  };
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final (id, name, logo) in _providers)
-        if ((!widget.kakaoOnly || id == 'kakao') &&
-            (!widget.hideKakao || id != 'kakao'))
+        if ((!widget.enabledOnly || _enabledProviders.contains(id)) &&
+            (!widget.pendingOnly || !_enabledProviders.contains(id)))
           _buildButton(id, AppCopy.text(context, name), logo),
       if (widget.link && _checkFailed)
         TextButton.icon(
@@ -206,10 +236,11 @@ class _SocialButtonsState extends State<SocialButtons>
   );
 
   Widget _buildButton(String id, String name, String logo) {
-    final available = id == 'kakao';
+    final available = _enabledProviders.contains(id);
     final linked = widget.link && _linkedProviders.contains(id);
     final busy = _busyProvider == id;
     const muted = Color(0xFF53605A);
+    final style = _styleFor(id);
 
     if (widget.link && linked) {
       return Padding(
@@ -228,6 +259,8 @@ class _SocialButtonsState extends State<SocialButtons>
                 'assets/brand/social/$logo.png',
                 width: 22,
                 height: 22,
+                color: id == 'custom:line' ? const Color(0xFF06C755) : null,
+                colorBlendMode: id == 'custom:line' ? BlendMode.srcIn : null,
                 excludeFromSemantics: true,
               ),
               const SizedBox(width: 12),
@@ -277,26 +310,30 @@ class _SocialButtonsState extends State<SocialButtons>
               : _checkFailed
               ? '연결 상태를 확인하지 못했어요.'
               : '{provider} 계정 연결')
-        : '카카오톡으로 계속하기';
+        : style.loginLabel;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: FilledButton.icon(
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFFEE500),
-          foregroundColor: const Color(0xFF191919),
+          backgroundColor: style.background,
+          foregroundColor: style.foreground,
           disabledBackgroundColor: const Color(0xFFE9ECEA),
           disabledForegroundColor: muted,
+          side: disabled ? null : style.side,
           minimumSize: const Size(0, 54),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        icon: widget.link && _loadingLinks && available
-            ? const SizedBox.square(
+        icon: (busy || (widget.link && _loadingLinks && available))
+            ? SizedBox.square(
                 dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: disabled ? muted : style.foreground,
+                ),
               )
             : disabled
             ? Image.asset(

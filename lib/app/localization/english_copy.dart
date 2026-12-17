@@ -530,6 +530,7 @@ const englishCopy = <String, String>{
   "이메일로 로그인": "Sign in with email",
   "카카오톡으로 계속하기": "Continue with KakaoTalk",
   "Google로 계속하기": "Continue with Google",
+  "LINE으로 계속하기": "Continue with LINE",
   "Apple로 계속하기": "Continue with Apple",
   "등록된 계정으로 로그인해 주세요.": "Sign in with your account.",
   "이메일로 가입하거나 로그인해 주세요.": "Sign up or sign in with email.",

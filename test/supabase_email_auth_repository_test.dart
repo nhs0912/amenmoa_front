@@ -8,6 +8,7 @@ import 'package:amenmoa_front/features/auth/domain/nickname_availability.dart';
 import 'package:amenmoa_front/features/auth/data/supabase_password_login_api.dart';
 import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
 import 'package:amenmoa_front/features/auth/presentation/social_buttons.dart';
+import 'package:amenmoa_front/features/auth/presentation/startup_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -203,40 +204,115 @@ void main() {
     });
   }
 
-  for (final link in [false, true]) {
-    testWidgets('only Kakao is enabled in social buttons (link: $link)', (
-      tester,
-    ) async {
-      final auth = (await tester.runAsync(() async => AuthFixture()))!;
+  for (final provider in ['google', 'custom:line']) {
+    test('$provider linking sends the provider without Kakao scope override', () async {
+      final auth = AuthFixture();
       addTearDown(auth.dispose);
-      if (link) await tester.runAsync(auth.signIn);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SocialButtons(repository: auth.repository, link: link),
+      await auth.signIn();
+      auth.route = (request) async {
+        expect(request.url.path, '/auth/v1/user/identities/authorize');
+        expect(request.headers['authorization'], startsWith('Bearer '));
+        expect(request.url.queryParameters['provider'], provider);
+        expect(request.url.queryParameters.containsKey('scope'), isFalse);
+        return response({
+          'error_code': 'manual_linking_disabled',
+          'msg': 'Manual linking is disabled',
+        }, 422);
+      };
+
+      await expectLater(
+        auth.repository.openSocial(provider, link: true),
+        throwsA(
+          isA<SocialAuthFailure>().having(
+            (failure) => failure.message,
+            'message',
+            '현재 소셜 계정을 연결할 수 없어요. 관리자에게 문의해 주세요.',
           ),
         ),
       );
-      await tester.pumpAndSettle();
+    });
+  }
 
-      FilledButton button(String label) => tester.widget<FilledButton>(
-        find.ancestor(
-          of: find.text(label),
-          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
-        ),
-      );
+  for (final link in [false, true]) {
+    testWidgets(
+      'Google, Kakao, and LINE are enabled while Apple is pending (link: $link)',
+      (tester) async {
+        final auth = (await tester.runAsync(() async => AuthFixture()))!;
+        addTearDown(auth.dispose);
+        if (link) await tester.runAsync(auth.signIn);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SocialButtons(repository: auth.repository, link: link),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(button(link ? '카카오톡 계정 연결' : '카카오톡으로 계속하기').onPressed, isNotNull);
-      for (final name in ['Google', 'LINE', 'Apple']) {
-        final pending = button('$name · 준비 중');
+        FilledButton button(String label) => tester.widget<FilledButton>(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is FilledButton,
+            ),
+          ),
+        );
+
+        final expectedEnabled = link
+            ? ['Google 계정 연결', '카카오톡 계정 연결', 'LINE 계정 연결']
+            : ['Google로 계속하기', '카카오톡으로 계속하기', 'LINE으로 계속하기'];
+
+        for (final label in expectedEnabled) {
+          expect(button(label).onPressed, isNotNull);
+        }
+
+        final pending = button('Apple · 준비 중');
         expect(pending.onPressed, isNull);
         expect(
           pending.style?.backgroundColor?.resolve({WidgetState.disabled}),
           const Color(0xFFE9ECEA),
         );
-      }
-    });
+      },
+    );
   }
+
+  testWidgets(
+    'LoginScreen shows Google, Kakao, LINE, Email outside in order and only Apple inside expandable tile',
+    (tester) async {
+      final auth = (await tester.runAsync(() async => AuthFixture()))!;
+      addTearDown(auth.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LoginScreen(
+            onRetry: () {},
+            socialRepository: auth.repository,
+            onEmailLogin: () {},
+            onEmailSignUp: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final googleY = tester.getTopLeft(find.text('Google로 계속하기')).dy;
+      final kakaoY = tester.getTopLeft(find.text('카카오톡으로 계속하기')).dy;
+      final lineY = tester.getTopLeft(find.text('LINE으로 계속하기')).dy;
+      final emailY = tester.getTopLeft(find.text('이메일로 로그인')).dy;
+
+      expect(googleY, lessThan(kakaoY));
+      expect(kakaoY, lessThan(lineY));
+      expect(lineY, lessThan(emailY));
+      expect(find.text('Apple · 준비 중'), findsNothing);
+
+      await tester.ensureVisible(find.text('다른 로그인 방법'));
+      await tester.tap(find.text('다른 로그인 방법'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apple · 준비 중'), findsOneWidget);
+      expect(find.text('Google로 계속하기'), findsOneWidget);
+      expect(find.text('카카오톡으로 계속하기'), findsOneWidget);
+      expect(find.text('LINE으로 계속하기'), findsOneWidget);
+    },
+  );
 
   testWidgets('Kakao status refreshes after an auth event and shows unlink', (
     tester,
