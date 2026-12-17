@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'community_picker.dart';
 import 'mention_suggestions.dart';
 import 'feed_text_input.dart';
 import 'prayer_feed.dart';
@@ -37,6 +38,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   final _requestId = newFeedRequestId();
   FeedVisibility _visibility = FeedVisibility.private;
   String? _groupId, _error, _groupError;
+  CommunitySelection _recipients = {};
   List<FeedGroup>? _groups;
   bool _loadingGroups = false;
   bool _saving = false;
@@ -44,9 +46,21 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   bool get _canChooseAudience => widget.editing != null || widget.group == null;
   String? get _selectedGroupId =>
       _visibility == FeedVisibility.group ? _groupId : null;
+  List<String>? get _selectedRecipientIds =>
+      _visibility == FeedVisibility.friends ? _recipients.keys.toList() : null;
+  bool get _recipientsChanged {
+    final original = widget.editing?.recipients.keys.toSet() ?? const {};
+    final current = _visibility == FeedVisibility.friends
+        ? _recipients.keys.toSet()
+        : const <String>{};
+    return original.length != current.length || !original.containsAll(current);
+  }
+
   bool get _audienceChanged => switch (widget.editing) {
     final topic? =>
-      topic.visibility != _visibility || topic.groupId != _selectedGroupId,
+      topic.visibility != _visibility ||
+          topic.groupId != _selectedGroupId ||
+          _recipientsChanged,
     null => false,
   };
   bool get _needsGroup =>
@@ -63,6 +77,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
       _tags.text = topic.tags.join(', ');
       _visibility = topic.visibility;
       _groupId = topic.groupId;
+      _recipients = Map<String, String>.of(topic.recipients);
       if (_visibility == FeedVisibility.group) unawaited(_loadGroups());
     } else if (widget.group case final group?) {
       _visibility = FeedVisibility.group;
@@ -124,8 +139,27 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
     }
   }
 
+  Future<void> _pickFriends() async {
+    final selected = await pickCommunityMembers(
+      context,
+      widget.repository,
+      _recipients,
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _recipients = selected;
+      _error = null;
+    });
+  }
+
   Future<void> _publish() async {
     if (_saving || !_form.currentState!.validate()) return;
+    if (_canChooseAudience &&
+        _visibility == FeedVisibility.friends &&
+        _recipients.isEmpty) {
+      setState(() => _error = '공개할 친구를 1명 이상 선택해 주세요.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -139,6 +173,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           tags: _tagValues,
           visibility: _audienceChanged ? _visibility : null,
           groupId: _audienceChanged ? _selectedGroupId : null,
+          recipientIds: _audienceChanged ? _selectedRecipientIds : null,
         );
       } else {
         final topic = await widget.repository.publishTopic(
@@ -147,6 +182,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           body: _body.text.trim(),
           visibility: _visibility,
           groupId: _selectedGroupId,
+          recipientIds: _selectedRecipientIds,
           tags: _tagValues,
         );
         widget.onPublished?.call(topic);
@@ -295,6 +331,46 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
               ),
             ] else
               const LinearProgressIndicator(),
+          ],
+          if (_canChooseAudience && _visibility == FeedVisibility.friends) ...[
+            const SizedBox(height: 12),
+            Material(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: Color(0xFFE3DDD0)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: const Icon(Icons.person_add_alt, color: forest),
+                title: UiText(
+                  _recipients.isEmpty ? '공개할 친구 선택' : '선택한 친구 {count}명',
+                  values: {'count': _recipients.length},
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: _recipients.isEmpty
+                    ? const UiText('선택한 친구만 이 기도제목을 볼 수 있어요.')
+                    : null,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _saving ? null : _pickFriends,
+              ),
+            ),
+            if (_recipients.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final entry in _recipients.entries)
+                    InputChip(
+                      label: Text('@${entry.value}'),
+                      onDeleted: _saving
+                          ? null
+                          : () => setState(() => _recipients.remove(entry.key)),
+                    ),
+                ],
+              ),
+            ],
           ],
           if (_audienceChanged && _visibility != FeedVisibility.private)
             uiNote('기존 댓글과 기도 참여자 목록도 선택한 범위에 표시됩니다.'),

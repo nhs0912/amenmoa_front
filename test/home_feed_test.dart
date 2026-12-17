@@ -8,6 +8,7 @@ import 'package:amenmoa_front/features/experience/prayer_record.dart';
 import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
 import 'package:amenmoa_front/features/prayer_feed/home_feed_page.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
+import 'package:amenmoa_front/features/prayer_feed/topic_composer_page.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
@@ -1073,6 +1074,82 @@ void main() {
       expect(find.text('1명이 총 34분 44초 기도했어요'), findsOneWidget);
       expect(find.text('이 제목으로 기도하기'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'composer publishes a prayer topic visible only to selected friends',
+    (tester) async {
+      const feed = '/api/v1/prayer-feed';
+      Map<String, dynamic>? publishedBody;
+      final repository = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://amenmoa.example'),
+        accessToken: () async => 'test-token',
+        isSignedIn: () => true,
+        httpClient: MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path == '$feed/following') {
+            return http.Response(
+              jsonEncode([
+                {'id': '7', 'nickname': 'grace'},
+                {'id': '8', 'nickname': 'hope'},
+              ]),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (request.method == 'POST' && request.url.path == feed) {
+            publishedBody = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                'id': '99',
+                'author': 'me',
+                'authorId': '1',
+                'mine': true,
+                'title': publishedBody!['title'],
+                'body': publishedBody!['body'],
+                'visibility': publishedBody!['visibility'],
+                'createdAt': '2026-12-16T10:00:00Z',
+                'recipients': {'7': 'grace'},
+              }),
+              201,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          throw StateError('Unexpected ${request.method} ${request.url.path}');
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: TopicComposerPage(repository: repository)),
+      );
+      await tester.enterText(find.byType(TextFormField).first, '가까운 친구 기도');
+      await tester.tap(find.text('나만 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('지정한 친구만 보기').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('기도제목 올리기'));
+      await tester.pump();
+      expect(find.text('공개할 친구를 1명 이상 선택해 주세요.'), findsOneWidget);
+      expect(publishedBody, isNull);
+
+      await tester.tap(find.text('공개할 친구 선택'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('@grace'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1명 선택 완료'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('선택한 친구 1명'), findsOneWidget);
+      expect(find.text('@grace'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('기도제목 올리기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('기도제목 올리기'));
+      await tester.pumpAndSettle();
+      expect(publishedBody?['visibility'], 'FRIENDS');
+      expect(publishedBody?['recipientIds'], [7]);
     },
   );
 }

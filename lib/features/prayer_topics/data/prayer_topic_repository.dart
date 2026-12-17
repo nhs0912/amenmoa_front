@@ -262,6 +262,7 @@ class ApiPrayerTopicRepository
     required String body,
     required FeedVisibility visibility,
     String? groupId,
+    List<String>? recipientIds,
     List<String> tags = const [],
   }) async {
     final data = await _request(
@@ -273,6 +274,8 @@ class ApiPrayerTopicRepository
         'body': body,
         'visibility': visibility.apiValue,
         'groupId': ?groupId,
+        if (recipientIds != null)
+          'recipientIds': recipientIds.map(int.parse).toList(),
         'tags': tags,
       },
     );
@@ -295,6 +298,7 @@ class ApiPrayerTopicRepository
     required List<String> tags,
     FeedVisibility? visibility,
     String? groupId,
+    List<String>? recipientIds,
   }) async {
     await _request(
       'PUT',
@@ -305,6 +309,8 @@ class ApiPrayerTopicRepository
         'tags': tags,
         'visibility': ?visibility?.apiValue,
         'groupId': ?groupId,
+        if (recipientIds != null)
+          'recipientIds': recipientIds.map(int.parse).toList(),
       },
     );
   }
@@ -314,6 +320,7 @@ class ApiPrayerTopicRepository
     String topicId, {
     FeedVisibility? visibility,
     String? groupId,
+    List<String>? recipientIds,
     bool? hideLikeCount,
     bool? hideShareCount,
     bool? commentsEnabled,
@@ -324,6 +331,8 @@ class ApiPrayerTopicRepository
       body: {
         'visibility': ?visibility?.apiValue,
         'groupId': ?groupId,
+        if (recipientIds != null)
+          'recipientIds': recipientIds.map(int.parse).toList(),
         'hideLikeCount': ?hideLikeCount,
         'hideShareCount': ?hideShareCount,
         'commentsEnabled': ?commentsEnabled,
