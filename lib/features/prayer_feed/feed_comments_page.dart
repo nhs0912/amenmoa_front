@@ -642,11 +642,12 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
         duration: const Duration(milliseconds: 160),
         child: SafeArea(
           top: false,
+          bottom: MediaQuery.viewInsetsOf(context).bottom == 0,
           child: Column(
             children: [
               if (widget.onViewTopic == null) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -840,13 +841,13 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   border: Border(top: BorderSide(color: _igDivider)),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (_error case final error?)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                           child: UiErrorText(
                             error,
                             style: TextStyle(
@@ -882,7 +883,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                               '✨',
                             ])
                               InkWell(
-                                borderRadius: BorderRadius.circular(18),
+                                borderRadius: BorderRadius.circular(16),
                                 onTap: _busy
                                     ? null
                                     : () => insertFeedText(
@@ -892,12 +893,12 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                       ),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 5,
+                                    horizontal: 6,
+                                    vertical: 3,
                                   ),
                                   child: Text(
                                     emoji,
-                                    style: const TextStyle(fontSize: 22),
+                                    style: const TextStyle(fontSize: 20),
                                   ),
                                 ),
                               ),
@@ -908,7 +909,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                           focusNode: _bodyFocus,
                           repository: widget.repository,
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -918,16 +919,16 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                 repository: widget.repository,
                                 memberId: myComment?.authorId,
                                 version: myComment?.authorAvatarVersion,
-                                size: 34,
+                                size: 32,
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Container(
                                 clipBehavior: Clip.antiAlias,
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(22),
+                                  borderRadius: BorderRadius.circular(20),
                                   border: Border.all(color: _igBorder),
                                 ),
                                 child: Column(
@@ -938,10 +939,10 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                         color: const Color(0xFFF2F2F2),
                                         child: Padding(
                                           padding: const EdgeInsets.fromLTRB(
-                                            14,
-                                            6,
-                                            6,
-                                            6,
+                                            12,
+                                            4,
+                                            4,
+                                            4,
                                           ),
                                           child: Row(
                                             children: [
@@ -952,9 +953,12 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                                     '{mention}에게 답글 작성 중',
                                                     parent.author,
                                                   ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                   style: const TextStyle(
                                                     color: _igTextSecondary,
-                                                    fontSize: 12.5,
+                                                    fontSize: 12,
                                                     fontWeight: FontWeight.w500,
                                                   ),
                                                 ),
@@ -967,8 +971,8 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                                 color: _igTextSecondary,
                                                 constraints:
                                                     const BoxConstraints.tightFor(
-                                                      width: 28,
-                                                      height: 28,
+                                                      width: 26,
+                                                      height: 26,
                                                     ),
                                                 padding: EdgeInsets.zero,
                                                 onPressed: _busy
@@ -976,7 +980,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                                     : () => _setReply(null),
                                                 icon: const Icon(
                                                   Icons.close,
-                                                  size: 16,
+                                                  size: 15,
                                                 ),
                                               ),
                                             ],
@@ -991,6 +995,10 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                           child: TextField(
                                             controller: _body,
                                             focusNode: _bodyFocus,
+                                            scrollPadding:
+                                                const EdgeInsets.only(
+                                                  bottom: 96,
+                                                ),
                                             magnifierConfiguration:
                                                 TextMagnifierConfiguration
                                                     .disabled,
@@ -1011,10 +1019,10 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                               isDense: true,
                                               contentPadding:
                                                   const EdgeInsets.fromLTRB(
-                                                    14,
-                                                    11,
-                                                    6,
-                                                    11,
+                                                    12,
+                                                    9,
+                                                    4,
+                                                    9,
                                                   ),
                                               border: InputBorder.none,
                                               enabledBorder: InputBorder.none,

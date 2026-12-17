@@ -594,31 +594,52 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         useSafeArea: true,
         showDragHandle: true,
         constraints: const BoxConstraints(maxWidth: 640),
-        builder: (context) => FractionallySizedBox(
-          heightFactor: .85,
-          child: FeedCommentsPage(
-            store: widget.store,
-            topic: topic,
-            repository: repository,
-            nameDisplay: widget.store.feedNameDisplay,
-            onFollowChanged: _followChanged,
-            onChanged: (delta) {
-              if (!mounted) return;
-              setState(() {
-                _topics = [
-                  for (final item in _topics)
-                    if (item.id == topic.id)
-                      FeedTopic.withInteractions(
-                        item,
-                        item.interactions.withCommentChange(delta),
-                      )
-                    else
-                      item,
-                ];
-              });
-            },
-          ),
-        ),
+        builder: (context) {
+          final media = MediaQuery.of(context);
+          final keyboardHeight = media.viewInsets.bottom;
+          final availableHeight =
+              (media.size.height - media.padding.top - keyboardHeight).clamp(
+                240.0,
+                media.size.height,
+              );
+          final sheetHeight = keyboardHeight > 0
+              ? availableHeight * 0.94
+              : availableHeight * 0.85;
+          return AnimatedPadding(
+            padding: EdgeInsets.only(bottom: keyboardHeight),
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            child: MediaQuery.removeViewInsets(
+              context: context,
+              removeBottom: true,
+              child: SizedBox(
+                height: sheetHeight,
+                child: FeedCommentsPage(
+                  store: widget.store,
+                  topic: topic,
+                  repository: repository,
+                  nameDisplay: widget.store.feedNameDisplay,
+                  onFollowChanged: _followChanged,
+                  onChanged: (delta) {
+                    if (!mounted) return;
+                    setState(() {
+                      _topics = [
+                        for (final item in _topics)
+                          if (item.id == topic.id)
+                            FeedTopic.withInteractions(
+                              item,
+                              item.interactions.withCommentChange(delta),
+                            )
+                          else
+                            item,
+                      ];
+                    });
+                  },
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
