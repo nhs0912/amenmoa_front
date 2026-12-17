@@ -276,6 +276,25 @@
         probe.remove();
       };
     };
+    window.amenmoaObserveKeyboardInset = (listener) => {
+      const report = () => {
+        const vv = window.visualViewport;
+        const inset =
+          vv && Math.abs((vv.scale || 1) - 1) < 0.05
+            ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+            : 0;
+        listener(inset);
+      };
+      window.addEventListener('resize', report);
+      window.visualViewport?.addEventListener('resize', report);
+      window.visualViewport?.addEventListener('scroll', report);
+      requestAnimationFrame(report);
+      return () => {
+        window.removeEventListener('resize', report);
+        window.visualViewport?.removeEventListener('resize', report);
+        window.visualViewport?.removeEventListener('scroll', report);
+      };
+    };
     window.amenmoaSetPrayerTabTitle = (label) => {
       document.title = label ? `${label} · 아멘모아` : '아멘모아 · AmenMoa';
     };

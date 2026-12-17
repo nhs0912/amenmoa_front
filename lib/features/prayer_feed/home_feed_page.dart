@@ -597,14 +597,12 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         builder: (context) {
           final media = MediaQuery.of(context);
           final keyboardHeight = media.viewInsets.bottom;
-          final availableHeight =
-              (media.size.height - media.padding.top - keyboardHeight).clamp(
-                240.0,
-                media.size.height,
-              );
+          final maxContentHeight =
+              (media.size.height - media.padding.top - keyboardHeight - 44)
+                  .clamp(180.0, media.size.height);
           final sheetHeight = keyboardHeight > 0
-              ? availableHeight * 0.94
-              : availableHeight * 0.85;
+              ? maxContentHeight
+              : maxContentHeight * 0.85;
           return AnimatedPadding(
             padding: EdgeInsets.only(bottom: keyboardHeight),
             duration: const Duration(milliseconds: 160),
