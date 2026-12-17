@@ -52,6 +52,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   bool _refreshing = false;
   bool _savingNickname = false;
   int _sessionVersion = 0;
+  String? _boundLanguageUserId;
   AppSession? _session;
   ApiPrayerTopicRepository? _feedRepository;
   String? _error;
@@ -160,12 +161,41 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = error ?? socialError ?? _error;
     });
     _scheduleSessionCheck();
+    _syncAccountLanguage(_session);
     if (_session case final restored?) {
       _showSessionNotice(
         restored,
         socialError ?? restored.emailVerificationNotice,
       );
     }
+  }
+
+  void _syncAccountLanguage(AppSession? session) {
+    final language = AppLanguage.maybeOf(context);
+    if (language == null) return;
+    if (session == null) {
+      if (_boundLanguageUserId != null) {
+        _boundLanguageUserId = null;
+        unawaited(language.unbindAccount());
+      }
+      return;
+    }
+    if (_boundLanguageUserId == session.userId) return;
+    _boundLanguageUserId = session.userId;
+    final repo = widget.sessionRepository;
+    final languageRepo = repo is LanguagePreferenceRepository
+        ? repo as LanguagePreferenceRepository
+        : null;
+    unawaited(
+      language.bindAccount(
+        userId: session.userId,
+        preferredLanguage: session.preferredLanguage,
+        onSave: languageRepo == null
+            ? null
+            : (code) =>
+                  languageRepo.savePreferredLanguage(session.userId, code),
+      ),
+    );
   }
 
   void _scheduleSessionCheck() {
@@ -213,6 +243,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   void _showSignedOut(String? error) {
     _sessionVersion++;
     _expiryTimer?.cancel();
+    _syncAccountLanguage(null);
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
       _session = null;
@@ -232,6 +263,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = null;
     });
     _scheduleSessionCheck();
+    _syncAccountLanguage(session);
     _showSessionNotice(
       session,
       session.emailVerificationNotice ?? session.signInNotice,

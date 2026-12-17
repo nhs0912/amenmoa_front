@@ -20,6 +20,7 @@ class SupabaseEmailAuthRepository
         EmailVerificationPolicy,
         NicknameAvailabilityChecker,
         NicknameRepository,
+        LanguagePreferenceRepository,
         SpringPasswordRepository,
         PasswordResetRepository {
   SupabaseEmailAuthRepository({
@@ -284,7 +285,20 @@ class SupabaseEmailAuthRepository
   int _logoutGeneration = 0;
   int _nicknameRevision = 0;
   ({String userId, String? nickname, String? name})? _serverNickname;
+  ({String userId, String? language})? _serverPreferredLanguage;
   static const _requestTimeout = Duration(seconds: 10);
+
+  @override
+  Future<void> savePreferredLanguage(String userId, String languageCode) async {
+    final generation = _logoutGeneration;
+    final api = nicknameApi;
+    if (api == null) return;
+    final session = await _nicknameSession(generation);
+    if (session.user.id != userId) return;
+    await api.savePreferredLanguage(session.accessToken, languageCode);
+    _requireCurrentGeneration(generation);
+    _serverPreferredLanguage = (userId: userId, language: languageCode);
+  }
 
   @override
   bool get isConfigured => true;
@@ -304,6 +318,7 @@ class SupabaseEmailAuthRepository
           _logoutGeneration++;
           _serverNickname = null;
           _serverContactEmail = null;
+          _serverPreferredLanguage = null;
           _linkedIdentityCache = null;
           return null;
         }
@@ -574,6 +589,10 @@ class SupabaseEmailAuthRepository
         name: profile.name,
       );
       _serverContactEmail = (userId: userId, email: profile.contactEmail);
+      _serverPreferredLanguage = (
+        userId: userId,
+        language: profile.preferredLanguage,
+      );
     } on WithdrawalPendingFailure {
       rethrow;
     } catch (_) {
@@ -740,6 +759,7 @@ class SupabaseEmailAuthRepository
     _allowSessionEvents = false;
     _serverNickname = null;
     _serverContactEmail = null;
+    _serverPreferredLanguage = null;
     storage.suspendWrites();
     try {
       // GoTrue removes the in-memory session before requesting revocation.
@@ -775,6 +795,9 @@ class SupabaseEmailAuthRepository
     ),
     email: user.email,
     name: _serverNickname?.userId == user.id ? _serverNickname?.name : null,
+    preferredLanguage: _serverPreferredLanguage?.userId == user.id
+        ? _serverPreferredLanguage?.language
+        : null,
     nickname: nicknameApi != null
         ? _serverNickname?.userId == user.id
               ? _serverNickname?.nickname

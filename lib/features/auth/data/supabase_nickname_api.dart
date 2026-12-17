@@ -28,18 +28,38 @@ class SupabaseNicknameApi {
     };
   }
 
-  Future<({String? nickname, String? name, String? contactEmail})> readProfile(
-    String token,
-    String userId,
-  ) async {
+  Future<
+    ({
+      String? nickname,
+      String? name,
+      String? contactEmail,
+      String? preferredLanguage,
+    })
+  >
+  readProfile(String token, String userId) async {
     final response = await _request('GET', '/api/v1/me', token);
     _checkWithdrawal(response);
     if (response.statusCode != 200) throw _profileUnavailable;
+    final body = _readBody(response);
     return (
       nickname: _profileNickname(response, userId),
-      name: _readBody(response)?['name'] as String?,
-      contactEmail: _readBody(response)?['contactEmail'] as String?,
+      name: body?['name'] as String?,
+      contactEmail: body?['contactEmail'] as String?,
+      preferredLanguage: body?['preferredLanguage'] as String?,
     );
+  }
+
+  Future<void> savePreferredLanguage(String token, String languageCode) async {
+    final response = await _request(
+      'PUT',
+      '/api/v1/me/language',
+      token,
+      body: {'language': languageCode},
+    );
+    _checkWithdrawal(response);
+    if (response.statusCode != 200) {
+      throw const AuthFailure('언어 설정을 저장하지 못했어요. 다시 시도해 주세요.');
+    }
   }
 
   Future<String> save(String token, String userId, String nickname) async {

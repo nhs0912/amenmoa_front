@@ -7,42 +7,148 @@ import 'english_copy.dart';
 import 'japanese_copy.dart';
 
 class AppLanguage extends ValueNotifier<Locale> {
-  AppLanguage() : super(const Locale('ko'));
+  AppLanguage({List<Locale>? systemLocales})
+    : _systemLocales = systemLocales,
+      super(resolveSystemLocale(systemLocales));
+
   static const supported = [Locale('ko'), Locale('en'), Locale('ja')];
   static const _storageKey = 'appLanguage';
+  static String _accountStorageKey(String userId) =>
+      '$_storageKey.account.$userId';
+
+  final List<Locale>? _systemLocales;
   bool _changed = false;
   bool _disposed = false;
+  String? _accountId;
+  Future<void> Function(String languageCode)? _saveAccountLanguage;
 
   static AppLanguage? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppLanguageScope>()?.notifier;
+
+  static AppLanguage? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppLanguageScope>()?.notifier;
+
+  static Locale? _supportedLocaleForCode(String? code) {
+    if (code == null || code.isEmpty) return null;
+    final normalized = code.trim().toLowerCase();
+    for (final locale in supported) {
+      if (locale.languageCode == normalized) return locale;
+    }
+    return null;
+  }
+
+  /// Resolves the initial app locale from the device/browser's configured
+  /// languages and region (mobile OS & web PC).
+  static Locale resolveSystemLocale([List<Locale>? locales]) {
+    final candidates =
+        locales ?? WidgetsBinding.instance.platformDispatcher.locales;
+    if (candidates.isEmpty) return const Locale('ko');
+    for (final candidate in candidates) {
+      final byLanguage = _supportedLocaleForCode(candidate.languageCode);
+      if (byLanguage != null) return byLanguage;
+    }
+    for (final candidate in candidates) {
+      final country = candidate.countryCode?.toUpperCase();
+      if (country == 'KR') return const Locale('ko');
+      if (country == 'JP') return const Locale('ja');
+    }
+    return const Locale('en');
+  }
 
   Future<void> restore() async {
     try {
       final preferences = await SharedPreferences.getInstance();
       final stored = preferences.getString(_storageKey);
-      if (!_disposed && !_changed) {
-        value = supported.firstWhere(
-          (locale) => locale.languageCode == stored,
-          orElse: () => const Locale('ko'),
-        );
+      if (!_disposed && !_changed && _accountId == null) {
+        value =
+            _supportedLocaleForCode(stored) ??
+            resolveSystemLocale(_systemLocales);
       }
     } on Object {
-      // Keep the default language if device preferences are unavailable.
+      // Keep the detected system language if device preferences are unavailable.
     } finally {
       if (!_disposed) setBrowserAppLanguage(value.languageCode);
     }
   }
 
-  Future<void> choose(Locale locale) async {
-    if (!supported.contains(locale) || locale == value) return;
-    _changed = true;
-    value = locale;
-    setBrowserAppLanguage(locale.languageCode);
+  /// Binds a signed-in account so its saved language takes precedence and
+  /// subsequent changes in Settings are persisted for that account.
+  Future<void> bindAccount({
+    required String userId,
+    String? preferredLanguage,
+    Future<void> Function(String languageCode)? onSave,
+  }) async {
+    if (_disposed) return;
+    _accountId = userId;
+    _saveAccountLanguage = onSave;
+    final fromServer = _supportedLocaleForCode(preferredLanguage);
+    if (fromServer != null) {
+      value = fromServer;
+      setBrowserAppLanguage(fromServer.languageCode);
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString(
+          _accountStorageKey(userId),
+          fromServer.languageCode,
+        );
+      } on Object {
+        // Server value still applies during this visit.
+      }
+      return;
+    }
     try {
       final preferences = await SharedPreferences.getInstance();
-      await preferences.setString(_storageKey, locale.languageCode);
+      final storedForAccount = _supportedLocaleForCode(
+        preferences.getString(_accountStorageKey(userId)),
+      );
+      if (!_disposed && _accountId == userId && storedForAccount != null) {
+        value = storedForAccount;
+        setBrowserAppLanguage(storedForAccount.languageCode);
+      }
+    } on Object {
+      // Keep the current language if local preferences are unavailable.
+    }
+  }
+
+  /// Detaches the signed-in account on sign-out and restores the device/system
+  /// language.
+  Future<void> unbindAccount() async {
+    if (_disposed) return;
+    _accountId = null;
+    _saveAccountLanguage = null;
+    _changed = false;
+    await restore();
+  }
+
+  Future<void> choose(Locale locale) async {
+    if (!supported.contains(locale)) return;
+    final accountId = _accountId;
+    final saveRemote = _saveAccountLanguage;
+    final changed = locale != value;
+    if (changed) {
+      _changed = true;
+      value = locale;
+      setBrowserAppLanguage(locale.languageCode);
+    }
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (accountId != null) {
+        await preferences.setString(
+          _accountStorageKey(accountId),
+          locale.languageCode,
+        );
+      } else {
+        await preferences.setString(_storageKey, locale.languageCode);
+      }
     } on Object {
       // The selection still applies during this visit.
+    }
+    if (accountId != null && saveRemote != null) {
+      try {
+        await saveRemote(locale.languageCode);
+      } on Object {
+        // Local per-account cache still keeps the selection on transient errors.
+      }
     }
   }
 
