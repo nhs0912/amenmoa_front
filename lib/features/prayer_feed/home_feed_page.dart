@@ -6,6 +6,7 @@ import '../../app/localization/app_language.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'community_picker.dart';
 import 'feed_comments_page.dart';
 import 'feed_member_page.dart';
 import 'feed_presentation.dart';
@@ -324,7 +325,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       },
     );
     if (!mounted || action == null) return;
-    ({FeedVisibility visibility, String? groupId})? audience;
+    ({FeedVisibility visibility, String? groupId, List<String>? recipientIds})?
+    audience;
     switch (action) {
       case _TopicMenuAction.basket:
         if (widget.store.prayerBasket.remove(topic.id) == null) {
@@ -387,6 +389,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
           topic.id,
           visibility: audience?.visibility,
           groupId: audience?.groupId,
+          recipientIds: audience?.recipientIds,
           hideLikeCount: action == _TopicMenuAction.likes
               ? !topic.hideLikeCount
               : null,
@@ -416,61 +419,119 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     }
   }
 
-  Future<({FeedVisibility visibility, String? groupId})?> _chooseAudience(
-    FeedTopic topic,
-  ) {
+  Future<
+    ({FeedVisibility visibility, String? groupId, List<String>? recipientIds})?
+  >
+  _chooseAudience(FeedTopic topic) {
     var visibility = topic.visibility;
     var groupId = topic.groupId;
+    var recipients = Map<String, String>.of(topic.recipients);
     Future<List<FeedGroup>>? groups;
-    return showDialog<({FeedVisibility visibility, String? groupId})>(
+    return showDialog<
+      ({FeedVisibility visibility, String? groupId, List<String>? recipientIds})
+    >(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) {
           final isGroup = visibility == FeedVisibility.group;
+          final isFriends = visibility == FeedVisibility.friends;
           if (isGroup) groups ??= widget.repository!.loadGroups();
 
-          Widget dialog(
-            Widget? groupPicker, {
-            required bool canSave,
-          }) => AlertDialog(
-            scrollable: true,
-            title: const UiText('공개 범위 변경'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DropdownButton<FeedVisibility>(
-                  value: visibility,
-                  isExpanded: true,
-                  items: [
-                    for (final scope in FeedVisibility.values)
-                      DropdownMenuItem(value: scope, child: Text(scope.label)),
+          Widget dialog(Widget? extraPicker, {required bool canSave}) =>
+              AlertDialog(
+                scrollable: true,
+                title: const UiText('공개 범위 변경'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DropdownButton<FeedVisibility>(
+                      value: visibility,
+                      isExpanded: true,
+                      items: [
+                        for (final scope in FeedVisibility.values)
+                          DropdownMenuItem(
+                            value: scope,
+                            child: UiText(scope.label),
+                          ),
+                      ],
+                      onChanged: (scope) {
+                        if (scope != null) {
+                          updateDialog(() => visibility = scope);
+                        }
+                      },
+                    ),
+                    ?extraPicker,
+                    if (visibility != FeedVisibility.private)
+                      uiNote('기존 댓글과 기도 참여자 목록도 선택한 범위에 표시됩니다.'),
                   ],
-                  onChanged: (scope) {
-                    if (scope != null) updateDialog(() => visibility = scope);
-                  },
                 ),
-                ?groupPicker,
-                if (visibility != FeedVisibility.private)
-                  uiNote('기존 댓글과 기도 참여자 목록도 선택한 범위에 표시됩니다.'),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const UiText('취소'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const UiText('취소'),
+                  ),
+                  FilledButton(
+                    onPressed: canSave
+                        ? () => Navigator.pop(dialogContext, (
+                            visibility: visibility,
+                            groupId: isGroup ? groupId : null,
+                            recipientIds: isFriends
+                                ? recipients.keys.toList()
+                                : null,
+                          ))
+                        : null,
+                    child: const UiText('저장'),
+                  ),
+                ],
+              );
+
+          if (isFriends) {
+            return dialog(
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await pickCommunityMembers(
+                          context,
+                          widget.repository!,
+                          recipients,
+                        );
+                        if (picked != null) {
+                          updateDialog(() => recipients = picked);
+                        }
+                      },
+                      icon: const Icon(Icons.person_add_alt, size: 18),
+                      label: UiText(
+                        recipients.isEmpty ? '공개할 친구 선택' : '선택한 친구 {count}명',
+                        values: {'count': recipients.length},
+                      ),
+                    ),
+                    if (recipients.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final entry in recipients.entries)
+                            InputChip(
+                              label: Text('@${entry.value}'),
+                              onDeleted: () => updateDialog(
+                                () => recipients.remove(entry.key),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              FilledButton(
-                onPressed: canSave
-                    ? () => Navigator.pop(dialogContext, (
-                        visibility: visibility,
-                        groupId: isGroup ? groupId : null,
-                      ))
-                    : null,
-                child: const UiText('저장'),
-              ),
-            ],
-          );
+              canSave: recipients.isNotEmpty,
+            );
+          }
 
           if (!isGroup) return dialog(null, canSave: true);
           return FutureBuilder<List<FeedGroup>>(
@@ -1656,6 +1717,7 @@ class _TopicCard extends StatelessWidget {
     return switch (topic.visibility) {
       FeedVisibility.public => Icons.public_outlined,
       FeedVisibility.followers => Icons.people_outline,
+      FeedVisibility.friends => Icons.person_outline,
       FeedVisibility.private => Icons.lock_outline,
       FeedVisibility.group => Icons.groups_outlined,
     };
@@ -1760,7 +1822,9 @@ class _TopicCard extends StatelessWidget {
           onPressed: onComments,
         );
 
-        final repostAction = topic.visibility != FeedVisibility.private
+        final repostAction =
+            topic.visibility != FeedVisibility.private &&
+                topic.visibility != FeedVisibility.friends
             ? _TopicAction(
                 label: interactions.reposted
                     ? AppCopy.text(context, '리포스트 취소')

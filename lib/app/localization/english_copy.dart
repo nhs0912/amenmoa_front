@@ -1,4 +1,10 @@
 const englishCopy = <String, String>{
+  "지정한 친구만 보기": "Selected friends only",
+  "공개할 친구 선택": "Choose friends",
+  "선택한 친구 {count}명": "{count} friends selected",
+  "선택한 친구만 이 기도제목을 볼 수 있어요.":
+      "Only the friends you select can see this prayer request.",
+  "공개할 친구를 1명 이상 선택해 주세요.": "Select at least one friend.",
   "친구가 내 기도제목으로 기도를 마쳤어요": "A friend finished praying for your request",
   "{actor} 님이 “{topic}”으로 {duration} 기도했어요.":
       "{actor} prayed for “{topic}” for {duration}.",

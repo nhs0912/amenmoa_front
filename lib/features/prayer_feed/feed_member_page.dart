@@ -664,6 +664,7 @@ class _MemberTopicsState extends State<_MemberTopics> {
     return switch (post.visibility) {
       FeedVisibility.public => Icons.public_outlined,
       FeedVisibility.followers => Icons.people_outline,
+      FeedVisibility.friends => Icons.person_outline,
       FeedVisibility.private => Icons.lock_outline,
       FeedVisibility.group => Icons.groups_outlined,
     };

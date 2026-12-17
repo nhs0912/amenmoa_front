@@ -35,6 +35,7 @@ enum FeedNameDisplay {
 enum FeedVisibility {
   private('나만 보기', 'PRIVATE'),
   followers('나를 팔로우한 친구', 'FOLLOWERS'),
+  friends('지정한 친구만 보기', 'FRIENDS'),
   group('모임 멤버', 'GROUP'),
   public('전체 공개', 'PUBLIC');
 
@@ -61,6 +62,10 @@ class FeedTopic {
       groupId = json['groupId'] as String?,
       createdAt = DateTime.parse(json['createdAt'] as String),
       tags = List<String>.from(json['tags'] as List? ?? const []),
+      recipients = {
+        for (final entry in (json['recipients'] as Map? ?? const {}).entries)
+          entry.key.toString(): entry.value.toString(),
+      },
       hideLikeCount = json['hideLikeCount'] as bool? ?? false,
       hideShareCount = json['hideShareCount'] as bool? ?? false,
       commentsEnabled = json['commentsEnabled'] as bool? ?? true,
@@ -86,6 +91,7 @@ class FeedTopic {
        groupId = topic.groupId,
        createdAt = topic.createdAt,
        tags = topic.tags,
+       recipients = topic.recipients,
        hideLikeCount = topic.hideLikeCount,
        hideShareCount = topic.hideShareCount,
        commentsEnabled = topic.commentsEnabled,
@@ -99,6 +105,7 @@ class FeedTopic {
   final String? groupName, groupId, repostedBy;
   final DateTime createdAt;
   final List<String> tags;
+  final Map<String, String> recipients;
   final FeedInteractions interactions;
 }
 
@@ -362,6 +369,7 @@ abstract interface class PrayerFeedRepository {
     required String body,
     required FeedVisibility visibility,
     String? groupId,
+    List<String>? recipientIds,
     List<String> tags = const [],
   });
   Future<void> editTopic(
@@ -371,11 +379,13 @@ abstract interface class PrayerFeedRepository {
     required List<String> tags,
     FeedVisibility? visibility,
     String? groupId,
+    List<String>? recipientIds,
   });
   Future<FeedTopic> updateTopicSettings(
     String topicId, {
     FeedVisibility? visibility,
     String? groupId,
+    List<String>? recipientIds,
     bool? hideLikeCount,
     bool? hideShareCount,
     bool? commentsEnabled,
