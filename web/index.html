@@ -294,7 +294,7 @@
           vv && Math.abs((vv.scale || 1) - 1) < 0.05
             ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
             : 0;
-        if (inset < 40) inset = 0;
+        if (inset < 1) inset = 0;
         if (inset === 0) resetScrollIfNeeded();
         listener(inset);
       };

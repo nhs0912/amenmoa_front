@@ -841,7 +841,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   border: Border(top: BorderSide(color: _igDivider)),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -995,6 +995,12 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                           child: TextField(
                                             controller: _body,
                                             focusNode: _bodyFocus,
+                                            keyboardType:
+                                                TextInputType.multiline,
+                                            textInputAction:
+                                                TextInputAction.newline,
+                                            textAlignVertical:
+                                                TextAlignVertical.center,
                                             scrollPadding:
                                                 const EdgeInsets.only(
                                                   bottom: 96,
@@ -1005,6 +1011,12 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                             style: const TextStyle(
                                               color: _igTextPrimary,
                                               fontSize: 14,
+                                              height: 1.35,
+                                            ),
+                                            strutStyle: const StrutStyle(
+                                              fontSize: 14,
+                                              height: 1.35,
+                                              forceStrutHeight: true,
                                             ),
                                             decoration: InputDecoration(
                                               hintText: AppCopy.text(
@@ -1014,15 +1026,16 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                               hintStyle: const TextStyle(
                                                 color: _igTextSecondary,
                                                 fontSize: 14,
+                                                height: 1.35,
                                               ),
                                               filled: false,
                                               isDense: true,
                                               contentPadding:
                                                   const EdgeInsets.fromLTRB(
-                                                    12,
-                                                    9,
+                                                    14,
+                                                    11,
                                                     4,
-                                                    9,
+                                                    11,
                                                   ),
                                               border: InputBorder.none,
                                               enabledBorder: InputBorder.none,
@@ -1032,22 +1045,37 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                             enabled: !_saving,
                                             maxLength: 1000,
                                             minLines: 1,
-                                            maxLines: 3,
+                                            maxLines: 5,
                                           ),
                                         ),
                                         Padding(
                                           padding: const EdgeInsets.only(
                                             bottom: 3,
                                           ),
-                                          child: FeedEmojiButton(
-                                            controller: _body,
-                                            focusNode: _bodyFocus,
-                                            enabled: !_saving,
+                                          child: IconButtonTheme(
+                                            data: IconButtonThemeData(
+                                              style: IconButton.styleFrom(
+                                                minimumSize: const Size(34, 34),
+                                                fixedSize: const Size(34, 34),
+                                                padding: EdgeInsets.zero,
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                                iconSize: 21,
+                                                foregroundColor:
+                                                    _igTextSecondary,
+                                              ),
+                                            ),
+                                            child: FeedEmojiButton(
+                                              controller: _body,
+                                              focusNode: _bodyFocus,
+                                              enabled: !_saving,
+                                            ),
                                           ),
                                         ),
                                         Padding(
                                           padding: const EdgeInsets.fromLTRB(
-                                            0,
+                                            2,
                                             4,
                                             5,
                                             4,

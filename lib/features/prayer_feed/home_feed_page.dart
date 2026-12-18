@@ -597,9 +597,14 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         builder: (context) {
           final media = MediaQuery.of(context);
           final keyboardHeight = media.viewInsets.bottom;
+          final bottomInset = keyboardHeight > 0
+              ? keyboardHeight
+              : media.padding.bottom;
           final maxContentHeight =
-              (media.size.height - media.padding.top - keyboardHeight - 44)
-                  .clamp(180.0, media.size.height);
+              (media.size.height - media.padding.top - bottomInset - 48).clamp(
+                180.0,
+                media.size.height,
+              );
           final sheetHeight = keyboardHeight > 0
               ? maxContentHeight
               : maxContentHeight * 0.85;
