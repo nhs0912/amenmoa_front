@@ -865,39 +865,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                           ),
                         )
                       else ...[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            for (final emoji in const [
-                              '🙏',
-                              '❤️',
-                              '🙌',
-                              '😊',
-                              '🕊️',
-                              '✨',
-                            ])
-                              InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: _busy
-                                    ? null
-                                    : () => insertFeedText(
-                                        _body,
-                                        _bodyFocus,
-                                        emoji,
-                                      ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 3,
-                                  ),
-                                  child: Text(
-                                    emoji,
-                                    style: const TextStyle(fontSize: 20),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
                         MentionSuggestions(
                           controller: _body,
                           focusNode: _bodyFocus,
@@ -1001,11 +968,11 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                                     .disabled,
                                             style: const TextStyle(
                                               color: _igTextPrimary,
-                                              fontSize: 14,
+                                              fontSize: 16,
                                               height: 1.35,
                                             ),
                                             strutStyle: const StrutStyle(
-                                              fontSize: 14,
+                                              fontSize: 16,
                                               height: 1.35,
                                               forceStrutHeight: true,
                                             ),
@@ -1016,7 +983,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                               ),
                                               hintStyle: const TextStyle(
                                                 color: _igTextSecondary,
-                                                fontSize: 14,
+                                                fontSize: 16,
                                                 height: 1.35,
                                               ),
                                               filled: false,
@@ -1118,6 +1085,40 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                 ),
                               ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            for (final emoji in const [
+                              '🙏',
+                              '❤️',
+                              '🙌',
+                              '😊',
+                              '🕊️',
+                              '✨',
+                            ])
+                              InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: _busy
+                                    ? null
+                                    : () => insertFeedText(
+                                        _body,
+                                        _bodyFocus,
+                                        emoji,
+                                      ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 3,
+                                  ),
+                                  child: Text(
+                                    emoji,
+                                    style: const TextStyle(fontSize: 20),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ],

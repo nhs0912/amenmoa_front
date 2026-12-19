@@ -278,31 +278,40 @@
     };
     window.amenmoaObserveKeyboardInset = (listener) => {
       const isTextInputFocused = () => {
-        const active = document.activeElement;
+        let active = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
         if (!active) return false;
         const tag = active.tagName;
         return tag === 'INPUT' || tag === 'TEXTAREA' || active.isContentEditable;
       };
+      const view = document.querySelector('flutter-view');
       let keyboardWasVisible = false;
       const report = () => {
         const vv = window.visualViewport;
-        if (vv && Math.abs(vv.scale - 1) >= 0.05) {
+        const focused = isTextInputFocused();
+        const zoomed = vv && Math.abs(vv.scale - 1) >= 0.05;
+        // Safari can keep the page zoomed after tapping Done. Keep tracking
+        // the visible edge until the viewport settles, even after focusout.
+        if (zoomed && !focused && !keyboardWasVisible) {
           listener(0);
           return;
         }
-        const heightLoss = vv ? window.innerHeight - vv.height : 0;
-        const inset = Math.max(0, heightLoss - (vv?.offsetTop ?? 0));
-        // Mobile browsers can dismiss the keyboard without blurring the field.
-        // Wait for the full viewport before correcting the browser's scroll.
-        if (heightLoss < 1) {
-          if ((keyboardWasVisible || !isTextInputFocused()) &&
+        const visibleHeight = vv?.height ?? window.innerHeight;
+        const heightLoss = window.innerHeight - visibleHeight;
+        if (!zoomed && heightLoss < 1) {
+          if ((keyboardWasVisible || !focused) &&
               (window.scrollY !== 0 || window.scrollX !== 0)) {
             window.scrollTo(0, 0);
           }
           keyboardWasVisible = false;
-        } else if (heightLoss > 80 && isTextInputFocused()) {
+        } else if (focused) {
           keyboardWasVisible = true;
         }
+        // Compare both edges in layout viewport coordinates. Flutter's surface
+        // can still be taller than innerHeight during an iOS viewport change.
+        const bottom = view?.getBoundingClientRect().bottom ?? window.innerHeight;
+        const visibleBottom = visibleHeight + (vv?.offsetTop ?? 0);
+        const inset = bottom - visibleBottom;
         listener(inset < 1 ? 0 : inset);
       };
       let timers = [];
@@ -318,16 +327,23 @@
       window.visualViewport?.addEventListener('resize', viewportChanged);
       window.visualViewport?.addEventListener('scroll', viewportChanged);
       document.addEventListener('focusout', scheduleReport, true);
-      document.addEventListener('focusin', scheduleReport, true);
+      const onFocus = () => {
+        if (isTextInputFocused()) keyboardWasVisible = true;
+        scheduleReport();
+      };
+      document.addEventListener('focusin', onFocus, true);
+      const surfaceObserver = new ResizeObserver(report);
+      if (view) surfaceObserver.observe(view);
       const frame = requestAnimationFrame(report);
       return () => {
+        surfaceObserver.disconnect();
         cancelAnimationFrame(frame);
         for (const id of timers) clearTimeout(id);
         window.removeEventListener('resize', viewportChanged);
         window.visualViewport?.removeEventListener('resize', viewportChanged);
         window.visualViewport?.removeEventListener('scroll', viewportChanged);
         document.removeEventListener('focusout', scheduleReport, true);
-        document.removeEventListener('focusin', scheduleReport, true);
+        document.removeEventListener('focusin', onFocus, true);
       };
     };
     window.amenmoaSetPrayerTabTitle = (label) => {
