@@ -62,7 +62,7 @@ class _WebSafeAreaState extends State<WebSafeArea> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    if (_insets == EdgeInsets.zero && _keyboardInset == 0) return widget.child;
+    // Keep the same widget tree when the keyboard opens and closes.
     final padding = EdgeInsets.fromLTRB(
       math.max(media.viewPadding.left, _insets.left),
       math.max(media.viewPadding.top, _insets.top),

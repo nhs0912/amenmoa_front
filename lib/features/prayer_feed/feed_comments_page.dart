@@ -633,16 +633,10 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
 
     return ColoredBox(
       color: Colors.white,
-      child: AnimatedPadding(
-        padding: EdgeInsets.only(
-          bottom: widget.onViewTopic == null
-              ? MediaQuery.viewInsetsOf(context).bottom
-              : 0,
-        ),
-        duration: const Duration(milliseconds: 160),
-        child: SafeArea(
-          top: false,
-          bottom: MediaQuery.viewInsetsOf(context).bottom == 0,
+      child: SafeArea(
+        top: false,
+        child: Material(
+          type: MaterialType.transparency,
           child: Column(
             children: [
               if (widget.onViewTopic == null) ...[
@@ -1001,10 +995,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                                 TextInputAction.newline,
                                             textAlignVertical:
                                                 TextAlignVertical.center,
-                                            scrollPadding:
-                                                const EdgeInsets.only(
-                                                  bottom: 96,
-                                                ),
+                                            scrollPadding: EdgeInsets.zero,
                                             magnifierConfiguration:
                                                 TextMagnifierConfiguration
                                                     .disabled,

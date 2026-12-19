@@ -595,28 +595,16 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         showDragHandle: true,
         constraints: const BoxConstraints(maxWidth: 640),
         builder: (context) {
-          final media = MediaQuery.of(context);
-          final keyboardHeight = media.viewInsets.bottom;
-          final bottomInset = keyboardHeight > 0
-              ? keyboardHeight
-              : media.padding.bottom;
-          final maxContentHeight =
-              (media.size.height - media.padding.top - bottomInset - 48).clamp(
-                180.0,
-                media.size.height,
-              );
-          final sheetHeight = keyboardHeight > 0
-              ? maxContentHeight
-              : maxContentHeight * 0.85;
-          return AnimatedPadding(
+          // Use the sheet's actual constraints, including its handle and safe area.
+          // Move the composer with the keyboard in the same layout pass.
+          final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+          return Padding(
             padding: EdgeInsets.only(bottom: keyboardHeight),
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
             child: MediaQuery.removeViewInsets(
               context: context,
               removeBottom: true,
-              child: SizedBox(
-                height: sheetHeight,
+              child: FractionallySizedBox(
+                heightFactor: keyboardHeight > 0 ? 1 : 0.85,
                 child: FeedCommentsPage(
                   store: widget.store,
                   topic: topic,

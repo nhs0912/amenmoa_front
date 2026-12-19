@@ -283,43 +283,49 @@
         const tag = active.tagName;
         return tag === 'INPUT' || tag === 'TEXTAREA' || active.isContentEditable;
       };
-      const resetScrollIfNeeded = () => {
-        if (!isTextInputFocused() && (window.scrollY !== 0 || window.scrollX !== 0)) {
-          window.scrollTo(0, 0);
-        }
-      };
+      let keyboardWasVisible = false;
       const report = () => {
         const vv = window.visualViewport;
-        let inset =
-          vv && Math.abs((vv.scale || 1) - 1) < 0.05
-            ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-            : 0;
-        if (inset < 1) inset = 0;
-        if (inset === 0) resetScrollIfNeeded();
-        listener(inset);
+        if (vv && Math.abs(vv.scale - 1) >= 0.05) {
+          listener(0);
+          return;
+        }
+        const heightLoss = vv ? window.innerHeight - vv.height : 0;
+        const inset = Math.max(0, heightLoss - (vv?.offsetTop ?? 0));
+        // Mobile browsers can dismiss the keyboard without blurring the field.
+        // Wait for the full viewport before correcting the browser's scroll.
+        if (heightLoss < 1) {
+          if ((keyboardWasVisible || !isTextInputFocused()) &&
+              (window.scrollY !== 0 || window.scrollX !== 0)) {
+            window.scrollTo(0, 0);
+          }
+          keyboardWasVisible = false;
+        } else if (heightLoss > 80 && isTextInputFocused()) {
+          keyboardWasVisible = true;
+        }
+        listener(inset < 1 ? 0 : inset);
       };
       let timers = [];
       const scheduleReport = () => {
         for (const id of timers) clearTimeout(id);
-        timers = [
-          setTimeout(report, 60),
-          setTimeout(() => {
-            resetScrollIfNeeded();
-            report();
-          }, 280),
-        ];
+        timers = [setTimeout(report, 60), setTimeout(report, 350)];
       };
-      window.addEventListener('resize', report);
-      window.visualViewport?.addEventListener('resize', report);
-      window.visualViewport?.addEventListener('scroll', report);
+      const viewportChanged = () => {
+        report();
+        scheduleReport();
+      };
+      window.addEventListener('resize', viewportChanged);
+      window.visualViewport?.addEventListener('resize', viewportChanged);
+      window.visualViewport?.addEventListener('scroll', viewportChanged);
       document.addEventListener('focusout', scheduleReport, true);
       document.addEventListener('focusin', scheduleReport, true);
-      requestAnimationFrame(report);
+      const frame = requestAnimationFrame(report);
       return () => {
+        cancelAnimationFrame(frame);
         for (const id of timers) clearTimeout(id);
-        window.removeEventListener('resize', report);
-        window.visualViewport?.removeEventListener('resize', report);
-        window.visualViewport?.removeEventListener('scroll', report);
+        window.removeEventListener('resize', viewportChanged);
+        window.visualViewport?.removeEventListener('resize', viewportChanged);
+        window.visualViewport?.removeEventListener('scroll', viewportChanged);
         document.removeEventListener('focusout', scheduleReport, true);
         document.removeEventListener('focusin', scheduleReport, true);
       };
