@@ -260,13 +260,10 @@ class _SocialButtonsState extends State<SocialButtons>
           ),
           child: Row(
             children: [
-              Image.asset(
-                'assets/brand/social/$logo.png',
-                width: 22,
-                height: 22,
-                color: id == 'custom:line' ? const Color(0xFF06C755) : null,
-                colorBlendMode: id == 'custom:line' ? BlendMode.srcIn : null,
-                excludeFromSemantics: true,
+              _ProviderLogo(
+                logo,
+                size: 22,
+                tint: id == 'custom:line' ? const Color(0xFF06C755) : null,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -340,24 +337,61 @@ class _SocialButtonsState extends State<SocialButtons>
                   color: disabled ? muted : style.foreground,
                 ),
               )
-            : disabled
-            ? Image.asset(
-                'assets/brand/social/$logo.png',
-                width: 20,
-                height: 20,
-                color: muted,
-                colorBlendMode: BlendMode.srcIn,
-                excludeFromSemantics: true,
-              )
-            : Image.asset(
-                'assets/brand/social/$logo.png',
-                width: 20,
-                height: 20,
-                excludeFromSemantics: true,
-              ),
+            : _ProviderLogo(logo, tint: disabled ? muted : null),
         label: UiText(label, values: {'provider': name}),
         onPressed: disabled ? null : () => _open(id),
       ),
     );
   }
+}
+
+class _ProviderLogo extends StatelessWidget {
+  const _ProviderLogo(this.logo, {this.size = 20, this.tint});
+
+  final String logo;
+  final double size;
+  final Color? tint;
+
+  @override
+  Widget build(BuildContext context) {
+    if (logo == 'kakaotalk') {
+      return CustomPaint(
+        size: const Size.square(24),
+        painter: _KakaoBubble(tint ?? const Color(0xFF191919)),
+      );
+    }
+    final dimension = logo == 'line' ? 26.0 : size;
+    return Image.asset(
+      'assets/brand/social/$logo.png',
+      width: dimension,
+      height: dimension,
+      color: tint,
+      colorBlendMode: tint == null ? null : BlendMode.srcIn,
+      excludeFromSemantics: true,
+    );
+  }
+}
+
+class _KakaoBubble extends CustomPainter {
+  const _KakaoBubble(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bubble = Path()
+      ..moveTo(12, 2)
+      ..cubicTo(5.65, 2, 0.5, 5.98, 0.5, 10.9)
+      ..cubicTo(0.5, 14.1, 2.7, 16.9, 6, 18.45)
+      ..lineTo(4.95, 22.2)
+      ..quadraticBezierTo(4.8, 22.85, 5.5, 22.45)
+      ..lineTo(10.2, 19.7)
+      ..cubicTo(17.3, 20.55, 23.5, 16.38, 23.5, 10.9)
+      ..cubicTo(23.5, 5.98, 18.35, 2, 12, 2)
+      ..close();
+    canvas.drawPath(bubble, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_KakaoBubble oldDelegate) => oldDelegate.color != color;
 }

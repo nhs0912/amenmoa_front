@@ -774,7 +774,10 @@ class LoginScreen extends StatelessWidget {
                 ),
                 if (socialRepository case final repository?)
                   ExpansionTile(
+                    shape: const Border(),
+                    collapsedShape: const Border(),
                     tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                    childrenPadding: const EdgeInsets.only(bottom: 4),
                     title: const UiText('다른 로그인 방법'),
                     children: [
                       SocialButtons(
@@ -787,7 +790,10 @@ class LoginScreen extends StatelessWidget {
                 if (onEmailSignUp != null)
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
+                      minimumSize: const Size(0, 52),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                     onPressed: onEmailSignUp,
                     child: const UiText('이메일로 가입'),
