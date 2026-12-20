@@ -40,7 +40,6 @@ jobs:
       - run: >-
           flutter build ios --debug --simulator --no-codesign
           --dart-define-from-file=config/auth.dev.json
-          --dart-define=API_BASE_URL=https://amenmoa-dev.duckdns.org
       - name: Verify Live Activity extension is embedded
         run: |
           app=build/ios/iphonesimulator/Runner.app

@@ -424,13 +424,17 @@ void main() {
 
     profileUnavailable = true;
     expect((await fixture.repository.restoreSession())?.nickname, '평안한서윤');
-    profileUnavailable = false;
     final restarted = AuthFixture(nicknameApi: api);
     addTearDown(restarted.dispose);
     restarted.route = (request) async => response(staleUser);
     await restarted.client.auth.recoverSession(
       (await fixture.storage.accessToken())!,
     );
+    await expectLater(
+      restarted.repository.restoreSession(),
+      throwsA(isA<AuthFailure>()),
+    );
+    profileUnavailable = false;
     expect((await restarted.repository.restoreSession())?.nickname, '평안한서윤');
   });
 

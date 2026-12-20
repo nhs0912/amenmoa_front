@@ -547,6 +547,9 @@ class SupabaseEmailAuthRepository
       rethrow;
     }
     _requireCurrentGeneration(generation);
+    if (nicknameApi != null && _serverNickname?.userId != user.id) {
+      throw const AuthFailure('닉네임을 확인하지 못했어요. 다시 시도해 주세요.');
+    }
     final result = _toAppSession(
       sessionWithUser,
       user,

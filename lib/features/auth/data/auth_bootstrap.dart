@@ -173,6 +173,10 @@ Uri? _configuredApiOrigin() {
     origin = isLocalDevelopment
         ? Uri(scheme: 'http', host: webOrigin.host, port: 8080)
         : Uri.parse(webOrigin.origin);
+  } else if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)) {
+    origin = Uri.parse('https://www.amenmoa.com');
   }
   return origin != null && isSpringApiOrigin(origin) ? origin : null;
 }
