@@ -10,6 +10,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
 import java.util.Locale
 
 class PrayerTimerService : Service() {
@@ -30,6 +33,7 @@ class PrayerTimerService : Service() {
             return START_NOT_STICKY
         }
 
+        val title = intent.getStringExtra("title")?.trim()?.takeIf { it.isNotEmpty() } ?: "기도 타이머"
         currentSession = session
         handler.removeCallbacksAndMessages(null)
         val duration = intent.getLongExtra("durationSeconds", 0)
@@ -44,12 +48,12 @@ class PrayerTimerService : Service() {
         val expired = running && expires && remaining <= 0
         val shownElapsed = if (expired) elapsed + limit else elapsed
         val confirmation = expired && duration == 0L
-        startForeground(NOTIFICATION_ID, notification(session, shownElapsed, duration, sampled, running && !expired, confirmation))
+        startForeground(NOTIFICATION_ID, notification(session, title, shownElapsed, duration, sampled, running && !expired, confirmation))
         if (running && expires && remaining > 0) {
             handler.postDelayed({
                 getSystemService(NotificationManager::class.java).notify(
                     NOTIFICATION_ID,
-                    notification(session, elapsed + limit, duration, sampled, false, duration == 0L),
+                    notification(session, title, elapsed + limit, duration, sampled, false, duration == 0L),
                 )
             }, remaining)
         }
@@ -57,12 +61,12 @@ class PrayerTimerService : Service() {
     }
 
     private fun notification(
-        session: String, elapsed: Long, duration: Long, sampled: Long, running: Boolean, confirmation: Boolean,
+        session: String, title: String, elapsed: Long, duration: Long, sampled: Long, running: Boolean, confirmation: Boolean,
     ): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "기도 타이머", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, "기도 타이머", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) }
             )
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -70,47 +74,54 @@ class PrayerTimerService : Service() {
             Notification.Builder(this)
         }
         val openApp = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            this, 0, Intent(this, MainActivity::class.java)
+                .setAction("com.amenmoa.OPEN_TIMER").putExtra("sessionId", session)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val complete = duration > 0 && elapsed >= duration
         val countDown = duration > 0 && Build.VERSION.SDK_INT >= 24
         val value = if (duration > 0) (duration - elapsed).coerceAtLeast(0) else elapsed
         val time = String.format(Locale.ROOT, "%02d:%02d", value / 60, value % 60)
-        val detail = when {
-            complete -> "목표 시간 완료"
-            confirmation -> "아직 기도 중인가요? · $time"
-            !running -> "일시정지 · $time"
-            else -> "기도 중"
+        val base = SystemClock.elapsedRealtime() + (sampled - System.currentTimeMillis()) +
+            (if (countDown) value else -elapsed) * 1000
+        fun card(expanded: Boolean): RemoteViews {
+            val layout = if (expanded) R.layout.timer_expanded else R.layout.timer_compact
+            return RemoteViews(packageName, layout).apply {
+                setTextViewText(R.id.topic, title)
+                setChronometerCountDown(R.id.time, countDown)
+                setChronometer(R.id.time, base, null, running)
+                if (!running) setTextViewText(R.id.time, time)
+                if (expanded) {
+                    setViewVisibility(R.id.toggle, if (complete) View.GONE else View.VISIBLE)
+                    setTextViewText(R.id.toggle, if (running) "Ⅱ  일시정지" else "▶  이어가기")
+                    setTextViewText(R.id.finish, "✓  마치기")
+                    setOnClickPendingIntent(R.id.toggle, action(session, if (running) "pause" else "resume", 1))
+                    setOnClickPendingIntent(R.id.finish, action(session, "finish", 2))
+                }
+            }
         }
         builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setCategory("stopwatch")
-            .setContentTitle("기도 타이머")
-            .setContentText(detail)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentTitle(title)
+            .setContentText(if (confirmation) "아직 기도 중인가요?" else time)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setContentIntent(openApp)
-            .setShowWhen(running)
-            .setUsesChronometer(running)
+            .setShowWhen(false)
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(card(false))
+            .setCustomBigContentView(card(true))
         if (Build.VERSION.SDK_INT >= 31) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
-        if (running) {
-            builder.setWhen(if (countDown) sampled + value * 1000 else sampled - elapsed * 1000)
-        }
-        if (Build.VERSION.SDK_INT >= 24) builder.setChronometerCountDown(countDown)
-        if (!complete) {
-            builder.addAction(action(session, if (running) "pause" else "resume", if (running) "일시정지" else "이어가기", 1))
-        }
-        builder.addAction(action(session, "finish", "마치기", 2))
         return builder.build()
     }
 
-    private fun action(session: String, command: String, label: String, request: Int): Notification.Action {
+    private fun action(session: String, command: String, request: Int): PendingIntent {
         val intent = Intent(this, PrayerTimerService::class.java).setAction(command).putExtra("sessionId", session)
-        val pending = PendingIntent.getService(this, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Action.Builder(null, label, pending).build()
+        return PendingIntent.getService(this, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

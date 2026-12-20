@@ -68,6 +68,7 @@ class MainActivity : FlutterActivity() {
                     }
                     val intent = Intent(this, PrayerTimerService::class.java).apply {
                         putExtra("sessionId", id)
+                        putExtra("title", call.argument<String>("title"))
                         putExtra("elapsedSeconds", call.argument<Number>("elapsedSeconds")?.toLong() ?: 0L)
                         putExtra("durationSeconds", call.argument<Number>("durationSeconds")?.toLong() ?: 0L)
                         putExtra("sampledAtMillis", call.argument<Number>("sampledAtMillis")?.toLong() ?: System.currentTimeMillis())
@@ -98,6 +99,13 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == "com.amenmoa.OPEN_TIMER") {
+            intent.getStringExtra("sessionId")?.let { PrayerTimerService.onAction?.invoke("detail", it) }
         }
     }
 

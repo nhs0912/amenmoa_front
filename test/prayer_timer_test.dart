@@ -596,6 +596,7 @@ void main() {
       await tester.pump();
       expect(store.prayerLiveActivity, isTrue);
       expect(calls.single.method, 'update');
+      expect(calls.single.arguments['title'], '기도');
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       store.dispose();

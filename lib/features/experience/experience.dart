@@ -1362,6 +1362,7 @@ class _TimerPageState extends State<TimerPage>
       _basketIndex = next;
       _readingTopic = false;
     });
+    liveActivity?.update(clock);
     unawaited(_notifyTopicStart());
   }
 
@@ -1538,9 +1539,12 @@ class _TimerPageState extends State<TimerPage>
   );
 
   void _startLockScreen() {
-    liveActivity = PrayerLiveActivity(id)
-      ..listen(_handleNotification)
-      ..update(clock);
+    liveActivity = PrayerLiveActivity(
+      id,
+      topicTitle: () =>
+          _inBasket ? widget.basket[_basketIndex].title : widget.title,
+    )..listen(_handleNotification);
+    liveActivity?.update(clock);
   }
 
   void _enableLockScreen() {
@@ -1556,6 +1560,12 @@ class _TimerPageState extends State<TimerPage>
   void _handleNotification(String action) {
     if (!mounted || finishing || completed != null) return;
     switch (action) {
+      case 'detail':
+        setState(() {
+          _dimScreen = false;
+          _readingTopic = true;
+        });
+        setPrayerPageColor(active: true);
       case 'blocked':
         setState(() => _notificationBlocked = true);
       case 'pause' when clock.running:
