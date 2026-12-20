@@ -546,6 +546,34 @@ void main() {
   });
 
   testWidgets(
+    'mobile lock screen retries a rejected start once',
+    (tester) async {
+      const channel = MethodChannel('com.amenmoa/prayer_activity');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var attempts = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'update') attempts++;
+        return false;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      expect(PrayerLiveActivity.enabledByDefault, isTrue);
+      final activity = PrayerLiveActivity('test');
+      activity.update(PrayerTimerClock()..resume());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      expect(attempts, 2);
+      activity.end();
+      await tester.pump();
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
     'iOS activity uses lifecycle updates and omits the prayer topic',
     (tester) async {
       const channel = MethodChannel('com.amenmoa/prayer_activity');

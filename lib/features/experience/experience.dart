@@ -1553,6 +1553,7 @@ class _TimerPageState extends State<TimerPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refresh();
+      if (!finishing && completed == null) liveActivity?.update(clock);
       if (_keepScreenOn && !finishing) unawaited(_setKeepScreenOn(true));
     } else {
       unawaited(_checkpoint(force: true));

@@ -13,6 +13,18 @@ class MainActivity : FlutterActivity() {
     private var pendingUpdate: Intent? = null
     private var requestedNotifications = false
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingUpdate != null) requestTimerPermission()
+    }
+
+    private fun requestTimerPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && !requestedNotifications && hasWindowFocus()) {
+            requestedNotifications = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.amenmoa/prayer_activity")
@@ -37,14 +49,12 @@ class MainActivity : FlutterActivity() {
                         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                     ) {
                         pendingUpdate = intent
-                        if (!requestedNotifications && hasWindowFocus()) {
-                            requestedNotifications = true
-                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
-                        }
+                        requestTimerPermission()
+                        result.success(false)
                     } else {
-                        publish(intent)
+                        pendingUpdate = null
+                        result.success(publish(intent))
                     }
-                    result.success(true)
                 }
                 "end" -> {
                     pendingUpdate = null
@@ -56,14 +66,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun publish(intent: Intent) {
+    private fun publish(intent: Intent): Boolean {
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            return true
         } catch (error: IllegalStateException) {
             Log.w("PrayerTimer", "Android deferred starting the timer notification", error)
         } catch (error: SecurityException) {
             Log.w("PrayerTimer", "Android denied the timer notification", error)
         }
+        return false
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {

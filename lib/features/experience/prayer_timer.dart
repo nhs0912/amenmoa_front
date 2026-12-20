@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -114,6 +116,7 @@ class PrayerLiveActivity {
   final String id;
   Future<void> _pending = Future<void>.value();
   bool _ended = false;
+  Timer? _retry;
   static const _channel = MethodChannel('com.amenmoa/prayer_activity');
 
   static bool get supportsPlatform =>
@@ -121,8 +124,7 @@ class PrayerLiveActivity {
       (defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.android);
 
-  static bool get enabledByDefault =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get enabledByDefault => supportsPlatform;
 
   static bool get supportsActions =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -134,12 +136,13 @@ class PrayerLiveActivity {
     });
   }
 
-  void update(PrayerTimerClock clock) {
+  void update(PrayerTimerClock clock, {bool retry = true}) {
     if (_ended || !supportsPlatform) return;
+    _retry?.cancel();
     final sampledAt = clock.now;
     final elapsed = clock.elapsedAt(sampledAt);
     final goal = clock.goal;
-    _send('update', {
+    final arguments = <String, Object>{
       'sessionId': id,
       'title': '기도 타이머',
       'elapsedSeconds': elapsed.inSeconds,
@@ -149,20 +152,32 @@ class PrayerLiveActivity {
       'sampledAtMillis': sampledAt.millisecondsSinceEpoch,
       if (supportsActions && clock.running && clock.idleLimit != null)
         'idleSeconds': clock.idleLimit!.inSeconds,
-    });
+    };
+    _send('update', arguments, retry ? clock : null);
   }
 
   void end() {
     if (_ended || !supportsPlatform) return;
     _ended = true;
+    _retry?.cancel();
     if (supportsActions) _channel.setMethodCallHandler(null);
-    _send('end', {'sessionId': id});
+    _send('end', {'sessionId': id}, null);
   }
 
-  void _send(String method, Map<String, Object> arguments) {
+  void _send(
+    String method,
+    Map<String, Object> arguments,
+    PrayerTimerClock? retryClock,
+  ) {
     _pending = _pending.then((_) async {
       try {
-        await _channel.invokeMethod<bool>(method, arguments);
+        final shown = await _channel.invokeMethod<bool>(method, arguments);
+        _retry?.cancel();
+        if (shown == false && retryClock != null && !_ended) {
+          _retry = Timer(const Duration(seconds: 1), () {
+            update(retryClock, retry: false);
+          });
+        }
       } on MissingPluginException {
         // The timer is still usable on a build without the iOS extension.
       } on PlatformException {

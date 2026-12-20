@@ -92,6 +92,9 @@ class PrayerTimerService : Service() {
             .setContentIntent(openApp)
             .setShowWhen(running)
             .setUsesChronometer(running)
+        if (Build.VERSION.SDK_INT >= 31) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         if (running) {
             builder.setWhen(if (countDown) sampled + value * 1000 else sampled - elapsed * 1000)
         }
