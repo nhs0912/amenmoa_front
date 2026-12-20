@@ -1,7 +1,10 @@
 package com.amenmoa.app
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
@@ -12,6 +15,27 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var pendingUpdate: Intent? = null
     private var requestedNotifications = false
+    private var permissionPending = false
+
+    private fun channelBlocked(): Boolean = Build.VERSION.SDK_INT >= 26 &&
+        getSystemService(NotificationManager::class.java)
+            .getNotificationChannel(PrayerTimerService.CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
+
+    private fun notificationsBlocked(): Boolean = Build.VERSION.SDK_INT >= 24 &&
+        !getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    private fun openNotificationSettings() {
+        val intent = when {
+            Build.VERSION.SDK_INT >= 26 && !notificationsBlocked() && channelBlocked() ->
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, PrayerTimerService.CHANNEL_ID)
+            Build.VERSION.SDK_INT >= 26 -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        }
+        startActivity(intent)
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -21,6 +45,7 @@ class MainActivity : FlutterActivity() {
     private fun requestTimerPermission() {
         if (Build.VERSION.SDK_INT >= 33 && !requestedNotifications && hasWindowFocus()) {
             requestedNotifications = true
+            permissionPending = true
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
         }
     }
@@ -31,6 +56,10 @@ class MainActivity : FlutterActivity() {
         PrayerTimerService.onAction = { action, id -> channel.invokeMethod(action, id) }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "openSettings" -> {
+                    openNotificationSettings()
+                    result.success(true)
+                }
                 "update" -> {
                     val id = call.argument<String>("sessionId")
                     if (id == null) {
@@ -50,6 +79,12 @@ class MainActivity : FlutterActivity() {
                     ) {
                         pendingUpdate = intent
                         requestTimerPermission()
+                        if (requestedNotifications && !permissionPending) {
+                            channel.invokeMethod("blocked", id)
+                        }
+                        result.success(false)
+                    } else if (notificationsBlocked() || channelBlocked()) {
+                        channel.invokeMethod("blocked", id)
                         result.success(false)
                     } else {
                         pendingUpdate = null
@@ -81,9 +116,16 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == NOTIFICATION_REQUEST) {
+            permissionPending = false
             val update = pendingUpdate
             pendingUpdate = null
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && update != null) publish(update)
+            if (update != null) {
+                if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && !channelBlocked()) {
+                    publish(update)
+                } else {
+                    update.getStringExtra("sessionId")?.let { PrayerTimerService.onAction?.invoke("blocked", it) }
+                }
+            }
         }
     }
 

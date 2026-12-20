@@ -574,6 +574,36 @@ void main() {
   );
 
   testWidgets(
+    'Android can enable a previously disabled lock screen during prayer',
+    (tester) async {
+      const channel = MethodChannel('com.amenmoa/prayer_activity');
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final store = PrayerStore()..prayerLiveActivity = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TimerPage(store: store, title: '기도', kind: '개인 기도'),
+        ),
+      );
+      expect(calls, isEmpty);
+      await tester.tap(find.text('잠금 화면 켜기'));
+      await tester.pump();
+      expect(store.prayerLiveActivity, isTrue);
+      expect(calls.single.method, 'update');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      store.dispose();
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
+  testWidgets(
     'iOS activity uses lifecycle updates and omits the prayer topic',
     (tester) async {
       const channel = MethodChannel('com.amenmoa/prayer_activity');

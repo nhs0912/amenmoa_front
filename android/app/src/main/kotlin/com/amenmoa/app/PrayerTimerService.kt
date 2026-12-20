@@ -84,6 +84,7 @@ class PrayerTimerService : Service() {
             else -> "기도 중"
         }
         builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setCategory("stopwatch")
             .setContentTitle("기도 타이머")
             .setContentText(detail)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -123,7 +124,7 @@ class PrayerTimerService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "prayer_timer"
+        const val CHANNEL_ID = "prayer_timer"
         private const val NOTIFICATION_ID = 415
         var onAction: ((String, String) -> Unit)? = null
     }

@@ -129,6 +129,10 @@ class PrayerLiveActivity {
   static bool get supportsActions =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  void openSettings() {
+    if (!_ended && supportsActions) _send('openSettings', {}, null);
+  }
+
   void listen(void Function(String action) callback) {
     if (!supportsActions) return;
     _channel.setMethodCallHandler((call) async {

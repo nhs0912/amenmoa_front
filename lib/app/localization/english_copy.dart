@@ -1,4 +1,6 @@
 const englishCopy = <String, String>{
+  "잠금 화면 켜기": "Lock screen",
+  "알림 설정": "Alerts",
   "지정한 친구만 보기": "Selected friends only",
   "공개할 친구 선택": "Choose friends",
   "선택한 친구 {count}명": "{count} friends selected",

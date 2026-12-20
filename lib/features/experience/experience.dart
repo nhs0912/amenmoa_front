@@ -1308,6 +1308,7 @@ class _TimerPageState extends State<TimerPage>
   late final String id;
   late final DateTime _startedAt;
   PrayerLiveActivity? liveActivity;
+  bool _notificationBlocked = false;
   PrayerEntry? completed;
   bool finishing = false;
   bool awaitingConfirmation = false;
@@ -1501,9 +1502,7 @@ class _TimerPageState extends State<TimerPage>
     store.beginTimer(id);
     unawaited(_checkpoint(force: true));
     if (store.prayerLiveActivity && PrayerLiveActivity.supportsPlatform) {
-      liveActivity = PrayerLiveActivity(id)
-        ..listen(_handleNotification)
-        ..update(clock);
+      _startLockScreen();
     }
     _updateTabTitle();
     ticker = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
@@ -1538,9 +1537,27 @@ class _TimerPageState extends State<TimerPage>
         : '${clockLabel(_displaySeconds)} ${clock.running ? '기도 중' : '일시정지'}',
   );
 
+  void _startLockScreen() {
+    liveActivity = PrayerLiveActivity(id)
+      ..listen(_handleNotification)
+      ..update(clock);
+  }
+
+  void _enableLockScreen() {
+    if (_notificationBlocked) {
+      liveActivity?.openSettings();
+      return;
+    }
+    setState(() => widget.store.prayerLiveActivity = true);
+    _startLockScreen();
+    unawaited(widget.store.save());
+  }
+
   void _handleNotification(String action) {
     if (!mounted || finishing || completed != null) return;
     switch (action) {
+      case 'blocked':
+        setState(() => _notificationBlocked = true);
       case 'pause' when clock.running:
       case 'resume' when !clock.running && !clock.goalReached:
         _togglePause();
@@ -1553,7 +1570,10 @@ class _TimerPageState extends State<TimerPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refresh();
-      if (!finishing && completed == null) liveActivity?.update(clock);
+      if (!finishing && completed == null) {
+        _notificationBlocked = false;
+        liveActivity?.update(clock);
+      }
       if (_keepScreenOn && !finishing) unawaited(_setKeepScreenOn(true));
     } else {
       unawaited(_checkpoint(force: true));
@@ -1787,6 +1807,14 @@ class _TimerPageState extends State<TimerPage>
           ),
           actions: [
             ...?widget.roomActions,
+            if (PrayerLiveActivity.supportsActions &&
+                (liveActivity == null || _notificationBlocked))
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: foreground),
+                icon: const Icon(Icons.notifications_off_outlined),
+                label: UiText(_notificationBlocked ? '알림 설정' : '잠금 화면 켜기'),
+                onPressed: finishing ? null : _enableLockScreen,
+              ),
             if (!_dimScreen)
               IconButton(
                 tooltip: AppCopy.text(context, '글씨 크기'),
