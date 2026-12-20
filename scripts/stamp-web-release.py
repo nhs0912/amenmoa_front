@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -32,9 +33,22 @@ if font_manifest.exists():
                 font_versions[f"assets/{asset}"] = f"assets/{versioned}"
     font_manifest.write_text(json.dumps(families, separators=(",", ":")))
 
+# CanvasKit JS and Wasm share an ABI. Give the entire set one cache key,
+# including worker files loaded relative to the renderer's base URL.
+renderer = web / "canvaskit"
+digest = hashlib.sha256()
+for path in sorted(renderer.rglob("*")):
+    if path.is_file():
+        digest.update(path.relative_to(renderer).as_posix().encode())
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+renderer_dir = f"canvaskit-{digest.hexdigest()[:16]}"
+# Keep the original paths for clients still using the previous bootstrap.
+shutil.copytree(renderer, web / renderer_dir)
+
 index = web / "index.html"
 index_html = (
     index.read_text()
+    .replace("'canvaskit/", f"'{renderer_dir}/")
     .replace('data-release="local"', f'data-release="{release}"')
     .replace('data-version="local"', f'data-version="{version.group(1)}"')
     .replace("?release=local", f"?release={release}")
@@ -45,6 +59,10 @@ index.write_text(index_html)
 
 bootstrap = web / "flutter_bootstrap.js"
 source = bootstrap.read_text()
+base = "new URL('canvaskit/', document.baseURI)"
+if base not in source:
+    raise SystemExit("CanvasKit base URL missing")
+source = source.replace(base, f"new URL('{renderer_dir}/', document.baseURI)")
 if '"mainJsPath":"main.dart.js"' not in source:
     raise SystemExit("Flutter entry point missing")
 bootstrap.write_text(source.replace('"mainJsPath":"main.dart.js"', f'"mainJsPath":"main.dart.js?release={release}"'))

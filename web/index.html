@@ -96,6 +96,7 @@
       const jsPreload = document.createElement('link');
       jsPreload.rel = 'preload';
       jsPreload.as = 'script';
+      jsPreload.crossOrigin = 'anonymous';
       jsPreload.href = base + 'canvaskit.js';
       const wasmPreload = document.createElement('link');
       wasmPreload.rel = 'preload';
