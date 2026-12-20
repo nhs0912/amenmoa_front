@@ -4,7 +4,7 @@ import 'package:amenmoa_front/app/theme/app_theme.dart';
 import 'package:amenmoa_front/features/prayer_feed/feed_comments_page.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

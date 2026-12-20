@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PrayerTextScale extends StatelessWidget {
   const PrayerTextScale({super.key, required this.factor, required this.child});

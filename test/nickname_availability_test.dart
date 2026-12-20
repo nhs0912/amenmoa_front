@@ -5,7 +5,7 @@ import 'package:amenmoa_front/features/auth/domain/nickname_availability.dart';
 import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
 import 'package:amenmoa_front/features/auth/presentation/nickname_availability_controller.dart';
 import 'package:amenmoa_front/features/auth/presentation/nickname_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class PendingNicknameChecker implements NicknameAvailabilityChecker {

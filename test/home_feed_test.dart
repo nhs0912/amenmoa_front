@@ -10,7 +10,7 @@ import 'package:amenmoa_front/features/prayer_feed/home_feed_page.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
 import 'package:amenmoa_front/features/prayer_feed/topic_composer_page.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

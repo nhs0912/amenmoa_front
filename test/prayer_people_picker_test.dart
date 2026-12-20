@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:amenmoa_front/features/prayer_topics/domain/prayer_topic.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Gives phone pages their available width and keeps wider pages readable.
 class ContentFrame extends StatelessWidget {

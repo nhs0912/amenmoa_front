@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The original praying-hands and cross logo supplied in the storyboard.
 class BrandLogo extends StatelessWidget {

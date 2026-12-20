@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/localization/app_language.dart';
 import '../data/supabase_email_auth_repository.dart';

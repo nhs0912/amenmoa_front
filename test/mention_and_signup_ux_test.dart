@@ -3,7 +3,7 @@ import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
 import 'package:amenmoa_front/features/auth/presentation/email_auth_pages.dart';
 import 'package:amenmoa_front/features/prayer_feed/feed_text_input.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

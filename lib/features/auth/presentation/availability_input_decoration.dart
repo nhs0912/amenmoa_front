@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared visual states for nickname and email availability fields.
 enum AvailabilityInputState { neutral, checking, available, invalid }

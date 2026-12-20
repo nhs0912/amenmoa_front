@@ -6,7 +6,7 @@ import 'package:amenmoa_front/features/auth/presentation/email_auth_pages.dart';
 import 'package:amenmoa_front/features/auth/presentation/nickname_page.dart';
 import 'package:amenmoa_front/features/experience/experience.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

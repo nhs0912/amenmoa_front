@@ -4,7 +4,7 @@ import 'package:amenmoa_front/features/experience/experience.dart';
 import 'package:amenmoa_front/features/experience/prayer_timer.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_rooms.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

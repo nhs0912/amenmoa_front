@@ -9,7 +9,7 @@ import 'package:amenmoa_front/features/auth/data/supabase_password_login_api.dar
 import 'package:amenmoa_front/features/auth/domain/session_repository.dart';
 import 'package:amenmoa_front/features/auth/presentation/social_buttons.dart';
 import 'package:amenmoa_front/features/auth/presentation/startup_gate.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
