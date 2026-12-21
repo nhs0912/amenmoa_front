@@ -34,6 +34,7 @@ class SupabaseNicknameApi {
       String? name,
       String? contactEmail,
       String? preferredLanguage,
+      String? preferredTheme,
     })
   >
   readProfile(String token, String userId) async {
@@ -45,8 +46,20 @@ class SupabaseNicknameApi {
       nickname: _profileNickname(response, userId),
       name: body?['name'] as String?,
       contactEmail: body?['contactEmail'] as String?,
+      preferredTheme: body?['preferredTheme'] as String?,
       preferredLanguage: body?['preferredLanguage'] as String?,
     );
+  }
+
+  Future<void> savePreferredTheme(String token, String theme) async {
+    final response = await _request(
+      'PUT',
+      '/api/v1/me/theme',
+      token,
+      body: {'theme': theme},
+    );
+    _checkWithdrawal(response);
+    if (response.statusCode != 200) throw _profileUnavailable;
   }
 
   Future<void> savePreferredLanguage(String token, String languageCode) async {

@@ -341,17 +341,11 @@ class ApiPrayerTopicRepository
   );
 
   @override
-  Future<int> markTopicRead(String id) async {
-    final result = await _request(
-      'PUT',
-      '$_feed/${Uri.encodeComponent(id)}/read',
-    );
-    return result['readerCount'] as int;
-  }
-
-  @override
-  Future<void> deleteGroup(String id) async =>
-      _request('DELETE', '$_feed/groups/${Uri.encodeComponent(id)}');
+  Future<void> deleteGroup(String id, String confirmation) async => _request(
+    'DELETE',
+    '$_feed/groups/${Uri.encodeComponent(id)}',
+    body: {'confirmation': confirmation},
+  );
 
   @override
   Future<void> deleteTopic(String topicId) async {
@@ -390,7 +384,7 @@ class ApiPrayerTopicRepository
 
   @override
   Future<FeedTopic> loadTopic(String topicId) async => FeedTopic.fromJson(
-    await _request('GET', '$_feed/${Uri.encodeComponent(topicId)}')
+    await _request('PUT', '$_feed/${Uri.encodeComponent(topicId)}/open')
         as Map<String, dynamic>,
   );
 

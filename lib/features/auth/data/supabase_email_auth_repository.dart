@@ -21,6 +21,7 @@ class SupabaseEmailAuthRepository
         NicknameAvailabilityChecker,
         NicknameRepository,
         LanguagePreferenceRepository,
+        ThemePreferenceRepository,
         SpringPasswordRepository,
         PasswordResetRepository {
   SupabaseEmailAuthRepository({
@@ -286,6 +287,20 @@ class SupabaseEmailAuthRepository
   int _nicknameRevision = 0;
   ({String userId, String? nickname, String? name})? _serverNickname;
   ({String userId, String? language})? _serverPreferredLanguage;
+  ({String userId, String? theme})? _serverTheme;
+
+  @override
+  Future<void> savePreferredTheme(String userId, String theme) async {
+    final generation = _logoutGeneration;
+    final api = nicknameApi;
+    if (api == null) return;
+    final session = await _nicknameSession(generation);
+    if (session.user.id != userId) return;
+    await api.savePreferredTheme(session.accessToken, theme);
+    _requireCurrentGeneration(generation);
+    _serverTheme = (userId: userId, theme: theme);
+  }
+
   static const _requestTimeout = Duration(seconds: 10);
 
   @override
@@ -319,6 +334,7 @@ class SupabaseEmailAuthRepository
           _serverNickname = null;
           _serverContactEmail = null;
           _serverPreferredLanguage = null;
+          _serverTheme = null;
           _linkedIdentityCache = null;
           return null;
         }
@@ -592,6 +608,7 @@ class SupabaseEmailAuthRepository
         name: profile.name,
       );
       _serverContactEmail = (userId: userId, email: profile.contactEmail);
+      _serverTheme = (userId: userId, theme: profile.preferredTheme);
       _serverPreferredLanguage = (
         userId: userId,
         language: profile.preferredLanguage,
@@ -763,6 +780,7 @@ class SupabaseEmailAuthRepository
     _serverNickname = null;
     _serverContactEmail = null;
     _serverPreferredLanguage = null;
+    _serverTheme = null;
     storage.suspendWrites();
     try {
       // GoTrue removes the in-memory session before requesting revocation.
@@ -798,6 +816,9 @@ class SupabaseEmailAuthRepository
     ),
     email: user.email,
     name: _serverNickname?.userId == user.id ? _serverNickname?.name : null,
+    preferredTheme: _serverTheme?.userId == user.id
+        ? _serverTheme?.theme
+        : null,
     preferredLanguage: _serverPreferredLanguage?.userId == user.id
         ? _serverPreferredLanguage?.language
         : null,

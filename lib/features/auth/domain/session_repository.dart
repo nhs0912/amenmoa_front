@@ -9,6 +9,7 @@ class AppSession {
     this.nickname,
     this.name,
     this.preferredLanguage,
+    this.preferredTheme,
     this.signInNotice,
     this.emailVerificationNotice,
   });
@@ -19,6 +20,7 @@ class AppSession {
   final String? nickname;
   final String? name;
   final String? preferredLanguage;
+  final String? preferredTheme;
 
   /// Displayed after an interactive sign-in and kept out of session storage.
   final String? signInNotice;
@@ -46,6 +48,10 @@ String? validateNickname(String? value) {
 
 abstract interface class NicknameRepository {
   Future<AppSession> saveNickname(String nickname);
+}
+
+abstract interface class ThemePreferenceRepository {
+  Future<void> savePreferredTheme(String userId, String theme);
 }
 
 abstract interface class LanguagePreferenceRepository {

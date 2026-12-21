@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../../app/web_app_features.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
@@ -51,7 +52,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   bool _refreshing = false;
   bool _savingNickname = false;
   int _sessionVersion = 0;
-  String? _boundLanguageUserId;
+  String? _boundPreferenceUserId;
   AppSession? _session;
   ApiPrayerTopicRepository? _feedRepository;
   String? _error;
@@ -160,7 +161,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = error ?? socialError ?? _error;
     });
     _scheduleSessionCheck();
-    _syncAccountLanguage(_session);
+    _syncAccountPreferences(_session);
     if (_session case final restored?) {
       _showSessionNotice(
         restored,
@@ -169,19 +170,32 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     }
   }
 
-  void _syncAccountLanguage(AppSession? session) {
+  void _syncAccountPreferences(AppSession? session) {
     final language = AppLanguage.maybeOf(context);
     if (language == null) return;
     if (session == null) {
-      if (_boundLanguageUserId != null) {
-        _boundLanguageUserId = null;
+      if (_boundPreferenceUserId != null) {
+        _boundPreferenceUserId = null;
+        AppTheme.unbind();
         unawaited(language.unbindAccount());
       }
       return;
     }
-    if (_boundLanguageUserId == session.userId) return;
-    _boundLanguageUserId = session.userId;
+    if (_boundPreferenceUserId == session.userId) return;
+    _boundPreferenceUserId = session.userId;
     final repo = widget.sessionRepository;
+    final themeRepo = repo is ThemePreferenceRepository
+        ? repo as ThemePreferenceRepository
+        : null;
+    unawaited(
+      AppTheme.bind(
+        session.userId,
+        session.preferredTheme,
+        themeRepo == null
+            ? null
+            : (value) => themeRepo.savePreferredTheme(session.userId, value),
+      ),
+    );
     final languageRepo = repo is LanguagePreferenceRepository
         ? repo as LanguagePreferenceRepository
         : null;
@@ -242,7 +256,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   void _showSignedOut(String? error) {
     _sessionVersion++;
     _expiryTimer?.cancel();
-    _syncAccountLanguage(null);
+    _syncAccountPreferences(null);
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
       _session = null;
@@ -262,7 +276,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _error = null;
     });
     _scheduleSessionCheck();
-    _syncAccountLanguage(session);
+    _syncAccountPreferences(session);
     _showSessionNotice(
       session,
       session.emailVerificationNotice ?? session.signInNotice,

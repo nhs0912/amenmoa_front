@@ -151,26 +151,6 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         _topics = more ? [..._topics, ...result.items] : result.items;
         _nextBefore = result.nextBefore;
       });
-      if (topicId != null && !result.items.single.mine) {
-        try {
-          final count = await repository.markTopicRead(topicId);
-          if (!mounted || generation != _loadGeneration || _topics.isEmpty) {
-            return;
-          }
-          final current = _topics.single;
-          setState(() {
-            _topics = [
-              FeedTopic.withInteractions(
-                current,
-                current.interactions,
-                readerCount: count,
-              ),
-            ];
-          });
-        } on Object {
-          // A failed read receipt must not hide the prayer.
-        }
-      }
     } on Object catch (error) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {

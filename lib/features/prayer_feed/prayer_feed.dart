@@ -395,8 +395,7 @@ abstract interface class PrayerFeedRepository {
     bool? hideShareCount,
     bool? commentsEnabled,
   });
-  Future<int> markTopicRead(String id);
-  Future<void> deleteGroup(String id);
+  Future<void> deleteGroup(String id, String confirmation);
   Future<void> deleteTopic(String topicId);
   Future<FeedInteractions> setReaction(String topicId, String? type);
   Future<FeedInteractions> setRepost(String topicId, bool enabled);

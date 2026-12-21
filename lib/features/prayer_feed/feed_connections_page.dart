@@ -91,28 +91,58 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
   Future<void> _remove(
     String prompt,
     String button,
-    Future<void> Function() action,
-  ) async {
+    Future<void> Function()? action, {
+    FeedGroup? deleting,
+  }) async {
+    var typed = '';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(prompt),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const UiText('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(button),
-          ),
-        ],
+      barrierDismissible: deleting == null,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          scrollable: true,
+          title: Text(prompt),
+          content: deleting == null
+              ? null
+              : TextField(
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: AppCopy.text(context, '모임 이름 입력'),
+                    helperText: deleting.name,
+                    helperMaxLines: 3,
+                  ),
+                  onChanged: (value) => refresh(() => typed = value),
+                ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const UiText('취소'),
+            ),
+            FilledButton(
+              style: deleting == null
+                  ? null
+                  : FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                    ),
+              onPressed:
+                  deleting != null && (typed.isEmpty || typed != deleting.name)
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(button),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted || confirmed != true) return;
     setState(() => _working = true);
     try {
-      await action();
+      if (deleting != null) {
+        await _repository.deleteGroup(deleting.id, typed);
+      } else {
+        await action!();
+      }
       if (mounted) await _load();
     } on Object catch (error) {
       if (mounted) {
@@ -184,7 +214,8 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               {'name': group.name},
             ),
             AppCopy.text(context, '모임 삭제'),
-            () => _repository.deleteGroup(group.id),
+            null,
+            deleting: group,
           ),
     icon: const Icon(Icons.delete_outline),
     label: const UiText('모임 삭제'),

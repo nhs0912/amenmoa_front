@@ -43,7 +43,6 @@ class _AmenMoaAppState extends State<AmenMoaApp> {
   void initState() {
     super.initState();
     _language = AppLanguage();
-    unawaited(AppTheme.restore());
     _browserHistory = BrowserHistory();
     unawaited(_language.restore());
   }

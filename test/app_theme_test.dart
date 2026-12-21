@@ -4,6 +4,33 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test(
+    'Account theme survives failed sync and retries at next login',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      addTearDown(AppTheme.unbind);
+      await AppTheme.bind(
+        'one',
+        'dark',
+        (value) async => throw StateError('offline'),
+      );
+      expect(AppTheme.mode.value, ThemeMode.dark);
+      await AppTheme.select(ThemeMode.light);
+      AppTheme.unbind();
+      await AppTheme.restore();
+      expect(AppTheme.mode.value, ThemeMode.light);
+      final saved = <String>[];
+      await AppTheme.bind('one', 'dark', (value) async {
+        saved.add(value);
+      });
+      expect(saved, ['light']);
+      await AppTheme.bind('two', 'system', null);
+      expect(AppTheme.mode.value, ThemeMode.system);
+      await AppTheme.bind('one', 'dark', null);
+      expect(AppTheme.mode.value, ThemeMode.dark);
+    },
+  );
+
   testWidgets(
     'Theme follows the OS by default and remembers manual overrides',
     (tester) async {
