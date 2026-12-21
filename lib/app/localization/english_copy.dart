@@ -1,4 +1,11 @@
 const englishCopy = <String, String>{
+  "{name} 모임과 모임 기도제목, 공지를 모두 삭제할까요? 되돌릴 수 없어요.": "Delete {name}, its prayer requests and announcements? This cannot be undone.",
+  "모임 삭제": "Delete group",
+  "읽은 사람": "Readers",
+  "다크 모드": "Dark",
+  "라이트 모드": "Light",
+  "기기 설정 따르기": "Use device settings",
+  "화면 테마": "Appearance",
   "잠금 화면 켜기": "Lock screen",
   "알림 설정": "Alerts",
   "지정한 친구만 보기": "Selected friends only",

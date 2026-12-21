@@ -1,18 +1,46 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppTheme {
   static const seedColor = Color(0xFF163F34);
 
-  static ThemeData get light {
-    final colorScheme = ColorScheme.fromSeed(seedColor: seedColor);
+  static final mode = ValueNotifier(ThemeMode.system);
+  static const _key = 'appearance.themeMode';
+
+  static Future<void> restore() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_key);
+    mode.value = ThemeMode.values.firstWhere(
+      (m) => m.name == saved,
+      orElse: () => ThemeMode.system,
+    );
+  }
+
+  static Future<void> select(ThemeMode? next) async {
+    if (next == null) return;
+    mode.value = next;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, next.name);
+  }
+
+  static ThemeData get light => _build(Brightness.light);
+  static ThemeData get dark => _build(Brightness.dark);
+
+  static ThemeData _build(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final background = dark ? const Color(0xFF101714) : const Color(0xFFFAF7F0);
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: seedColor,
+      brightness: brightness,
+    );
 
     return ThemeData(
       useMaterial3: true,
       fontFamilyFallback: const ['AmenMoaHangul', 'AmenMoaJapanese'],
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: const Color(0xFFFAF7F0),
+      scaffoldBackgroundColor: background,
       appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFFFAF7F0),
+        backgroundColor: background,
         foregroundColor: colorScheme.onSurface,
         centerTitle: false,
       ),
@@ -28,12 +56,14 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: dark ? colorScheme.surfaceContainerHigh : Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colorScheme.surface,
-        indicatorColor: const Color(0xFFE5EDD9),
+        indicatorColor: dark
+            ? colorScheme.secondaryContainer
+            : const Color(0xFFE5EDD9),
         elevation: 0,
       ),
     );

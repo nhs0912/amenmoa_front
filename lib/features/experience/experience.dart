@@ -11,6 +11,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../auth/domain/session_repository.dart';
 import '../../app/localization/app_language.dart';
 import '../../app/app_version_setting.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/web_app_features.dart';
 import '../../shared/widgets/content_frame.dart';
 import '../../shared/widgets/prayer_text_scale.dart';
@@ -629,12 +630,16 @@ class Paper extends StatelessWidget {
   final bool feedRow;
   @override
   Widget build(BuildContext context) => Material(
-    color: color,
+    color: Theme.of(context).brightness == Brightness.dark && color != forest
+        ? Theme.of(context).colorScheme.surfaceContainer
+        : color,
     shape: feedRow
         ? const Border(bottom: BorderSide(color: Color(0xFFE1DBCF)))
         : RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: Color(0xFFE2E8E0)),
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -2766,8 +2771,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
                     child: Text(
                       _periodLabel(context, range),
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(color: forest),
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                   ),
                   if (range != null)
@@ -2787,8 +2793,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
               Text(
                 _totalDuration(context, seconds),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium
-                    ?.copyWith(color: forest, fontWeight: FontWeight.w800),
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -2798,7 +2806,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 }),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: forest),
+                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -2924,7 +2932,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: isSelected
-                          ? Border.all(color: forest, width: 2)
+                          ? Border.all(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 2,
+                            )
                           : null,
                     ),
                     child: DecoratedBox(
@@ -2951,7 +2962,13 @@ class _RecordsScreenState extends State<RecordsScreen> {
                                   ? (darkFill
                                         ? const Color(0xFFFFAEAF)
                                         : const Color(0xFFB3261E))
-                                  : (darkFill ? Colors.white : forest),
+                                  : (darkFill
+                                        ? Colors.white
+                                        : (isToday
+                                              ? forest
+                                              : Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface)),
                               fontWeight: hasEntry || isToday
                                   ? FontWeight.bold
                                   : null,
@@ -3062,7 +3079,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
               value: (seconds / (goal * 60)).clamp(0.0, 1.0),
               minHeight: 7,
               borderRadius: BorderRadius.circular(8),
-              color: reached ? const Color(0xFF79500C) : forest,
+              color: Theme.of(context).colorScheme.primary,
               semanticsLabel: AppCopy.text(context, '목표 기도 진행률'),
             ),
             UiText(
@@ -3768,6 +3785,29 @@ class _SettingsPageState extends State<_SettingsPage> {
               title: '화면과 언어',
               children: [
                 const AppLanguagePicker(),
+                DropdownButtonFormField<ThemeMode>(
+                  initialValue: AppTheme.mode.value,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.brightness_6_outlined),
+                    labelText: AppCopy.text(context, '화면 테마'),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: ThemeMode.system,
+                      child: UiText('기기 설정 따르기'),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.light,
+                      child: UiText('라이트 모드'),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.dark,
+                      child: UiText('다크 모드'),
+                    ),
+                  ],
+                  onChanged: AppTheme.select,
+                ),
                 DropdownButtonFormField<FeedNameDisplay>(
                   isExpanded: true,
                   initialValue: widget.store.feedNameDisplay,

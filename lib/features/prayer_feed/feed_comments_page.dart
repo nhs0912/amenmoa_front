@@ -14,7 +14,6 @@ import 'mention_suggestions.dart';
 import 'prayer_feed.dart';
 import 'prayer_participants_page.dart';
 
-const _igTextPrimary = Color(0xFF111111);
 const _igTextSecondary = Color(0xFF737373);
 const _igDivider = Color(0xFFEFEFEF);
 const _igBorder = Color(0xFFDBDBDB);
@@ -371,7 +370,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
               : EdgeInsets.zero,
           decoration: highlighted
               ? BoxDecoration(
-                  color: const Color(0xFFF2F6F3),
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(14),
                 )
               : null,
@@ -407,7 +406,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                           child: Text(
                             name,
                             style: const TextStyle(
-                              color: _igTextPrimary,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               height: 1.25,
@@ -473,7 +471,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     MentionText(
                       comment.body,
                       style: const TextStyle(
-                        color: _igTextPrimary,
                         fontSize: 14,
                         height: 1.42,
                         letterSpacing: -0.1,
@@ -632,7 +629,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     final myComment = _myLatestComment;
 
     return ColoredBox(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       child: SafeArea(
         top: false,
         child: Material(
@@ -651,7 +648,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                           const UiText(
                             '댓글',
                             style: TextStyle(
-                              color: _igTextPrimary,
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.2,
@@ -685,7 +681,9 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: Material(
-                          color: const Color(0xFFFAFAFA),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHigh,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                             side: const BorderSide(color: _igDivider),
@@ -698,7 +696,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                 MentionText(
                                   widget.topic.title,
                                   style: const TextStyle(
-                                    color: _igTextPrimary,
                                     fontSize: 16.5,
                                     fontWeight: FontWeight.w700,
                                     height: 1.4,
@@ -721,7 +718,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      color: Color(0xFF333333),
                                       fontSize: 14,
                                       height: 1.5,
                                     ),
@@ -773,7 +769,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                         child: UiText(
                           '댓글',
                           style: TextStyle(
-                            color: _igTextPrimary,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.2,
@@ -830,9 +825,9 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                 ),
               ),
               DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(top: BorderSide(color: _igDivider)),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                  border: const Border(top: BorderSide(color: _igDivider)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
@@ -888,7 +883,9 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                               child: Container(
                                 clipBehavior: Clip.antiAlias,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerLowest,
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(color: _igBorder),
                                 ),
@@ -897,7 +894,9 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                   children: [
                                     if (_replyTo case final parent?)
                                       ColoredBox(
-                                        color: const Color(0xFFF2F2F2),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .surfaceContainerHigh,
                                         child: Padding(
                                           padding: const EdgeInsets.fromLTRB(
                                             12,
@@ -968,7 +967,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                                 TextMagnifierConfiguration
                                                     .disabled,
                                             style: const TextStyle(
-                                              color: _igTextPrimary,
                                               fontSize: 16,
                                               height: 1.35,
                                             ),
@@ -1222,7 +1220,7 @@ class _CommentActionOverlay extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surfaceContainerLowest,
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
@@ -1254,7 +1252,6 @@ class _CommentActionOverlay extends StatelessWidget {
                                     name,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      color: _igTextPrimary,
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -1278,11 +1275,7 @@ class _CommentActionOverlay extends StatelessWidget {
                               comment.body,
                               maxLines: 4,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: _igTextPrimary,
-                                fontSize: 14,
-                                height: 1.4,
-                              ),
+                              style: const TextStyle(fontSize: 14, height: 1.4),
                             ),
                           ],
                         ),
@@ -1295,7 +1288,7 @@ class _CommentActionOverlay extends StatelessWidget {
                   width: 224,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surfaceContainerLowest,
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
@@ -1311,7 +1304,6 @@ class _CommentActionOverlay extends StatelessWidget {
                       _CommentMenuRow(
                         icon: Icons.send_outlined,
                         label: '공유',
-                        color: _igTextPrimary,
                         onTap: () =>
                             Navigator.of(context).pop(_CommentMenuAction.share),
                       ),

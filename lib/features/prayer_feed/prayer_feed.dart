@@ -52,6 +52,7 @@ class FeedTopic {
       authorAvatarVersion = json['authorAvatarVersion'] as String?,
       authorFollowed = json['authorFollowed'] as bool? ?? false,
       mine = json['mine'] as bool,
+      readerCount = json['readerCount'] as int? ?? 0,
       canDelete = json['canDelete'] as bool? ?? json['mine'] as bool,
       title = json['title'] as String,
       body = json['body'] as String,
@@ -76,7 +77,9 @@ class FeedTopic {
     FeedTopic topic,
     this.interactions, {
     bool? authorFollowed,
-  }) : id = topic.id,
+    int? readerCount,
+  }) : readerCount = readerCount ?? topic.readerCount,
+       id = topic.id,
        author = topic.author,
        authorId = topic.authorId,
        authorName = topic.authorName,
@@ -101,6 +104,7 @@ class FeedTopic {
   final String? authorId, authorName, authorAvatarVersion;
   final bool authorFollowed, hideLikeCount, hideShareCount, commentsEnabled;
   final bool mine, canDelete;
+  final int readerCount;
   final FeedVisibility visibility;
   final String? groupName, groupId, repostedBy;
   final DateTime createdAt;
@@ -201,11 +205,12 @@ class FeedGroup {
     : id = json['id'] as String,
       name = json['name'] as String,
       public = json['public'] == true,
+      canDelete = json['canDelete'] == true,
       joined = json['joined'] as bool? ?? true,
       inviteCode = json['inviteCode'] as String?;
 
   final String id, name;
-  final bool public, joined;
+  final bool public, joined, canDelete;
   final String? inviteCode;
 }
 
@@ -390,6 +395,8 @@ abstract interface class PrayerFeedRepository {
     bool? hideShareCount,
     bool? commentsEnabled,
   });
+  Future<int> markTopicRead(String id);
+  Future<void> deleteGroup(String id);
   Future<void> deleteTopic(String topicId);
   Future<FeedInteractions> setReaction(String topicId, String? type);
   Future<FeedInteractions> setRepost(String topicId, bool enabled);

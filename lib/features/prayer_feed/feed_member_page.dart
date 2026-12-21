@@ -750,10 +750,12 @@ class _MemberTopicsState extends State<_MemberTopics> {
                   ],
                 ),
                 child: Material(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
-                    side: const BorderSide(color: Color(0xFFE7E2D8)),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -831,7 +833,6 @@ class _MemberTopicsState extends State<_MemberTopics> {
                                 child: Text(
                                   post.title,
                                   style: const TextStyle(
-                                    color: Color(0xFF12231B),
                                     fontSize: 18.5,
                                     fontWeight: FontWeight.w800,
                                     height: 1.42,
@@ -857,7 +858,6 @@ class _MemberTopicsState extends State<_MemberTopics> {
                               maxLines: largeText ? 5 : 4,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Color(0xFF2B3C34),
                                 fontSize: 15.5,
                                 height: 1.68,
                                 letterSpacing: -0.1,
@@ -896,7 +896,7 @@ class _MemberTopicsState extends State<_MemberTopics> {
                           if (post.interactions.prayerParticipantCount > 0 ||
                               widget.store != null) ...[
                             const SizedBox(height: 12),
-                            const Divider(height: 1, color: Color(0xFFF0ECE3)),
+                            const Divider(height: 1),
                             const SizedBox(height: 10),
                           ],
                           if (post.interactions.prayerParticipantCount > 0)
@@ -904,11 +904,7 @@ class _MemberTopicsState extends State<_MemberTopics> {
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Row(
                                 children: [
-                                  const Icon(
-                                    Icons.schedule,
-                                    size: 15.5,
-                                    color: Color(0xFF2A5B4B),
-                                  ),
+                                  const Icon(Icons.schedule, size: 15.5),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
@@ -926,7 +922,6 @@ class _MemberTopicsState extends State<_MemberTopics> {
                                         },
                                       ),
                                       style: const TextStyle(
-                                        color: Color(0xFF245243),
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w600,
                                         height: 1.35,

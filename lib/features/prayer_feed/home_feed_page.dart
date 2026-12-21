@@ -151,6 +151,25 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         _topics = more ? [..._topics, ...result.items] : result.items;
         _nextBefore = result.nextBefore;
       });
+      if (topicId != null && !result.items.single.mine) {
+        try {
+          final count = await repository.markTopicRead(topicId);
+          if (!mounted || generation != _loadGeneration || _topics.isEmpty)
+            return;
+          final current = _topics.single;
+          setState(() {
+            _topics = [
+              FeedTopic.withInteractions(
+                current,
+                current.interactions,
+                readerCount: count,
+              ),
+            ];
+          });
+        } on Object {
+          // A failed read receipt must not hide the prayer.
+        }
+      }
     } on Object catch (error) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
@@ -877,7 +896,6 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
-                              color: forest,
                               letterSpacing: -0.4,
                             ),
                           ),
@@ -950,7 +968,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                                 border: Border(
                                   bottom: BorderSide(
                                     color: _source == source
-                                        ? forest
+                                        ? Theme.of(context).colorScheme.primary
                                         : const Color(0xFFE3DDD1),
                                     width: _source == source ? 2.5 : 1,
                                   ),
@@ -959,7 +977,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                               child: TextButton(
                                 style: TextButton.styleFrom(
                                   foregroundColor: _source == source
-                                      ? forest
+                                      ? Theme.of(context).colorScheme.primary
                                       : const Color(0xFF6B7D73),
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
@@ -989,7 +1007,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF2EEE5),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: const Color(0xFFE3DDD0)),
                           ),
@@ -1003,7 +1023,6 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                               color: forest,
                             ),
                             style: const TextStyle(
-                              color: Color(0xFF23382E),
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1022,7 +1041,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         const Spacer(),
                         IconButton(
                           tooltip: AppCopy.text(context, '피드 새로고침'),
-                          color: const Color(0xFF52665B),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           visualDensity: VisualDensity.compact,
                           onPressed: _loading ? null : _load,
                           icon: const Icon(Icons.refresh, size: 20),
@@ -1204,11 +1223,7 @@ class _PrayerLandscape extends StatelessWidget {
           padding: EdgeInsetsDirectional.only(start: 12, end: 70),
           child: UiText(
             '함께 기도하고, 끝까지 기도하는\n기도 커뮤니티 아멘모아',
-            style: TextStyle(
-              color: Color(0xFF303B28),
-              fontSize: 15,
-              height: 1.55,
-            ),
+            style: TextStyle(fontSize: 15, height: 1.55),
           ),
         ),
       ),
@@ -1298,7 +1313,7 @@ class _RecommendedPrayerMembers extends StatelessWidget {
                       child: UiText(
                         '함께 기도할 사람',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: forest,
+                          color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -1310,7 +1325,7 @@ class _RecommendedPrayerMembers extends StatelessWidget {
                     ),
                     Icon(
                       expanded ? Icons.expand_less : Icons.expand_more,
-                      color: forest,
+                      color: theme.colorScheme.primary,
                     ),
                   ],
                 ),
@@ -1453,7 +1468,6 @@ class _PrayerSummary extends StatelessWidget {
                     const UiText(
                       '오늘 내가 모은 기도',
                       style: TextStyle(
-                        color: forest,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1465,7 +1479,6 @@ class _PrayerSummary extends StatelessWidget {
                           '{name}님',
                           values: {'name': name},
                           style: const TextStyle(
-                            color: Color(0xFF5D6F65),
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
                           ),
@@ -1530,7 +1543,6 @@ class _PrayerSummary extends StatelessWidget {
                   Text(
                     prayerDurationText(context, seconds),
                     style: const TextStyle(
-                      color: forest,
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.6,
@@ -1555,7 +1567,6 @@ class _PrayerSummary extends StatelessWidget {
                           : '목표 {minutes}분 · {percent}%',
                       values: {'minutes': goal, 'percent': percent},
                       style: const TextStyle(
-                        color: Color(0xFF284D40),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1794,7 +1805,9 @@ class _TopicCard extends StatelessWidget {
                 liked ? Icons.favorite : Icons.favorite_border,
                 size: 20,
               ),
-              color: liked ? const Color(0xFFD94452) : const Color(0xFF53665C),
+              color: liked
+                  ? const Color(0xFFD94452)
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
               constraints: const BoxConstraints.tightFor(width: 38, height: 42),
               padding: const EdgeInsets.only(right: 2),
               alignment: Alignment.centerRight,
@@ -1808,7 +1821,7 @@ class _TopicCard extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: liked
                         ? const Color(0xFFD94452)
-                        : const Color(0xFF42544B),
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                     disabledForegroundColor: const Color(0xFF66786F),
                     minimumSize: const Size(32, 42),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1830,7 +1843,7 @@ class _TopicCard extends StatelessWidget {
               ? AppCopy.text(context, '댓글')
               : AppCopy.text(context, '댓글 꺼짐'),
           icon: Icons.chat_bubble_outline,
-          color: const Color(0xFF53665C),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           count: interactions.commentCount,
           onPressed: onComments,
         );
@@ -1843,12 +1856,28 @@ class _TopicCard extends StatelessWidget {
                     ? AppCopy.text(context, '리포스트 취소')
                     : AppCopy.text(context, '리포스트'),
                 icon: Icons.repeat,
-                color: interactions.reposted ? forest : const Color(0xFF53665C),
+                color: interactions.reposted
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 count: topic.hideShareCount ? null : interactions.repostCount,
                 onPressed: onRepost,
               )
             : null;
 
+        final readers = Tooltip(
+          message: AppCopy.text(context, '읽은 사람'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.visibility_outlined, size: 19),
+                const SizedBox(width: 5),
+                Text('${topic.readerCount}'),
+              ],
+            ),
+          ),
+        );
         final bookmarkAction = IconButton(
           tooltip: AppCopy.text(
             context,
@@ -1858,7 +1887,9 @@ class _TopicCard extends StatelessWidget {
             interactions.saved ? Icons.bookmark : Icons.bookmark_border,
             size: 21,
           ),
-          color: interactions.saved ? forest : const Color(0xFF53665C),
+          color: interactions.saved
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.onSurfaceVariant,
           constraints: const BoxConstraints.tightFor(width: 40, height: 42),
           onPressed: onSave,
         );
@@ -1875,10 +1906,12 @@ class _TopicCard extends StatelessWidget {
             ],
           ),
           child: Material(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: const BorderSide(color: Color(0xFFE7E2D8)),
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
@@ -1896,18 +1929,13 @@ class _TopicCard extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.repeat,
-                            size: 15,
-                            color: Color(0xFF3E6A58),
-                          ),
+                          const Icon(Icons.repeat, size: 15),
                           const SizedBox(width: 6),
                           Expanded(
                             child: UiText(
                               '{name}님이 리포스트했어요',
                               values: {'name': person},
                               style: const TextStyle(
-                                color: Color(0xFF4B6459),
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -1945,7 +1973,6 @@ class _TopicCard extends StatelessWidget {
                                         })
                                       : name,
                                   style: const TextStyle(
-                                    color: Color(0xFF162820),
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                     height: 1.28,
@@ -2018,7 +2045,6 @@ class _TopicCard extends StatelessWidget {
                                   child: MentionText(
                                     topic.title,
                                     style: const TextStyle(
-                                      color: Color(0xFF12231B),
                                       fontSize: 18.5,
                                       fontWeight: FontWeight.w800,
                                       height: 1.42,
@@ -2050,7 +2076,6 @@ class _TopicCard extends StatelessWidget {
                                 maxLines: largeText ? 5 : 4,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Color(0xFF2B3C34),
                                   fontSize: 15.5,
                                   height: 1.68,
                                   letterSpacing: -0.1,
@@ -2075,12 +2100,11 @@ class _TopicCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Divider(height: 1, color: Color(0xFFF0ECE3)),
+                          const Divider(height: 1),
                           const SizedBox(height: 16),
                           MentionText(
                             topic.title,
                             style: const TextStyle(
-                              color: Color(0xFF12231B),
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                               height: 1.4,
@@ -2098,7 +2122,6 @@ class _TopicCard extends StatelessWidget {
                             MentionText(
                               topic.body,
                               style: const TextStyle(
-                                color: Color(0xFF25372E),
                                 fontSize: 16,
                                 height: 1.78,
                                 letterSpacing: -0.1,
@@ -2144,12 +2167,18 @@ class _TopicCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 10),
-                  if (!largeText && constraints.maxWidth >= 320)
+                  if (!largeText &&
+                      constraints.maxWidth >= 400 &&
+                      topic.readerCount < 1000 &&
+                      heartCount < 1000 &&
+                      interactions.commentCount < 1000 &&
+                      interactions.repostCount < 1000)
                     Row(
                       children: [
                         heartAction,
                         commentAction,
                         ?repostAction,
+                        readers,
                         const Spacer(),
                         bookmarkAction,
                       ],
@@ -2163,6 +2192,7 @@ class _TopicCard extends StatelessWidget {
                         heartAction,
                         commentAction,
                         ?repostAction,
+                        readers,
                         bookmarkAction,
                       ],
                     ),
@@ -2172,7 +2202,9 @@ class _TopicCard extends StatelessWidget {
                     TextButton(
                       onPressed: onHearts,
                       style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF475B51),
+                        foregroundColor: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
                           vertical: 4,
@@ -2223,7 +2255,7 @@ class _TopicCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 8),
-                  const Divider(height: 1, color: Color(0xFFF0ECE3)),
+                  const Divider(height: 1),
                   const SizedBox(height: 10),
                   if (interactions.prayerParticipantCount > 0)
                     Padding(
@@ -2238,11 +2270,7 @@ class _TopicCard extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              const Icon(
-                                Icons.schedule,
-                                size: 15.5,
-                                color: Color(0xFF2A5B4B),
-                              ),
+                              const Icon(Icons.schedule, size: 15.5),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -2259,7 +2287,6 @@ class _TopicCard extends StatelessWidget {
                                     },
                                   ),
                                   style: const TextStyle(
-                                    color: Color(0xFF245243),
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                     height: 1.35,
@@ -2367,7 +2394,8 @@ class _TopicAction extends StatelessWidget {
           message: AppCopy.text(context, label),
           child: TextButton.icon(
             style: TextButton.styleFrom(
-              foregroundColor: color ?? const Color(0xFF42544B),
+              foregroundColor:
+                  color ?? Theme.of(context).colorScheme.onSurfaceVariant,
               minimumSize: const Size(0, 42),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: const EdgeInsets.symmetric(horizontal: 9),

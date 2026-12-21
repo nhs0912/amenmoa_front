@@ -340,7 +340,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           if (_canChooseAudience && _visibility == FeedVisibility.friends) ...[
             const SizedBox(height: 12),
             Material(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: const BorderSide(color: Color(0xFFE3DDD0)),

@@ -43,6 +43,7 @@ class _AmenMoaAppState extends State<AmenMoaApp> {
   void initState() {
     super.initState();
     _language = AppLanguage();
+    unawaited(AppTheme.restore());
     _browserHistory = BrowserHistory();
     unawaited(_language.restore());
   }
@@ -60,32 +61,37 @@ class _AmenMoaAppState extends State<AmenMoaApp> {
     notifier: _language,
     child: ValueListenableBuilder<Locale>(
       valueListenable: _language,
-      builder: (context, locale, _) => MaterialApp(
-        title: 'AmenMoa',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        navigatorObservers: [_browserHistory],
-        locale: locale,
-        supportedLocales: AppLanguage.supported,
-        localizationsDelegates: const [
-          AppCopy.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        builder: (context, child) => WebSafeArea(
-          child: ValueListenableBuilder<double>(
-            valueListenable: _textScale,
-            child: child,
-            builder: (context, factor, child) =>
-                PrayerTextScale(factor: factor, child: child!),
+      builder: (context, locale, _) => ValueListenableBuilder<ThemeMode>(
+        valueListenable: AppTheme.mode,
+        builder: (context, mode, _) => MaterialApp(
+          themeMode: mode,
+          darkTheme: AppTheme.dark,
+          title: 'AmenMoa',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          navigatorObservers: [_browserHistory],
+          locale: locale,
+          supportedLocales: AppLanguage.supported,
+          localizationsDelegates: const [
+            AppCopy.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          builder: (context, child) => WebSafeArea(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _textScale,
+              child: child,
+              builder: (context, factor, child) =>
+                  PrayerTextScale(factor: factor, child: child!),
+            ),
           ),
-        ),
-        home: StartupGate(
-          textScale: _textScale,
-          sessionRepository: widget.sessionRepository,
-          emailAvailabilityChecker: widget.emailAvailabilityChecker,
-          nicknameAvailabilityChecker: widget.nicknameAvailabilityChecker,
-          showGuestBrowsing: widget.showGuestBrowsing,
-          minimumSplashDuration: widget.minimumSplashDuration,
+          home: StartupGate(
+            textScale: _textScale,
+            sessionRepository: widget.sessionRepository,
+            emailAvailabilityChecker: widget.emailAvailabilityChecker,
+            nicknameAvailabilityChecker: widget.nicknameAvailabilityChecker,
+            showGuestBrowsing: widget.showGuestBrowsing,
+            minimumSplashDuration: widget.minimumSplashDuration,
+          ),
         ),
       ),
     ),

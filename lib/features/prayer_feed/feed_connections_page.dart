@@ -171,6 +171,25 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
     );
   }
 
+  Widget _deleteGroup(FeedGroup group) => TextButton.icon(
+    style: TextButton.styleFrom(
+      foregroundColor: Theme.of(context).colorScheme.error,
+    ),
+    onPressed: _working || _loading
+        ? null
+        : () => _remove(
+            AppCopy.text(
+              context,
+              '{name} 모임과 모임 기도제목, 공지를 모두 삭제할까요? 되돌릴 수 없어요.',
+              {'name': group.name},
+            ),
+            AppCopy.text(context, '모임 삭제'),
+            () => _repository.deleteGroup(group.id),
+          ),
+    icon: const Icon(Icons.delete_outline),
+    label: const UiText('모임 삭제'),
+  );
+
   Future<void> _openGroup(FeedGroup group) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -217,7 +236,13 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
                 child: Icon(group.public ? Icons.public : Icons.lock_outline),
               ),
               title: Text(group.name),
-              subtitle: UiText(group.public ? '공개 · 모임 피드' : '비공개 · 모임 피드'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  UiText(group.public ? '공개 · 모임 피드' : '비공개 · 모임 피드'),
+                  if (group.canDelete) _deleteGroup(group),
+                ],
+              ),
               onTap: busy ? null : () => _openGroup(group),
               trailing: group.inviteCode == null
                   ? IconButton(
@@ -305,6 +330,7 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.public),
               title: Text(group.name),
+              subtitle: group.canDelete ? _deleteGroup(group) : null,
               trailing: TextButton(
                 onPressed: busy
                     ? null
