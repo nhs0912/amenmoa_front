@@ -600,7 +600,24 @@ void main() {
         find.widgetWithText(DropdownButton<FeedVisibility>, '나만 보기'),
         findsOneWidget,
       );
-      await tester.enterText(find.byType(TextFormField).first, '새 기도 @기도');
+      final titleField = find.byType(TextFormField).first;
+      await tester.enterText(titleField, '오늘 기도');
+      final editor = tester.widget<EditableText>(
+        find.descendant(of: titleField, matching: find.byType(EditableText)),
+      );
+      editor.controller.selection = const TextSelection.collapsed(offset: 2);
+      await tester.tap(find.byTooltip('이모지 추가').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('🙏'));
+      await tester.pumpAndSettle();
+      expect(editor.focusNode.hasFocus, isTrue);
+      expect(editor.controller.text, '오늘🙏 기도');
+      expect(
+        editor.controller.selection,
+        const TextSelection.collapsed(offset: 4),
+      );
+
+      await tester.enterText(titleField, '새 기도 @기도');
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ActionChip, '@기도친구'));
       await tester.pumpAndSettle();

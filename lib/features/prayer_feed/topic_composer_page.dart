@@ -211,6 +211,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           TextFormField(
             controller: _title,
             focusNode: _titleFocus,
+            selectAllOnFocus: false,
             magnifierConfiguration: TextMagnifierConfiguration.disabled,
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '기도제목'),
@@ -234,6 +235,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           TextFormField(
             controller: _body,
             focusNode: _bodyFocus,
+            selectAllOnFocus: false,
             magnifierConfiguration: TextMagnifierConfiguration.disabled,
             decoration: InputDecoration(
               labelText: AppCopy.text(context, '내용 (선택)'),

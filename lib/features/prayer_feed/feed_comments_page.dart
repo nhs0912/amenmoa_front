@@ -955,6 +955,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                         Expanded(
                                           child: TextField(
                                             controller: _body,
+                                            selectAllOnFocus: false,
                                             focusNode: _bodyFocus,
                                             keyboardType:
                                                 TextInputType.multiline,
