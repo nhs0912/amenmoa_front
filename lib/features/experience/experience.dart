@@ -3785,29 +3785,6 @@ class _SettingsPageState extends State<_SettingsPage> {
               title: '화면과 언어',
               children: [
                 const AppLanguagePicker(),
-                DropdownButtonFormField<ThemeMode>(
-                  initialValue: AppTheme.mode.value,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.brightness_6_outlined),
-                    labelText: AppCopy.text(context, '화면 테마'),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: ThemeMode.system,
-                      child: UiText('기기 설정 따르기'),
-                    ),
-                    DropdownMenuItem(
-                      value: ThemeMode.light,
-                      child: UiText('라이트 모드'),
-                    ),
-                    DropdownMenuItem(
-                      value: ThemeMode.dark,
-                      child: UiText('다크 모드'),
-                    ),
-                  ],
-                  onChanged: AppTheme.select,
-                ),
                 DropdownButtonFormField<FeedNameDisplay>(
                   isExpanded: true,
                   initialValue: widget.store.feedNameDisplay,
@@ -3843,6 +3820,29 @@ class _SettingsPageState extends State<_SettingsPage> {
                     widget.store.textScale = v.first;
                     unawaited(widget.store.save());
                   },
+                ),
+                DropdownButtonFormField<ThemeMode>(
+                  initialValue: AppTheme.mode.value,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.brightness_6_outlined),
+                    labelText: AppCopy.text(context, '화면 테마'),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: ThemeMode.system,
+                      child: UiText('기기 설정 따르기'),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.light,
+                      child: UiText('라이트 모드'),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.dark,
+                      child: UiText('다크 모드'),
+                    ),
+                  ],
+                  onChanged: AppTheme.select,
                 ),
               ],
             ),
