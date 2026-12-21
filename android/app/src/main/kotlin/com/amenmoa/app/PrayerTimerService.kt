@@ -33,6 +33,7 @@ class PrayerTimerService : Service() {
             return START_NOT_STICKY
         }
 
+        val liveUpdates = intent.getBooleanExtra("liveUpdates", true)
         val title = intent.getStringExtra("title")?.trim()?.takeIf { it.isNotEmpty() } ?: "기도 타이머"
         currentSession = session
         handler.removeCallbacksAndMessages(null)
@@ -48,12 +49,12 @@ class PrayerTimerService : Service() {
         val expired = running && expires && remaining <= 0
         val shownElapsed = if (expired) elapsed + limit else elapsed
         val confirmation = expired && duration == 0L
-        startForeground(NOTIFICATION_ID, notification(session, title, shownElapsed, duration, sampled, running && !expired, confirmation))
+        startForeground(NOTIFICATION_ID, notification(session, title, liveUpdates, shownElapsed, duration, sampled, running && !expired, confirmation))
         if (running && expires && remaining > 0) {
             handler.postDelayed({
                 getSystemService(NotificationManager::class.java).notify(
                     NOTIFICATION_ID,
-                    notification(session, title, elapsed + limit, duration, sampled, false, duration == 0L),
+                    notification(session, title, liveUpdates, elapsed + limit, duration, sampled, false, duration == 0L),
                 )
             }, remaining)
         }
@@ -61,13 +62,15 @@ class PrayerTimerService : Service() {
     }
 
     private fun notification(
-        session: String, title: String, elapsed: Long, duration: Long, sampled: Long, running: Boolean, confirmation: Boolean,
+        session: String, title: String, liveUpdates: Boolean, elapsed: Long, duration: Long, sampled: Long, running: Boolean, confirmation: Boolean,
     ): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "기도 타이머", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) }
             )
+        }
+        fun newBuilder() = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
@@ -83,8 +86,8 @@ class PrayerTimerService : Service() {
         val countDown = duration > 0 && Build.VERSION.SDK_INT >= 24
         val value = if (duration > 0) (duration - elapsed).coerceAtLeast(0) else elapsed
         val time = String.format(Locale.ROOT, "%02d:%02d", value / 60, value % 60)
-        val base = SystemClock.elapsedRealtime() + (sampled - System.currentTimeMillis()) +
-            (if (countDown) value else -elapsed) * 1000
+        val whenMillis = sampled + (if (countDown) value else -elapsed) * 1000
+        val base = SystemClock.elapsedRealtime() + (whenMillis - System.currentTimeMillis())
         fun card(expanded: Boolean): RemoteViews {
             val layout = if (expanded) R.layout.timer_expanded else R.layout.timer_compact
             return RemoteViews(packageName, layout).apply {
@@ -101,18 +104,47 @@ class PrayerTimerService : Service() {
                 }
             }
         }
-        builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setCategory("stopwatch")
-            .setContentTitle(title)
-            .setContentText(if (confirmation) "아직 기도 중인가요?" else time)
+        // System surfaces may ignore custom views, especially on a cover display.
+        fun standard(label: String): Notification.Builder {
+            val builder = newBuilder()
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setCategory("stopwatch")
+                .setContentTitle(label)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true)
+                .setContentIntent(openApp)
+                .setShowWhen(running)
+                .setUsesChronometer(running)
+                .setWhen(whenMillis)
+            if (running) {
+                builder.setChronometerCountDown(countDown)
+            } else {
+                builder.setContentText(when {
+                    confirmation -> "아직 기도 중인가요? · $time"
+                    complete -> "목표 시간 완료"
+                    else -> "일시정지 · $time"
+                })
+            }
+            return builder
+        }
+
+        // The redacted lock screen must never contain the topic or action buttons.
+        val redacted = standard("기도 타이머").setVisibility(Notification.VISIBILITY_PUBLIC).build()
+        val builder = standard(title)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setContentIntent(openApp)
-            .setShowWhen(false)
-            .setStyle(Notification.DecoratedCustomViewStyle())
-            .setCustomContentView(card(false))
-            .setCustomBigContentView(card(true))
+            .setPublicVersion(redacted)
+        if (liveUpdates && running && Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
+            // The typed setter requires SDK 36.1. Android 16 also accepts the documented extra.
+            builder.addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            builder.addAction(Notification.Action.Builder(null, "일시정지", action(session, "pause", 1)).build())
+            builder.addAction(Notification.Action.Builder(null, "마치기", action(session, "finish", 2)).build())
+        } else {
+            builder.setShowWhen(false)
+                .setUsesChronometer(false)
+                .setStyle(Notification.DecoratedCustomViewStyle())
+                .setCustomContentView(card(false))
+                .setCustomBigContentView(card(true))
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }

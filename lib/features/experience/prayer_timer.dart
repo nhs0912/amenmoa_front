@@ -111,7 +111,9 @@ class PrayerTimerClock {
 
 /// Lifecycle updates only. ActivityKit renders the running clock itself.
 class PrayerLiveActivity {
-  PrayerLiveActivity(this.id, {this.topicTitle});
+  PrayerLiveActivity(this.id, {this.topicTitle, this.liveUpdates = true});
+
+  final bool liveUpdates;
 
   final String Function()? topicTitle;
 
@@ -150,6 +152,7 @@ class PrayerLiveActivity {
     final goal = clock.goal;
     final arguments = <String, Object>{
       'sessionId': id,
+      if (supportsActions) 'liveUpdates': liveUpdates,
       'title': supportsActions ? topicTitle?.call() ?? '기도 타이머' : '기도 타이머',
       'elapsedSeconds': elapsed.inSeconds,
       'durationSeconds': goal?.inSeconds ?? 0,

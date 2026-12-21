@@ -68,6 +68,7 @@ class MainActivity : FlutterActivity() {
                     }
                     val intent = Intent(this, PrayerTimerService::class.java).apply {
                         putExtra("sessionId", id)
+                        putExtra("liveUpdates", call.argument<Boolean>("liveUpdates") != false)
                         putExtra("title", call.argument<String>("title"))
                         putExtra("elapsedSeconds", call.argument<Number>("elapsedSeconds")?.toLong() ?: 0L)
                         putExtra("durationSeconds", call.argument<Number>("durationSeconds")?.toLong() ?: 0L)

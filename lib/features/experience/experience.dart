@@ -212,6 +212,7 @@ class PrayerStore extends ChangeNotifier {
   bool prayerTimerUsesCustomGoal = false;
   double prayerTimerTitleScale = defaultPrayerTimerTextScale;
   double prayerTimerBodyScale = defaultPrayerTimerTextScale;
+  bool androidLiveUpdates = true;
   bool prayerLiveActivity = PrayerLiveActivity.enabledByDefault;
   PrayerDayBasis prayerDayBasis = PrayerDayBasis.device;
   String currentRegion = '';
@@ -295,6 +296,7 @@ class PrayerStore extends ChangeNotifier {
       prayerTimerBodyScale = normalizePrayerTimerTextScale(
         p.getDouble(_key('prayerTimerBodyScale')),
       );
+      androidLiveUpdates = p.getBool(_key('androidLiveUpdates')) ?? true;
       prayerLiveActivity =
           p.getBool(_key('prayerLiveActivity')) ??
           PrayerLiveActivity.enabledByDefault;
@@ -391,6 +393,7 @@ class PrayerStore extends ChangeNotifier {
     final savedTimerBodyScale = normalizePrayerTimerTextScale(
       prayerTimerBodyScale,
     );
+    final savedLiveUpdates = androidLiveUpdates;
     final savedLiveActivity = prayerLiveActivity;
     final savedDayBasis = prayerDayBasis;
     final savedRegion = currentRegion;
@@ -417,6 +420,7 @@ class PrayerStore extends ChangeNotifier {
           p.setBool(_key('prayerTimerUsesCustomGoal'), savedCustomGoal),
           p.setDouble(_key('prayerTimerTitleScale'), savedTimerTitleScale),
           p.setDouble(_key('prayerTimerBodyScale'), savedTimerBodyScale),
+          p.setBool(_key('androidLiveUpdates'), savedLiveUpdates),
           p.setBool(_key('prayerLiveActivity'), savedLiveActivity),
           p.setString(_key('prayerDayBasis'), savedDayBasis.name),
           p.setString(_key('currentRegion'), savedRegion),
@@ -1546,6 +1550,7 @@ class _TimerPageState extends State<TimerPage>
   void _startLockScreen() {
     liveActivity = PrayerLiveActivity(
       id,
+      liveUpdates: widget.store.androidLiveUpdates,
       topicTitle: () =>
           _inBasket ? widget.basket[_basketIndex].title : widget.title,
     )..listen(_handleNotification);
@@ -1793,6 +1798,95 @@ class _TimerPageState extends State<TimerPage>
     final title = _inBasket ? widget.basket[_basketIndex].title : widget.title;
     final body = (_inBasket ? widget.basket[_basketIndex].body : widget.body)
         .trim();
+    final size = MediaQuery.sizeOf(context);
+    // A Flip cover is nearly square. Keep landscape phones on the normal layout.
+    if (PrayerLiveActivity.supportsActions &&
+        size.longestSide <= 450 &&
+        size.shortestSide / size.longestSide >= 0.7) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _back();
+        },
+        child: Scaffold(
+          backgroundColor: background,
+          body: SafeArea(
+            minimum: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Column(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Center(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: foreground,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 17,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: FittedBox(
+                    child: Text(
+                      clockLabel(_displaySeconds),
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 62,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: AppCopy.text(
+                        context,
+                        clock.running ? '일시정지' : '기도 이어가기',
+                      ),
+                      onPressed:
+                          finishing || completed != null || clock.goalReached
+                          ? null
+                          : _togglePause,
+                      icon: Icon(
+                        clock.running ? Icons.pause : Icons.play_arrow,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: background,
+                        ),
+                        onPressed: finishing ? null : finish,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: UiText(
+                            finishing
+                                ? '기록하는 중'
+                                : completed == null
+                                ? '기도 마치기'
+                                : '기록 저장 다시 시도',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final titleScale = widget.store.prayerTimerTitleScale;
     final bodyScale = widget.store.prayerTimerBodyScale;
     final hasCustomTopicScale =
@@ -4024,7 +4118,21 @@ class _SettingsPageState extends State<_SettingsPage> {
                     ),
                     value: widget.store.prayerLiveActivity,
                     onChanged: (enabled) {
-                      widget.store.prayerLiveActivity = enabled;
+                      setState(() => widget.store.prayerLiveActivity = enabled);
+                      unawaited(widget.store.save());
+                    },
+                  ),
+                if (PrayerLiveActivity.supportsActions &&
+                    widget.store.prayerLiveActivity)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const UiText('Android 실시간 알림'),
+                    subtitle: const UiText(
+                      'Android 16 이상에서 지원해요. 끄면 큰 타이머 카드로 표시돼요.',
+                    ),
+                    value: widget.store.androidLiveUpdates,
+                    onChanged: (enabled) {
+                      setState(() => widget.store.androidLiveUpdates = enabled);
                       unawaited(widget.store.save());
                     },
                   ),

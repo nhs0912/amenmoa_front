@@ -49,6 +49,7 @@ void main() {
     store.prayerTimerTitleScale = 1.3;
     store.prayerTimerBodyScale = 0.85;
     store.prayerLiveActivity = true;
+    store.androidLiveUpdates = false;
     await store.save();
 
     final restored = PrayerStore(userId: 'member');
@@ -58,6 +59,7 @@ void main() {
     expect(restored.prayerTimerTitleScale, 1.3);
     expect(restored.prayerTimerBodyScale, 0.85);
     expect(restored.prayerLiveActivity, isTrue);
+    expect(restored.androidLiveUpdates, isFalse);
     store.dispose();
     restored.dispose();
   });
@@ -572,6 +574,40 @@ void main() {
       TargetPlatform.iOS,
     }),
   );
+
+  testWidgets('Android cover keeps the same timer when folded and unfolded', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 780);
+    addTearDown(tester.view.reset);
+    final store = PrayerStore()..prayerLiveActivity = false;
+    var now = DateTime.utc(2026, 12, 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TimerPage(
+          store: store,
+          title: '가족을 위한 기도',
+          kind: '개인 기도',
+          now: () => now,
+        ),
+      ),
+    );
+    now = now.add(const Duration(seconds: 17));
+    tester.view.physicalSize = const Size(360, 306);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(clockLabel(17)), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.pause));
+    await tester.pump();
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    now = now.add(const Duration(seconds: 8));
+    tester.view.physicalSize = const Size(360, 780);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(clockLabel(17)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
   testWidgets(
     'Android can enable a previously disabled lock screen during prayer',

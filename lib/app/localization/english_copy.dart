@@ -1,4 +1,6 @@
 const englishCopy = <String, String>{
+  "Android 실시간 알림": "Android Live Updates",
+  "Android 16 이상에서 지원해요. 끄면 큰 타이머 카드로 표시돼요.": "Supported on Android 16 and later. Turn off to use the large timer card.",
   "{name} 모임과 모임 기도제목, 공지를 모두 삭제할까요? 되돌릴 수 없어요.": "Delete {name}, its prayer requests and announcements? This cannot be undone.",
   "모임 삭제": "Delete group",
   "읽은 사람": "Readers",
