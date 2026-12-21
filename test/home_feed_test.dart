@@ -177,7 +177,7 @@ void main() {
               return topic();
             }(),
             ('GET', '$feed/31/comments') => {'items': []},
-            ('GET', '$feed/31') => topic(),
+            ('PUT', '$feed/31/open') => {...topic(), 'readerCount': 17},
             ('GET', '$feed/members/me') => {
               'id': '15',
               'userName': 'my-name',
@@ -235,6 +235,7 @@ void main() {
       await tap(find.text(title));
       expect(find.text('기도제목 상세'), findsOneWidget);
       expect(find.text('함께 기도해요'), findsOneWidget);
+      expect(find.text('17'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tap(find.byIcon(Icons.home_outlined).hitTestable().last);
@@ -410,7 +411,7 @@ void main() {
                 },
               ],
             };
-          case ('GET', '$feed/31'):
+          case ('PUT', '$feed/31/open'):
             response = {
               'id': '31',
               'author': 'prayer-friend',
@@ -426,7 +427,7 @@ void main() {
             response = member();
           case ('GET', '$feed/members/77'):
             response = member();
-          case ('GET', '$feed/33'):
+          case ('PUT', '$feed/33/open'):
             response = {
               'id': '33',
               'author': 'prayer-friend',

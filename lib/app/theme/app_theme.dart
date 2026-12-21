@@ -83,8 +83,9 @@ abstract final class AppTheme {
       try {
         await save(next.name);
         final pending = '$_key.$user.pending';
-        if (prefs?.getString(pending) == next.name)
+        if (prefs?.getString(pending) == next.name) {
           await prefs?.remove(pending);
+        }
       } on Object {
         // Keep the local selection and retry at the next sign-in.
       }

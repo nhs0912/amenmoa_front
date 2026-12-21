@@ -164,7 +164,7 @@ void main() {
             });
           case ('GET', '$feed/notifications/9'):
             return jsonResponse(alert());
-          case ('GET', '$feed/41'):
+          case ('PUT', '$feed/41/open'):
             return jsonResponse({
               'id': '41',
               'author': '기도친구',
