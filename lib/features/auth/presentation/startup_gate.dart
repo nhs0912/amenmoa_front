@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
-import '../../../app/theme/app_theme.dart';
 import '../../../app/web_app_features.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
@@ -641,7 +640,7 @@ class StartupSplash extends StatelessWidget {
                   UiText(
                     '아멘모아',
                     style: TextStyle(
-                      color: AppTheme.seedColor,
+                      color: Theme.of(context).colorScheme.primary,
                       fontSize: 34,
                       fontWeight: FontWeight.w800,
                     ),

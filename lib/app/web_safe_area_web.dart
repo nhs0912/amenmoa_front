@@ -2,7 +2,10 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+
+@JS('amenmoaSetDarkTheme')
+external void _setDarkTheme(bool dark);
 
 @JS('amenmoaObserveSafeArea')
 external JSFunction _observeSafeArea(JSFunction onChange);
@@ -49,6 +52,14 @@ class _WebSafeAreaState extends State<WebSafeArea> {
           }
         }.toJS,
       );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (globalContext.has('amenmoaSetDarkTheme')) {
+      _setDarkTheme(Theme.of(context).brightness == Brightness.dark);
     }
   }
 

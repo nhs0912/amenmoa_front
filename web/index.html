@@ -242,6 +242,9 @@
       .amenmoa-install-guide[open], .guide-arrow { animation: none; }
       .guide-arrow { transform: rotate(180deg); }
     }
+    html[data-dark] #amenmoa-startup { background: #101714; color: #b0dfc5; }
+    html[data-dark] #amenmoa-startup-label { color: #c6d4cc; }
+    html[data-dark] .amenmoa-pwa-dialog { background: #17241f; color: #ecf5ed; border-color: #40524a; }
     html[data-prayer-timer] { color-scheme: dark; }
   </style>
   <script>
@@ -352,7 +355,8 @@
     };
     window.amenmoaSetPageColor = (active, dimmed) => {
       const dark = active && dimmed;
-      const color = dark ? '#000000' : active ? '#163F34' : '#FAFBF6';
+      const color = dark ? '#000000' : active ? '#163F34' :
+        document.documentElement.hasAttribute('data-dark') ? '#101714' : '#FAF7F0';
       const root = document.documentElement;
       root.toggleAttribute('data-prayer-timer', active);
       root.toggleAttribute('data-prayer-dimmed', dark);
@@ -364,6 +368,15 @@
         currentTheme.replaceWith(nextTheme);
       }
     };
+    window.amenmoaSetDarkTheme = dark => {
+      const root = document.documentElement;
+      root.toggleAttribute('data-dark', dark);
+      if (!root.hasAttribute('data-prayer-timer')) window.amenmoaSetPageColor(false, false);
+    };
+    let themeMode;
+    try { themeMode = JSON.parse(localStorage.getItem('flutter.appearance.themeMode')); } catch (_) {}
+    window.amenmoaSetDarkTheme(themeMode === 'dark' ||
+      (themeMode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches));
   </script>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="기도제목을 나누고, 함께 기도하고, 나의 기도를 기록하는 기도 커뮤니티 아멘모아입니다.">

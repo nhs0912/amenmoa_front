@@ -1304,6 +1304,7 @@ class _CommentActionOverlay extends StatelessWidget {
                       _CommentMenuRow(
                         icon: Icons.send_outlined,
                         label: '공유',
+                        color: Theme.of(context).colorScheme.onSurface,
                         onTap: () =>
                             Navigator.of(context).pop(_CommentMenuAction.share),
                       ),

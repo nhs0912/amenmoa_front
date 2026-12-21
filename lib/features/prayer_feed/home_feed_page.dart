@@ -154,8 +154,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       if (topicId != null && !result.items.single.mine) {
         try {
           final count = await repository.markTopicRead(topicId);
-          if (!mounted || generation != _loadGeneration || _topics.isEmpty)
+          if (!mounted || generation != _loadGeneration || _topics.isEmpty) {
             return;
+          }
           final current = _topics.single;
           setState(() {
             _topics = [
@@ -605,7 +606,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     unawaited(
       showModalBottomSheet<void>(
         context: context,
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
@@ -978,7 +979,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                                 style: TextButton.styleFrom(
                                   foregroundColor: _source == source
                                       ? Theme.of(context).colorScheme.primary
-                                      : const Color(0xFF6B7D73),
+                                      : Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
                                   ),
@@ -1774,8 +1777,8 @@ class _TopicCard extends StatelessWidget {
               _contextIcon,
               size: 13.5,
               color: isGroupPost
-                  ? const Color(0xFF285746)
-                  : const Color(0xFF6B7D73),
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 4),
             Flexible(
@@ -1785,8 +1788,8 @@ class _TopicCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: isGroupPost
-                      ? const Color(0xFF285746)
-                      : const Color(0xFF64766C),
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12.5,
                   fontWeight: isGroupPost ? FontWeight.w700 : FontWeight.w500,
                   height: 1.25,
