@@ -648,6 +648,15 @@ class ApiPrayerTopicRepository
     );
   }
 
+  Future<String> adminRegion({String? save}) async {
+    final data = await _request(
+      save == null ? 'GET' : 'PUT',
+      '$_feed/me/admin-region',
+      body: save == null ? null : {'region': save},
+    ) as Map<String, dynamic>;
+    return data['region'] as String;
+  }
+
   Future<({Set<String> recipients, bool shareCalendar})>
   loadActivitySharing() async {
     final data = await _request(

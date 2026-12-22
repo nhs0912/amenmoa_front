@@ -3744,6 +3744,72 @@ class _SettingsPageState extends State<_SettingsPage> {
     );
   }
 
+  bool _regionBusy = false;
+  String? _sharedRegion;
+
+  Future<void> _shareRegion(ApiPrayerTopicRepository repository) async {
+    setState(() => _regionBusy = true);
+    try {
+      final previous = await repository.adminRegion();
+      if (!mounted) return;
+      setState(() => _sharedRegion = previous);
+      var value = previous.isEmpty ? widget.store.currentRegion : previous;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const UiText('관리자에게 지역 공유'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const UiText(
+                '공유를 누르면 입력한 지역이 계정에 저장되고 관리자에게 표시됩니다. 상세 주소는 입력하지 마세요.',
+              ),
+              TextFormField(
+                initialValue: value,
+                maxLength: 40,
+                decoration: const InputDecoration(
+                  hint: UiText('예: 서울, 부산, 도쿄'),
+                ),
+                onChanged: (text) => value = text,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const UiText('취소'),
+            ),
+            if (previous.isNotEmpty)
+              TextButton(
+                onPressed: () => Navigator.pop(context, ''),
+                child: const UiText('지역 공유 해제'),
+              ),
+            FilledButton(
+              onPressed: () {
+                if (value.trim().isNotEmpty) {
+                  Navigator.pop(context, value.trim());
+                }
+              },
+              child: const UiText('지역 공유'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || !mounted) return;
+      final result = await repository.adminRegion(save: choice);
+      if (mounted) setState(() => _sharedRegion = result);
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: UiText('지역 설정을 확인하지 못했어요. 다시 시도해 주세요.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _regionBusy = false);
+    }
+  }
+
   Future<void> _editRegion() async {
     var region = widget.store.currentRegion;
     final saved = await showDialog<String>(
@@ -4000,6 +4066,18 @@ class _SettingsPageState extends State<_SettingsPage> {
                   trailing: const Icon(Icons.edit_location_alt_outlined),
                   onTap: _editRegion,
                 ),
+                if (widget.notificationRepository case final repository?)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const UiText('관리자에게 지역 공유'),
+                    subtitle: _sharedRegion == null
+                        ? const UiText('선택 사항 · 공유 상태 확인 및 변경')
+                        : _sharedRegion!.isEmpty
+                        ? const UiText('지역 미공유')
+                        : Text(_sharedRegion!),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _regionBusy ? null : () => _shareRegion(repository),
+                  ),
                 DropdownButtonFormField<int>(
                   isExpanded: true,
                   decoration: InputDecoration(
