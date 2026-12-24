@@ -378,7 +378,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                       if (widget.repository
                           case final ApiPrayerTopicRepository api
                           when kIsWeb &&
-                              const bool.fromEnvironment('DISCOVERY_ENABLED') &&
+                              const bool.fromEnvironment('DISCOVERY_INVITES_ENABLED') &&
                               room.mine &&
                               !room.restricted)
                         IconButton(
