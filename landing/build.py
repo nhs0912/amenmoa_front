@@ -1,4 +1,5 @@
 """Build self-contained crawler-readable HTML. No JavaScript needed for links."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -59,6 +60,7 @@ guides = {
     },
 }
 pages = [('', 'en', '')] + [(lang + suffix, lang, suffix) for lang in copy for suffix in ('', *guides[lang])]
+continuity_version = hashlib.sha256((source / 'continuity.js').read_bytes()).hexdigest()[:12]
 for path, lang, suffix in pages:
     heading, start, create, desc, features = copy[lang]
     if suffix:
@@ -78,7 +80,7 @@ for path, lang, suffix in pages:
     if suffix == '/prayer-room':
         actions.reverse()
     buttons = ''.join(f'<a href="{app}/#{action}">{label}</a>' for action,label in actions)
-    scripts = '<script src="/continuity.js"></script>' if not path else '<script defer src="/continuity.js"></script><script defer src="/landing.js"></script>'
+    scripts = f'<script src="/continuity.js?v={continuity_version}"></script>' if not path else f'<script defer src="/continuity.js?v={continuity_version}"></script><script defer src="/landing.js"></script>'
     verify = next(line.strip() for line in (source.parent/'web/index.html').read_text().splitlines() if 'naver-site-verification' in line)
     html = f'''<!doctype html>
 <html lang="{lang}"><head>{verify}
