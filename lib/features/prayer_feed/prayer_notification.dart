@@ -9,6 +9,7 @@ enum PrayerNotificationKind {
   follow('FOLLOW', '새 팔로워가 생겼어요'),
   topicTimerStart('TOPIC_TIMER_START', '누군가 내 기도제목으로 기도를 시작했어요'),
   topicTimerFinish('TOPIC_TIMER_FINISH', '친구가 내 기도제목으로 기도를 마쳤어요'),
+  prayerAnswer('PRAYER_ANSWER', '함께 기도한 제목에 응답이 왔어요'),
   topicHeart('TOPIC_HEART', '내 기도제목에 새 하트'),
   prayerGoal('PRAYER_GOAL', '기도 목표 달성');
 
@@ -28,6 +29,7 @@ class PrayerNotification {
       read = json['read'] as bool,
       previewEnabled = json['previewEnabled'] as bool? ?? true,
       preview = json['preview'] as String?,
+      answerId = json['answerId'] as String?,
       commentId = json['commentId'] as String?,
       durationSeconds = json['durationSeconds'] as int?;
 
@@ -39,6 +41,7 @@ class PrayerNotification {
       kind = source.kind,
       previewEnabled = source.previewEnabled,
       preview = source.preview,
+      answerId = source.answerId,
       commentId = source.commentId,
       durationSeconds = source.durationSeconds,
       read = true;
@@ -47,7 +50,7 @@ class PrayerNotification {
   final DateTime createdAt;
   final PrayerNotificationKind kind;
   final bool read, previewEnabled;
-  final String? preview, commentId;
+  final String? preview, commentId, answerId;
   final int? durationSeconds;
   PrayerNotification markRead() => read ? this : PrayerNotification._read(this);
 }

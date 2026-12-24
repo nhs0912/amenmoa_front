@@ -750,11 +750,37 @@ class ApiPrayerTopicRepository
   }
 
   @override
-  Future<FeedCommentPage> loadComments(String topicId, {String? before}) async {
+  Future<List<PrayerAnswer>> loadAnswers(
+    String topicId, {String? before, String? focus}
+  ) async {
+    final rows = await _request(
+      'GET', '$_feed/${Uri.encodeComponent(topicId)}/answers',
+      query: {'before': ?before, 'focus': ?focus},
+    ) as List;
+    return rows.map((row) => PrayerAnswer.fromJson(row as Map<String, dynamic>)).toList();
+  }
+
+  @override
+  Future<PrayerAnswer> publishAnswer(String topicId, String requestId, String body) async =>
+      PrayerAnswer.fromJson(await _request(
+        'POST', '$_feed/${Uri.encodeComponent(topicId)}/answers',
+        body: {'requestId': requestId, 'body': body},
+      ) as Map<String, dynamic>);
+
+  @override
+  Future<PrayerAnswer> reactToAnswer(String topicId, String answerId, String? reaction) async {
+    final path = '$_feed/${Uri.encodeComponent(topicId)}/answers/${Uri.encodeComponent(answerId)}/reaction';
+    return PrayerAnswer.fromJson((reaction == null
+        ? await _request('DELETE', path)
+        : await _request('PUT', '$path/${Uri.encodeComponent(reaction)}')) as Map<String, dynamic>);
+  }
+
+  @override
+  Future<FeedCommentPage> loadComments(String topicId, {String? before, String? answerId}) async {
     final page = await _request(
       'GET',
       '$_feed/${Uri.encodeComponent(topicId)}/comments',
-      query: {'before': ?before},
+      query: {'before': ?before, 'answerId': ?answerId},
     ) as Map<String, dynamic>;
     return (
       items: (page['items'] as List)
@@ -769,11 +795,13 @@ class ApiPrayerTopicRepository
     String topicId, {
     required String requestId,
     required String body,
+    String? answerId,
     String? parentId,
   }) async => FeedComment.fromJson(
     await _request(
       'POST',
       '$_feed/${Uri.encodeComponent(topicId)}/comments',
+      query: answerId == null ? null : {'answerId': answerId},
       body: {'requestId': requestId, 'body': body, 'parentId': ?parentId},
     ) as Map<String, dynamic>,
   );
@@ -785,6 +813,14 @@ class ApiPrayerTopicRepository
         '$_feed/${Uri.encodeComponent(topicId)}/comments/'
             '${Uri.encodeComponent(commentId)}',
       );
+
+  @override
+  Future<FeedComment> setCommentReaction(String topicId, String commentId, String? code) async {
+    final path = '$_feed/${Uri.encodeComponent(topicId)}/comments/${Uri.encodeComponent(commentId)}/reaction';
+    return FeedComment.fromJson((code == null
+        ? await _request('DELETE', path)
+        : await _request('PUT', '$path/${Uri.encodeComponent(code)}')) as Map<String, dynamic>);
+  }
 
   @override
   Future<FeedComment> setCommentHeart(

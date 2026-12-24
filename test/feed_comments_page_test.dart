@@ -38,6 +38,14 @@ ApiPrayerTopicRepository _commentsRepository({
         headers: {'content-type': 'application/json'},
       );
     }
+    if (request.url.path.endsWith('/c-reply-1/reaction/PRAY')) {
+      expect(request.method, 'PUT');
+      return http.Response(jsonEncode({
+        ...comments.first,
+        'myReaction': 'PRAY',
+        'reactionCounts': {'PRAY': 1},
+      }), 200, headers: {'content-type': 'application/json'});
+    }
     if (request.method == 'DELETE' &&
         request.url.path.startsWith('/api/v1/prayer-feed/10/comments/')) {
       final id = request.url.pathSegments.last;
@@ -104,6 +112,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('@주님만 아멘!!!'), findsOneWidget);
       expect(find.text('답글 숨기기'), findsOneWidget);
+
+      expect(find.text('🙏  0'), findsNWidgets(2));
+      await tester.tap(find.text('🙏  0').last);
+      await tester.pumpAndSettle();
+      expect(find.text('🙏  1'), findsOneWidget);
+      expect(find.text('🙏  0'), findsOneWidget);
 
       // Tapping hide collapses replies again.
       await tester.tap(find.text('답글 숨기기'));

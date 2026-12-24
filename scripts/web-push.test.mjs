@@ -128,3 +128,17 @@ test('Japanese app language localizes notification previews', async () => {
   assert.equal(show.body, '@grace さんがあなたをフォローしました。');
   assert.equal(show.lang, 'ja');
 });
+
+test('prayer answers respect preview mode and never display the answer text', async () => {
+  const event = {id: '42', kind: 'PRAYER_ANSWER', subject: 'Topic', snippet: 'private answer'};
+  for (const language of ['ko', 'en', 'ja']) {
+    const full = await showNotification(event, language);
+    assert.equal(full.body, 'Topic');
+    const title = await showNotification({...event, mode: 'TITLE'}, language);
+    assert.equal(title.body, '');
+    assert.equal(title.title, full.title);
+    const hidden = await showNotification({...event, mode: 'HIDDEN'}, language);
+    assert.notEqual(hidden.title, full.title);
+    assert.ok(!hidden.body.includes('Topic'));
+  }
+});

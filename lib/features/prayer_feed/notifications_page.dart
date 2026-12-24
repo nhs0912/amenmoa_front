@@ -169,6 +169,8 @@ class _NotificationInboxState extends State<_NotificationInbox> {
         case PrayerNotificationKind.comment:
         case PrayerNotificationKind.reply:
           final topic = await widget.repository.loadTopic(item.targetId);
+          final answer = item.answerId == null ? null :
+              (await widget.repository.loadAnswers(topic.id, focus: item.answerId)).single;
           if (!mounted) return;
           openPage(
             context,
@@ -180,11 +182,13 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                 repository: widget.repository,
                 onChanged: (_) {},
                 highlightedCommentId: item.commentId,
+                answer: answer,
                 onViewTopic: () => openFeedTopic(
                   context,
                   store: widget.store,
                   repository: widget.repository,
                   topicId: topic.id,
+                  answerId: item.answerId,
                 ),
               ),
             ),
@@ -199,6 +203,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
               store: widget.store,
             ),
           );
+        case PrayerNotificationKind.prayerAnswer:
         case PrayerNotificationKind.topicHeart:
         case PrayerNotificationKind.topicTimerStart:
         case PrayerNotificationKind.topicTimerFinish:
@@ -208,6 +213,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
             store: widget.store,
             repository: widget.repository,
             topicId: item.targetId,
+            answerId: item.answerId,
           );
         case PrayerNotificationKind.mentionDigest:
           final digest = await widget.repository.loadMentionDigest(
@@ -424,6 +430,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                       PrayerNotificationKind.follow =>
                         Icons.person_add_alt_1_outlined,
                       PrayerNotificationKind.prayerGoal => Icons.flag_outlined,
+                      PrayerNotificationKind.prayerAnswer => Icons.auto_awesome_outlined,
                       PrayerNotificationKind.topicHeart =>
                         Icons.favorite_border,
                       PrayerNotificationKind.topicTimerStart =>

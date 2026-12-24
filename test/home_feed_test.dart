@@ -710,6 +710,11 @@ void main() {
               'items': [if (source != 'SAVED' || topic['saved'] == true) topic],
             };
           case ('PUT', '$feed/31/reaction'):
+            if (jsonDecode(request.body)['type'] == 'PRAISE') {
+              topic['myReaction'] = 'PRAISE';
+              topic['reactionCounts'] = {'PRAISE': 1};
+              break;
+            }
             heartRequests.add(request.method);
             await firstHeart.future;
             expect(jsonDecode(request.body), {'type': 'HEART'});
@@ -808,6 +813,13 @@ void main() {
     await doubleTapTitle();
     await tester.pumpAndSettle();
     expect(heartRequests, ['PUT', 'DELETE']);
+    expect(topic.containsKey('myReaction'), isFalse);
+    await tester.ensureVisible(find.text('🙌  0'));
+    await tester.tap(find.text('🙌  0'));
+    await tester.pumpAndSettle();
+    expect(find.text('🙌  1'), findsOneWidget);
+    await tester.tap(find.text('🙌  1'));
+    await tester.pumpAndSettle();
     expect(topic.containsKey('myReaction'), isFalse);
 
     expect(

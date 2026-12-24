@@ -33,6 +33,7 @@ function notificationCopy(payload, language) {
   const titles = {
     PRAYER_GOAL: t('기도 목표 달성', 'Prayer goal achieved', '祈りの目標達成'),
     FOLLOW: t('새 팔로워가 생겼어요', 'You have a new follower', '新しいフォロワー'),
+    PRAYER_ANSWER: t('함께 기도한 제목에 응답이 왔어요', 'An update on a prayer you prayed for', '一緒に祈った課題に応答がありました'),
     TOPIC_HEART: t('내 기도제목에 새 하트', 'New heart on my prayer', '祈りのリクエストに新しいハート'),
     COMMENT: t('내 기도제목에 새 댓글', 'New comment on your prayer request', '祈りのリクエストに新しいコメント'),
     REPLY: t('내 댓글에 새 답글', 'New reply to your comment', 'コメントに新しい返信'),
@@ -69,6 +70,7 @@ function notificationCopy(payload, language) {
         body: t(`${handle} 님이 팔로우했어요.`, `${handle} started following you.`, `${handle} さんがあなたをフォローしました。`),
       };
     }
+    case 'PRAYER_ANSWER': return {title, body: subject || ''};
     case 'TOPIC_HEART': {
       const actor = compactText(payload.actor);
       if (!actor) return general;

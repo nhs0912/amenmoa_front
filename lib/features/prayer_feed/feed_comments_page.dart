@@ -12,6 +12,7 @@ import 'feed_presentation.dart';
 import 'feed_text_input.dart';
 import 'mention_suggestions.dart';
 import 'prayer_feed.dart';
+import 'reaction_buttons.dart';
 import 'prayer_participants_page.dart';
 
 const _igTextSecondary = Color(0xFF737373);
@@ -31,6 +32,7 @@ class FeedCommentsPage extends StatefulWidget {
     this.nameDisplay = FeedNameDisplay.userName,
     this.onViewTopic,
     this.highlightedCommentId,
+    this.answer,
   });
 
   final FeedTopic topic;
@@ -41,6 +43,7 @@ class FeedCommentsPage extends StatefulWidget {
   final FeedNameDisplay nameDisplay;
   final VoidCallback? onViewTopic;
   final String? highlightedCommentId;
+  final PrayerAnswer? answer;
 
   @override
   State<FeedCommentsPage> createState() => _FeedCommentsPageState();
@@ -98,6 +101,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     try {
       final page = await widget.repository.loadComments(
         widget.topic.id,
+        answerId: widget.answer?.id,
         before: more ? _before : null,
       );
       if (!mounted) return;
@@ -149,6 +153,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     try {
       final comment = await widget.repository.addComment(
         widget.topic.id,
+        answerId: widget.answer?.id,
         requestId: requestId,
         body: body,
         parentId: parentId,
@@ -307,15 +312,15 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     }
   }
 
-  Future<void> _toggleHeart(FeedComment comment) async {
+  Future<void> _react(FeedComment comment, String code) async {
     if (!_heartUpdates.add(comment.id)) return;
     setState(() {});
     try {
-      final updated = await widget.repository.setCommentHeart(
-        widget.topic.id,
-        comment.id,
-        !comment.hearted,
-      );
+      final updated = code == 'HEART'
+          ? await widget.repository.setCommentHeart(widget.topic.id, comment.id, !comment.hearted)
+          : await widget.repository.setCommentReaction(
+              widget.topic.id, comment.id, comment.myReaction == code ? null : code,
+            );
       if (mounted) {
         setState(
           () => _comments = [
@@ -326,7 +331,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       }
     } on Object catch (error) {
       if (mounted) {
-        setState(() => _error = _message(error, '댓글 하트를 저장하지 못했어요.'));
+        setState(() => _error = _message(error, '반응을 저장하지 못했어요.'));
       }
     } finally {
       if (mounted) setState(() => _heartUpdates.remove(comment.id));
@@ -484,28 +489,39 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                         onFollowChanged: widget.onFollowChanged,
                       ),
                     ),
-                    if (widget.topic.commentsEnabled)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(4),
-                          onTap: _busy ? null : () => _setReply(comment),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 3,
-                              horizontal: 2,
-                            ),
-                            child: UiText(
-                              '답글 달기',
-                              style: TextStyle(
-                                color: _igTextSecondary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ...reactionButtons(context,
+                          selected: comment.myReaction,
+                          counts: comment.reactionCounts,
+                          onReact: _heartUpdates.contains(comment.id) || _deleting == comment.id
+                              ? null : (code) => _react(comment, code),
+                        ),
+                        if (widget.topic.commentsEnabled)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(4),
+                              onTap: _busy ? null : () => _setReply(comment),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: 3,
+                                  horizontal: 2,
+                                ),
+                                child: UiText(
+                                  '답글 달기',
+                                  style: TextStyle(
+                                    color: _igTextSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -529,7 +545,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                           _heartUpdates.contains(comment.id) ||
                               _deleting == comment.id
                           ? null
-                          : () => _toggleHeart(comment),
+                          : () => _react(comment, 'HEART'),
                       color: comment.hearted ? _igHeartRed : _igTextSecondary,
                       icon: Icon(
                         comment.hearted
@@ -677,7 +693,21 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
-                    if (widget.onViewTopic case final view?) ...[
+                    if (widget.answer case final answer?)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const UiText('아멘 · 기도 응답'),
+                            const SizedBox(height: 6),
+                            Text(answer.body),
+                            if (widget.onViewTopic != null)
+                              TextButton(onPressed: widget.onViewTopic, child: Text(widget.topic.title)),
+                          ],
+                        ),
+                      )
+                    else if (widget.onViewTopic case final view?) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: Material(

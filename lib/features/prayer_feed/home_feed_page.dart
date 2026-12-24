@@ -13,7 +13,9 @@ import 'feed_presentation.dart';
 import 'feed_text_input.dart';
 import 'group_announcements.dart';
 import 'prayer_participants_page.dart';
+import 'prayer_answers.dart';
 import 'prayer_feed.dart';
+import 'reaction_buttons.dart';
 import 'topic_composer_page.dart';
 
 Future<void> openFeedTopic(
@@ -21,6 +23,7 @@ Future<void> openFeedTopic(
   required PrayerStore store,
   required PrayerFeedRepository repository,
   required String topicId,
+  String? answerId,
 }) => Navigator.of(context).push<void>(
   MaterialPageRoute(
     builder: (_) => DetailScaffold(
@@ -29,6 +32,7 @@ Future<void> openFeedTopic(
         store: store,
         repository: repository,
         topicId: topicId,
+        answerId: answerId,
       ),
     ),
   ),
@@ -44,6 +48,7 @@ class HomeFeedPage extends StatefulWidget {
     this.onViewRecords,
     this.group,
     this.topicId,
+    this.answerId,
   });
 
   final PrayerStore store;
@@ -52,7 +57,7 @@ class HomeFeedPage extends StatefulWidget {
   final VoidCallback? onOpenConnections;
   final VoidCallback? onViewRecords;
   final FeedGroup? group;
-  final String? topicId;
+  final String? topicId, answerId;
 
   @override
   State<HomeFeedPage> createState() => _HomeFeedPageState();
@@ -93,6 +98,19 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_refresh());
   }
+
+  Widget answerSection(FeedTopic topic, double gutter) => SliverToBoxAdapter(
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: gutter),
+      child: PrayerAnswersSection(
+        key: ValueKey((topic.id, widget.answerId)),
+        topic: topic,
+        repository: widget.repository!,
+        focus: widget.answerId,
+        onComments: (answer, changed) => _openComments(topic, answer: answer, changed: changed),
+      ),
+    ),
+  );
 
   Future<void> _refresh() async {
     await Future.wait([_load(), _loadRecommendations()]);
@@ -580,7 +598,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     );
   }
 
-  void _openComments(FeedTopic topic) {
+  void _openComments(FeedTopic topic, {PrayerAnswer? answer, ValueChanged<int>? changed}) {
     final repository = widget.repository;
     if (repository == null) return;
     unawaited(
@@ -606,12 +624,13 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               child: FractionallySizedBox(
                 heightFactor: keyboardHeight > 0 ? 1 : 0.85,
                 child: FeedCommentsPage(
+                  answer: answer,
                   store: widget.store,
                   topic: topic,
                   repository: repository,
                   nameDisplay: widget.store.feedNameDisplay,
                   onFollowChanged: _followChanged,
-                  onChanged: (delta) {
+                  onChanged: changed ?? (delta) {
                     if (!mounted) return;
                     setState(() {
                       _topics = [
@@ -1079,6 +1098,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 ],
               ),
             ),
+            if (isDetail && topics.isNotEmpty && widget.answerId != null)
+              answerSection(topics.first, gutter),
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: gutter),
               sliver: SliverList.builder(
@@ -1131,18 +1152,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         onFollowChanged: _followChanged,
                         nameDisplay: widget.store.feedNameDisplay,
                       ),
-                      onReact: disabled
-                          ? null
-                          : () => _updateTopic(
-                              topic,
-                              (repository) => repository.setReaction(
-                                topic.id,
-                                interactions.myReaction ==
-                                        FeedInteractions.heart
-                                    ? null
-                                    : FeedInteractions.heart,
-                              ),
-                            ),
+                      onReaction: disabled ? null : (code) => _updateTopic(
+                        topic, (repository) => repository.setReaction(
+                          topic.id, interactions.myReaction == code ? null : code,
+                        ),
+                      ),
                       onComments: disabled ? null : () => _openComments(topic),
                       onRepost: disabled
                           ? null
@@ -1162,6 +1176,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 },
               ),
             ),
+            if (isDetail && topics.isNotEmpty && widget.answerId == null)
+              answerSection(topics.first, gutter),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
               sliver: SliverList.list(
@@ -1705,7 +1721,7 @@ class _TopicCard extends StatelessWidget {
     required this.onPray,
     required this.onParticipants,
     required this.onHearts,
-    required this.onReact,
+    required this.onReaction,
     required this.onComments,
     required this.onRepost,
     required this.onSave,
@@ -1715,7 +1731,9 @@ class _TopicCard extends StatelessWidget {
   final PrayerStore store;
   final PrayerFeedRepository repository;
   final VoidCallback? onAuthor, onFollow, onOpen;
-  final VoidCallback? onPray, onReact, onComments, onRepost, onSave, onMenu;
+  final ValueChanged<String>? onReaction;
+  VoidCallback? get onReact => onReaction == null ? null : () => onReaction!(FeedInteractions.heart);
+  final VoidCallback? onPray, onComments, onRepost, onSave, onMenu;
   final VoidCallback onParticipants;
   final VoidCallback onHearts;
 
@@ -2150,35 +2168,24 @@ class _TopicCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 10),
-                  if (!largeText &&
-                      constraints.maxWidth >= 400 &&
-                      topic.readerCount < 1000 &&
-                      heartCount < 1000 &&
-                      interactions.commentCount < 1000 &&
-                      interactions.repostCount < 1000)
-                    Row(
-                      children: [
-                        heartAction,
-                        commentAction,
-                        ?repostAction,
-                        readers,
-                        const Spacer(),
-                        bookmarkAction,
-                      ],
-                    )
-                  else
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 2,
-                      runSpacing: 2,
-                      children: [
-                        heartAction,
-                        commentAction,
-                        ?repostAction,
-                        readers,
-                        bookmarkAction,
-                      ],
-                    ),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 2,
+                    runSpacing: 2,
+                    children: [
+                      heartAction,
+                      ...reactionButtons(context,
+                        selected: interactions.myReaction,
+                        counts: interactions.reactionCounts,
+                        hideCounts: topic.hideLikeCount,
+                        onReact: onReaction,
+                      ),
+                      commentAction,
+                      ?repostAction,
+                      readers,
+                      bookmarkAction,
+                    ],
+                  ),
                   if (!topic.hideLikeCount &&
                       interactions.followedHearts.isNotEmpty) ...[
                     const SizedBox(height: 4),
