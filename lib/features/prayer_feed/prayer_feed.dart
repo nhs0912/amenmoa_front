@@ -168,7 +168,9 @@ class PrayerAnswer {
     : id = data['id'] as String,
       body = data['body'] as String,
       myReaction = data['myReaction'] as String?,
-      reactionCounts = Map<String, int>.from(data['reactionCounts'] as Map? ?? const {}),
+      reactionCounts = Map<String, int>.from(
+        data['reactionCounts'] as Map? ?? const {},
+      ),
       commentCount = data['commentCount'] as int? ?? 0,
       createdAt = DateTime.parse(data['createdAt'] as String).toLocal();
 
@@ -188,8 +190,12 @@ class FeedComment {
       authorAvatarVersion = json['authorAvatarVersion'] as String?,
       heartCount = json['heartCount'] as int? ?? 0,
       hearted = json['hearted'] as bool? ?? false,
-      myReaction = json['myReaction'] as String? ?? (json['hearted'] == true ? 'HEART' : null),
-      reactionCounts = Map<String, int>.from(json['reactionCounts'] as Map? ?? const {}),
+      myReaction =
+          json['myReaction'] as String? ??
+          (json['hearted'] == true ? 'HEART' : null),
+      reactionCounts = Map<String, int>.from(
+        json['reactionCounts'] as Map? ?? const {},
+      ),
       mine = json['mine'] as bool,
       body = json['body'] as String,
       parentId = json['parentId'] as String?,
@@ -420,10 +426,26 @@ abstract interface class PrayerFeedRepository {
   Future<FeedInteractions> setReaction(String topicId, String? type);
   Future<FeedInteractions> setRepost(String topicId, bool enabled);
   Future<FeedInteractions> setBookmark(String topicId, bool enabled);
-  Future<List<PrayerAnswer>> loadAnswers(String topicId, {String? before, String? focus});
-  Future<PrayerAnswer> publishAnswer(String topicId, String requestId, String body);
-  Future<PrayerAnswer> reactToAnswer(String topicId, String answerId, String? reaction);
-  Future<FeedCommentPage> loadComments(String topicId, {String? before, String? answerId});
+  Future<List<PrayerAnswer>> loadAnswers(
+    String topicId, {
+    String? before,
+    String? focus,
+  });
+  Future<PrayerAnswer> publishAnswer(
+    String topicId,
+    String requestId,
+    String body,
+  );
+  Future<PrayerAnswer> reactToAnswer(
+    String topicId,
+    String answerId,
+    String? reaction,
+  );
+  Future<FeedCommentPage> loadComments(
+    String topicId, {
+    String? before,
+    String? answerId,
+  });
   Future<FeedComment> addComment(
     String topicId, {
     required String requestId,
@@ -432,7 +454,11 @@ abstract interface class PrayerFeedRepository {
     String? parentId,
   });
   Future<void> deleteComment(String topicId, String commentId);
-  Future<FeedComment> setCommentReaction(String topicId, String commentId, String? code);
+  Future<FeedComment> setCommentReaction(
+    String topicId,
+    String commentId,
+    String? code,
+  );
   Future<FeedComment> setCommentHeart(
     String topicId,
     String commentId,

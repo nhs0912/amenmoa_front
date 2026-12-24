@@ -107,7 +107,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
         topic: topic,
         repository: widget.repository!,
         focus: widget.answerId,
-        onComments: (answer, changed) => _openComments(topic, answer: answer, changed: changed),
+        onComments: (answer, changed) =>
+            _openComments(topic, answer: answer, changed: changed),
       ),
     ),
   );
@@ -598,7 +599,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     );
   }
 
-  void _openComments(FeedTopic topic, {PrayerAnswer? answer, ValueChanged<int>? changed}) {
+  void _openComments(
+    FeedTopic topic, {
+    PrayerAnswer? answer,
+    ValueChanged<int>? changed,
+  }) {
     final repository = widget.repository;
     if (repository == null) return;
     unawaited(
@@ -630,21 +635,23 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                   repository: repository,
                   nameDisplay: widget.store.feedNameDisplay,
                   onFollowChanged: _followChanged,
-                  onChanged: changed ?? (delta) {
-                    if (!mounted) return;
-                    setState(() {
-                      _topics = [
-                        for (final item in _topics)
-                          if (item.id == topic.id)
-                            FeedTopic.withInteractions(
-                              item,
-                              item.interactions.withCommentChange(delta),
-                            )
-                          else
-                            item,
-                      ];
-                    });
-                  },
+                  onChanged:
+                      changed ??
+                      (delta) {
+                        if (!mounted) return;
+                        setState(() {
+                          _topics = [
+                            for (final item in _topics)
+                              if (item.id == topic.id)
+                                FeedTopic.withInteractions(
+                                  item,
+                                  item.interactions.withCommentChange(delta),
+                                )
+                              else
+                                item,
+                          ];
+                        });
+                      },
                 ),
               ),
             ),
@@ -1152,11 +1159,15 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         onFollowChanged: _followChanged,
                         nameDisplay: widget.store.feedNameDisplay,
                       ),
-                      onReaction: disabled ? null : (code) => _updateTopic(
-                        topic, (repository) => repository.setReaction(
-                          topic.id, interactions.myReaction == code ? null : code,
-                        ),
-                      ),
+                      onReaction: disabled
+                          ? null
+                          : (code) => _updateTopic(
+                              topic,
+                              (repository) => repository.setReaction(
+                                topic.id,
+                                interactions.myReaction == code ? null : code,
+                              ),
+                            ),
                       onComments: disabled ? null : () => _openComments(topic),
                       onRepost: disabled
                           ? null
@@ -1732,7 +1743,8 @@ class _TopicCard extends StatelessWidget {
   final PrayerFeedRepository repository;
   final VoidCallback? onAuthor, onFollow, onOpen;
   final ValueChanged<String>? onReaction;
-  VoidCallback? get onReact => onReaction == null ? null : () => onReaction!(FeedInteractions.heart);
+  VoidCallback? get onReact =>
+      onReaction == null ? null : () => onReaction!(FeedInteractions.heart);
   final VoidCallback? onPray, onComments, onRepost, onSave, onMenu;
   final VoidCallback onParticipants;
   final VoidCallback onHearts;
@@ -2174,7 +2186,8 @@ class _TopicCard extends StatelessWidget {
                     runSpacing: 2,
                     children: [
                       heartAction,
-                      ...reactionButtons(context,
+                      ...reactionButtons(
+                        context,
                         selected: interactions.myReaction,
                         counts: interactions.reactionCounts,
                         hideCounts: topic.hideLikeCount,

@@ -317,9 +317,15 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
     setState(() {});
     try {
       final updated = code == 'HEART'
-          ? await widget.repository.setCommentHeart(widget.topic.id, comment.id, !comment.hearted)
+          ? await widget.repository.setCommentHeart(
+              widget.topic.id,
+              comment.id,
+              !comment.hearted,
+            )
           : await widget.repository.setCommentReaction(
-              widget.topic.id, comment.id, comment.myReaction == code ? null : code,
+              widget.topic.id,
+              comment.id,
+              comment.myReaction == code ? null : code,
             );
       if (mounted) {
         setState(
@@ -492,11 +498,15 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        ...reactionButtons(context,
+                        ...reactionButtons(
+                          context,
                           selected: comment.myReaction,
                           counts: comment.reactionCounts,
-                          onReact: _heartUpdates.contains(comment.id) || _deleting == comment.id
-                              ? null : (code) => _react(comment, code),
+                          onReact:
+                              _heartUpdates.contains(comment.id) ||
+                                  _deleting == comment.id
+                              ? null
+                              : (code) => _react(comment, code),
                         ),
                         if (widget.topic.commentsEnabled)
                           Padding(
@@ -703,7 +713,10 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                             const SizedBox(height: 6),
                             Text(answer.body),
                             if (widget.onViewTopic != null)
-                              TextButton(onPressed: widget.onViewTopic, child: Text(widget.topic.title)),
+                              TextButton(
+                                onPressed: widget.onViewTopic,
+                                child: Text(widget.topic.title),
+                              ),
                           ],
                         ),
                       )

@@ -40,11 +40,15 @@ ApiPrayerTopicRepository _commentsRepository({
     }
     if (request.url.path.endsWith('/c-reply-1/reaction/PRAY')) {
       expect(request.method, 'PUT');
-      return http.Response(jsonEncode({
-        ...comments.first,
-        'myReaction': 'PRAY',
-        'reactionCounts': {'PRAY': 1},
-      }), 200, headers: {'content-type': 'application/json'});
+      return http.Response(
+        jsonEncode({
+          ...comments.first,
+          'myReaction': 'PRAY',
+          'reactionCounts': {'PRAY': 1},
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
     }
     if (request.method == 'DELETE' &&
         request.url.path.startsWith('/api/v1/prayer-feed/10/comments/')) {
