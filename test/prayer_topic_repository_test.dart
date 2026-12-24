@@ -17,6 +17,35 @@ void main() {
     httpClient: client,
   );
 
+  test('room link uses signed requests and never includes the token in the acceptance URL', () async {
+    final repo = repository(
+      MockClient((request) async {
+        expect(
+          request.headers['Authorization'],
+          'Bearer supabase-access-token',
+        );
+        if (request.url.path.endsWith('/rooms/4/link')) {
+          if (request.method == 'DELETE') return http.Response('', 204);
+          expect(request.method, 'POST');
+          return http.Response(
+            '{"url":"https://www.amenmoa.com/invite/sample"}',
+            200,
+          );
+        }
+        expect(request.url.path, '/api/v1/prayer-feed/accept-link');
+        expect(jsonDecode(request.body), {'token': 'sample'});
+        return http.Response('{"roomId":"4"}', 200);
+      }),
+    );
+    addTearDown(repo.dispose);
+    expect(
+      await repo.createRoomLink('4'),
+      'https://www.amenmoa.com/invite/sample',
+    );
+    expect(await repo.acceptRoomLink('sample'), '4');
+    await repo.revokeRoomLink('4');
+  });
+
   test(
     'save sends all fields to the backend with verified-session bearer token',
     () async {

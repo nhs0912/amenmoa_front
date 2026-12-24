@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import '../../app/discovery.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/localization/app_language.dart';
@@ -14,10 +18,12 @@ class PrayerRoomDirectory extends StatefulWidget {
     required this.repository,
     required this.store,
     this.focusRoomId,
+    this.createOnOpen = false,
   });
   final PrayerFeedRepository repository;
   final PrayerStore store;
   final String? focusRoomId;
+  final bool createOnOpen;
 
   @override
   State<PrayerRoomDirectory> createState() => _PrayerRoomDirectoryState();
@@ -47,6 +53,11 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
   @override
   void initState() {
     super.initState();
+    if (widget.createOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_edit());
+      });
+    }
     unawaited(_load());
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => _load());
   }
@@ -79,6 +90,104 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
       }
     } finally {
       if (mounted && version == _loadVersion) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _link(PrayerRoom room, ApiPrayerTopicRepository api) async {
+    if (_managing != null) return;
+    setState(() => _managing = room.id);
+    try {
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: const UiText('기도방 초대 링크'),
+          content: const UiText(
+            '방 제목과 참여 인원이 공개됩니다. 새 링크를 만들면 이전 링크가 취소됩니다. 24시간 동안 최대 100명이 사용할 수 있어요.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const UiText('취소'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'revoke'),
+              child: const UiText('기존 링크 취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'create'),
+              child: const UiText('새 링크 만들기'),
+            ),
+          ],
+        ),
+      );
+      if (action == null || !mounted) return;
+      if (action == 'revoke') {
+        await api.revokeRoomLink(room.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: UiText('링크를 취소했어요.')));
+        }
+        return;
+      }
+      final url = await api.createRoomLink(room.id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) {
+          Future<void> send(String channel) async {
+            final ok = await shareLink(url, channel);
+            if (!ctx.mounted) return;
+            if (ok) Navigator.pop(ctx);
+            if (mounted && (!ok || channel == 'copy')) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: UiText(
+                    ok ? '초대 링크를 복사했어요.' : '공유를 완료하지 못했어요. 링크를 복사해 주세요.',
+                  ),
+                ),
+              );
+            }
+          }
+
+          return AlertDialog(
+            scrollable: true,
+            title: const UiText('기도방 초대 링크'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const UiText('공유 메뉴에서 카카오톡을 선택하거나 링크를 복사해 보내세요.'),
+                SelectableText(url),
+                FilledButton(
+                  onPressed: () => send('share'),
+                  child: const UiText('공유 · 카카오톡'),
+                ),
+                TextButton(
+                  onPressed: () => send('whatsapp'),
+                  child: const Text('WhatsApp'),
+                ),
+                TextButton(
+                  onPressed: () => send('copy'),
+                  child: const UiText('초대 링크 복사'),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const UiText('닫기'),
+              ),
+            ],
+          );
+        },
+      );
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: UiText('초대 링크를 확인할 수 없어요.')));
+      }
+    } finally {
+      if (mounted) setState(() => _managing = null);
     }
   }
 
@@ -266,6 +375,19 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                     children: [
                       Expanded(child: heading(room.title)),
                       if (room.live) const _LiveBadge(),
+                      if (widget.repository
+                          case final ApiPrayerTopicRepository api
+                          when kIsWeb &&
+                              const bool.fromEnvironment('DISCOVERY_ENABLED') &&
+                              room.mine &&
+                              !room.restricted)
+                        IconButton(
+                          tooltip: AppCopy.text(context, '기도방 초대 링크'),
+                          onPressed: _managing == null
+                              ? () => _link(room, api)
+                              : null,
+                          icon: const Icon(Icons.share_outlined),
+                        ),
                       if (room.mine)
                         PopupMenuButton<String>(
                           tooltip: AppCopy.text(context, '기도방 관리'),

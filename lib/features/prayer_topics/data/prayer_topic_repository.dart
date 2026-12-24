@@ -913,6 +913,27 @@ class ApiPrayerTopicRepository
     );
   }
 
+  Future<String> createRoomLink(String room) async {
+    final data = await _request(
+      'POST',
+      '$_feed/rooms/${Uri.encodeComponent(room)}/link',
+    ) as Map<String, dynamic>;
+    return data['url'] as String;
+  }
+
+  Future<void> revokeRoomLink(String room) async {
+    await _request('DELETE', '$_feed/rooms/${Uri.encodeComponent(room)}/link');
+  }
+
+  Future<String> acceptRoomLink(String token) async {
+    final data = await _request(
+      'POST',
+      '$_feed/accept-link',
+      body: {'token': token},
+    ) as Map<String, dynamic>;
+    return data['roomId'] as String;
+  }
+
   Future<int> inviteToLiveRoom(
     String roomId,
     Iterable<String> accountIds,

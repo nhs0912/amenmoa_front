@@ -52,7 +52,8 @@ jobs:
       - run: flutter analyze --fatal-infos
       - run: node --test scripts/*.test.mjs
       - run: flutter test
-      - run: flutter build web --release --dart-define-from-file=config/auth.dev.json
+      - run: flutter build web --release --dart-define-from-file=config/auth.dev.json --dart-define=DISCOVERY_ENABLED=true
+      - run: python3 landing/build.py && cp -r build/landing build/web/discovery
 
       - name: Read emergency update policy
         id: update-policy

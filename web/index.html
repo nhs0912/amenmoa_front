@@ -17,6 +17,21 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <script>
+    // The original PWA, push and auth handlers expect the root path.
+    if (location.pathname === '/index.html') {
+      history.replaceState(history.state, '', '/' + location.search + location.hash);
+    }
+    // Capture only discovery fragments before Flutter or OAuth reads the URL.
+    (() => {
+      const intent = location.hash.slice(1);
+      if (!/^(invite=[A-Za-z0-9_-]{43}|start|create)$/.test(intent)) return;
+      try {
+        sessionStorage.setItem('amenmoa.discovery', intent);
+        history.replaceState(history.state, '', location.pathname + location.search);
+      } catch (_) {}
+    })();
+  </script>
+  <script>
     // Older signup emails can still return to the app root.
     (() => {
       window.amenmoaTrackSignupConfirmationRedirect = (target) => {

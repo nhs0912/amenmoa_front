@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'localization/app_language.dart';
 import 'browser_history.dart';
+import 'discovery.dart';
+import '../features/prayer_feed/prayer_rooms.dart';
 import 'web_app_features.dart';
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/experience/experience.dart';
@@ -108,37 +110,44 @@ class _AppShellState extends State<AppShell> {
             (urgent || selected == 0),
       );
     }
+    final intent =
+        widget.userId != null && const bool.fromEnvironment('DISCOVERY_ENABLED')
+        ? discoveryIntent()
+        : null;
     final showNotifications =
         kIsWeb &&
         Uri.base.queryParameters['notifications'] == '1' &&
         widget.feedRepository != null;
-    unawaited(
-      store.load(
-        onResumeTimer: showNotifications
-            ? null
-            : (draft) {
-                if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
-                  return;
-                }
-                final entry = draft.entry;
-                store.beginTimer(entry.id);
-                openPage(
-                  context,
-                  TimerPage(
-                    store: store,
-                    title: entry.title,
-                    kind: entry.kind,
-                    body: draft.body,
-                    topicId: entry.topicId,
-                    topicAuthor: entry.topicAuthor,
-                    restoredTimer: draft,
-                    repository: widget.feedRepository,
-                  ),
-                );
-              },
-      ),
+    final ready = store.load(
+      onResumeTimer: showNotifications || intent != null
+          ? null
+          : (draft) {
+              if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+                return;
+              }
+              final entry = draft.entry;
+              store.beginTimer(entry.id);
+              openPage(
+                context,
+                TimerPage(
+                  store: store,
+                  title: entry.title,
+                  kind: entry.kind,
+                  body: draft.body,
+                  topicId: entry.topicId,
+                  topicAuthor: entry.topicAuthor,
+                  restoredTimer: draft,
+                  repository: widget.feedRepository,
+                ),
+              );
+            },
     );
-    if (showNotifications) {
+    if (intent != null && feed is ApiPrayerTopicRepository) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await ready;
+        if (mounted) await _openDiscovery(intent, feed);
+      });
+    } else if (showNotifications) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _openNotifications(
@@ -222,6 +231,47 @@ class _AppShellState extends State<AppShell> {
       },
     ),
   );
+
+  Future<void> _openDiscovery(
+    String intent,
+    ApiPrayerTopicRepository api,
+  ) async {
+    try {
+      if (intent == 'start') {
+        clearDiscovery();
+        openPage(context, SetupPage(store: store, repository: api));
+        return;
+      }
+      final id = intent == 'create'
+          ? null
+          : await api.acceptRoomLink(intent.substring(7));
+      if (!mounted) return;
+      clearDiscovery();
+      openPage(
+        context,
+        DetailScaffold(
+          title: '기도방',
+          child: PageBody(
+            title: '기도방',
+            children: [
+              PrayerRoomDirectory(
+                repository: api,
+                store: store,
+                focusRoomId: id,
+                createOnOpen: id == null,
+              ),
+            ],
+          ),
+        ),
+      );
+    } on Object {
+      clearDiscovery();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: UiText('초대 링크를 확인할 수 없어요.')));
+      }
+    }
+  }
 
   void _select(int value, {bool remember = true}) {
     if (remember && selected != value) {
