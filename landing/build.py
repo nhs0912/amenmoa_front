@@ -20,8 +20,23 @@ copy = {
            [('기도방','멀리 있는 친구에게 초대 링크를 보내 같은 시간에 기도하세요.'),
             ('기도 타이머','시간을 정해 놓고 기도하거나 마음이 닿는 만큼 기도하며 시간을 재 보세요.'),
             ('기도 기록','날짜별로 기도한 시간을 확인하고 매일 세운 목표를 돌아보세요.')]),
+    'ja': ('どこにいても、一緒に祈ろう。', '祈りを始める', '祈りのルームを作る',
+           'アーメンモアで仲間と一緒に祈りましょう。タイマーで祈りの時間を計り、毎日の記録を振り返れます。',
+           [('祈りのルーム','離れて暮らす家族や友人と、同じ時間に祈れます。'),
+            ('祈りのタイマー','時間を決めて祈ることも、時間を気にせず祈ることもできます。'),
+            ('祈りの記録','カレンダーで日々の祈りの時間や目標の達成度を確認できます。')]),
 }
 guides = {
+    'ja': {
+        '/prayer-timer': ('祈りのタイマーの使い方', '朝の5分間だけでも、ゆっくり時間をかけても。自分に合ったペースで祈れます。',
+            [('祈りの課題を選ぶ', '「祈りを始める」を押して、今日祈りたいことを選びます。'),
+             ('時間を設定する', '5分間祈るなら残り時間を5分に設定します。時間を決めずに祈るなら経過時間を選びます。'),
+             ('記録を振り返る', '祈りを終えて記録を保存すると、カレンダーで今日の祈りの時間を確認できます。')]),
+        '/prayer-room': ('オンラインで祈りのルームを作る', '離れた場所にいる家族や仲間と時間を合わせて、一緒に祈りましょう。',
+            [('ルームを作る', '「祈りのルームを作る」を押してルーム名を入力します。'),
+             ('公開範囲を確認する', '誰が参加できるかを確認し、公開するルーム名には個人情報を含めないようにしましょう。'),
+             ('一緒に祈る', '仲間と祈る時間を決め、ルームに集まって祈りを始めましょう。')]),
+    },
     'ko': {
         '/prayer-timer': ('기도 타이머 사용법', '아침에 5분만 기도하고 싶거나 시간에 구애받지 않고 기도하고 싶을 때, 나에게 맞는 방식을 선택하세요.',
             [('기도제목 고르기', '기도 시작하기를 눌러 오늘 마음에 담은 기도제목을 선택하세요.'),
@@ -48,10 +63,10 @@ for path, lang, suffix in pages:
     heading, start, create, desc, features = copy[lang]
     if suffix:
         heading, desc, features = guides[lang][suffix]
-    title = ('아멘모아 · AmenMoa' if lang == 'ko' else 'AmenMoa') + ' | ' + heading
+    title = ('아멘모아 · AmenMoa' if lang == 'ko' else 'アーメンモア · AmenMoa' if lang == 'ja' else 'AmenMoa') + ' | ' + heading
     url = f'{www}/{path}'
     image = www + '/forest.jpg'
-    alternates = ''.join(f'<link rel="alternate" hreflang="{code}" href="{www}/{slug}{suffix}">' for code,slug in [('en','en'),('ko','ko'),('x-default','en' if suffix else '')])
+    alternates = ''.join(f'<link rel="alternate" hreflang="{code}" href="{www}/{slug}{suffix}">' for code,slug in [('en','en'),('ko','ko'),('ja','ja'),('x-default','en' if suffix else '')])
     schema = dict(name='AmenMoa', url=url, description=desc, applicationCategory='LifestyleApplication',
                   operatingSystem='Web', inLanguage=lang, **{'@context':'https://schema.org','@type':'WebApplication'})
     cards = ''.join(f'<article><small>0{i}</small><h2>{name}</h2><p>{body}</p></article>' for i,(name,body) in enumerate(features,1))
@@ -79,7 +94,7 @@ for path, lang, suffix in pages:
 <link rel="icon" href="/icons/amenmoa-512.png"><link rel="stylesheet" href="/landing.css">
 {scripts}</head>
 <body><header><a class="brand" href="/{lang}"><img width="40" height="40" src="/icons/amenmoa-512.png" alt="">AmenMoa</a>
-<nav><a lang="ko" href="/ko{suffix}">한국어</a><a lang="en" href="/en{suffix}">English</a></nav></header>
+<nav><a lang="ko" href="/ko{suffix}">한국어</a><a lang="en" href="/en{suffix}">English</a><a lang="ja" href="/ja{suffix}">日本語</a></nav></header>
 <main><section><div><h1>{heading.replace(', ', ',<br>')}</h1><p>{desc}</p>
 <div class="actions">{buttons}</div></div>
 <img src="/forest.jpg" alt=""></section><div class="features">{cards}</div></main></body></html>'''
@@ -97,4 +112,5 @@ shutil.copyfile(source.parent/'assets/design/prayer-forest.jpg',out/'forest.jpg'
 <title>AmenMoa · Invitation unavailable</title><link rel="stylesheet" href="/landing.css">
 <main><h2>This invitation is no longer available.</h2><p>Ask the host for a new link.</p>
 <h2 lang="ko">사용할 수 없는 초대입니다.</h2><p lang="ko">방장에게 새 링크를 요청하세요.</p>
+<h2 lang="ja">この招待はご利用いただけません。</h2><p lang="ja">主催者に新しいリンクを依頼してください。</p>
 <a href="/">AmenMoa →</a></main></html>""")

@@ -17,7 +17,9 @@
     }
     let preferred;
     try { preferred = localStorage.getItem('amenmoa.language'); } catch {}
-    location.replace(preferred === 'ko' || (preferred !== 'en' && /^ko/i.test(navigator.language)) ? '/ko' : '/en');
+    const supported = ['ko', 'en', 'ja'];
+    const language = supported.includes(preferred) ? preferred : navigator.language.split('-')[0].toLowerCase();
+    location.replace('/' + (supported.includes(language) ? language : 'en'));
     return;
   }
   if (returning) {

@@ -6,7 +6,7 @@ import json
 
 root = Path(__file__).resolve().parent.parent / 'build' / 'landing'
 urls = {n.text for n in ElementTree.parse(root/'sitemap.xml').findall('.//{*}loc')}
-assert urls == {'https://www.amenmoa.com/'+p for p in ('en','ko','','ko/prayer-room','en/prayer-room','ko/prayer-timer','en/prayer-timer')}
+assert urls == {'https://www.amenmoa.com/'+p for p in ('en','ko','','ko/prayer-room','en/prayer-room','ko/prayer-timer','en/prayer-timer','ja','ja/prayer-room','ja/prayer-timer')}
 assert 'Sitemap: https://www.amenmoa.com/sitemap.xml' in (root/'robots.txt').read_text()
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -15,12 +15,12 @@ with sync_playwright() as pw:
         page = browser.new_page(java_script_enabled=js,locale='ko-KR')
         events = []
         page.on('request',lambda r: events.append(r.post_data) if r.method=='POST' else None)
-        for lang in ('ko','en','ko/prayer-room','en/prayer-room','ko/prayer-timer','en/prayer-timer'):
+        for lang in ('ko','en','ko/prayer-room','en/prayer-room','ko/prayer-timer','en/prayer-timer','ja','ja/prayer-room','ja/prayer-timer'):
             page.goto(base+'/'+lang)
             assert page.title() and page.locator('h1').inner_text()
             for field in ['name=description','property="og:title"','property="og:image"','property="og:description"','name="twitter:card"']:
                 assert page.locator('meta['+field+']').get_attribute('content')
-            assert page.locator('link[hreflang]').count()==3
+            assert page.locator('link[hreflang]').count()==4
             assert page.locator('link[rel=canonical]').get_attribute('href').endswith('/'+lang)
             assert json.loads(page.locator('script[type="application/ld+json"]').text_content())['@type']=='WebApplication'
             assert page.locator('article').count()==3

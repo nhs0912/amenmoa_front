@@ -16,7 +16,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if path in ('/en', '/ko') or path in ('/en/prayer-room', '/ko/prayer-room', '/en/prayer-timer', '/ko/prayer-timer'):
+        if path in ('/en', '/ko', '/ja') or path in ('/ja/prayer-room', '/ja/prayer-timer', '/en/prayer-room', '/ko/prayer-room', '/en/prayer-timer', '/ko/prayer-timer'):
             self.path = path + '.html'
         super().do_GET()
 

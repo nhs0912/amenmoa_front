@@ -18,6 +18,8 @@ const englishCopy = <String, String>{
   "모임 이름 입력": "Enter the exact group name",
   "모임 삭제": "Delete group",
   "읽은 사람": "Readers",
+  "라이트 모드로 전환": "Switch to light mode",
+  "다크 모드로 전환": "Switch to dark mode",
   "다크 모드": "Dark",
   "라이트 모드": "Light",
   "기기 설정 따르기": "Use device settings",
