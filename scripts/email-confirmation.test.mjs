@@ -7,7 +7,7 @@ const inlineScripts = file =>
   [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/<script>(.*?)<\/script>/gs)]
     .map((match) => match[1]);
 
-const [rootCallback] = inlineScripts('../web/index.html');
+const [, rootCallback] = inlineScripts('../web/index.html');
 const confirmationScripts = inlineScripts('../web/auth/email-confirmed/index.html');
 const origin = 'https://www.amenmoa.com';
 const landing = origin + '/auth/email-confirmed/';
