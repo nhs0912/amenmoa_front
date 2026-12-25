@@ -431,6 +431,11 @@ abstract interface class PrayerFeedRepository {
     String? before,
     String? focus,
   });
+  Future<PrayerAnswer> updateAnswer(
+    String topicId,
+    String answerId,
+    String body,
+  );
   Future<PrayerAnswer> publishAnswer(
     String topicId,
     String requestId,

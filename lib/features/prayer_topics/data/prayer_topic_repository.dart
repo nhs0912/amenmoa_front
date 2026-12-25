@@ -766,6 +766,19 @@ class ApiPrayerTopicRepository
   }
 
   @override
+  Future<PrayerAnswer> updateAnswer(
+    String topicId,
+    String answerId,
+    String body,
+  ) async => PrayerAnswer.fromJson(
+    await _request(
+      'PUT',
+      '$_feed/${Uri.encodeComponent(topicId)}/answers/${Uri.encodeComponent(answerId)}',
+      body: {'body': body},
+    ) as Map<String, dynamic>,
+  );
+
+  @override
   Future<PrayerAnswer> publishAnswer(
     String topicId,
     String requestId,

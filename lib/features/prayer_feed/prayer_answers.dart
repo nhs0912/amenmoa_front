@@ -25,6 +25,7 @@ class PrayerAnswersSection extends StatefulWidget {
 
 class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
   final _draft = TextEditingController();
+  String? _editingAnswerId;
   final _items = <PrayerAnswer>[];
   final _pending = <String>{};
   final _counts = <String, int>{};
@@ -124,6 +125,67 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
       _error = '기도 응답을 불러오지 못했어요.';
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _edit(PrayerAnswer answer) async {
+    final controller = TextEditingController(text: answer.body);
+    final body = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const UiText('기도 응답 수정'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 8,
+          maxLength: 2000,
+          decoration: InputDecoration(
+            hintText: AppCopy.text(context, '기도 후 어떤 변화가 있었나요?'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const UiText('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const UiText('저장'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (body == null || body.trim().isEmpty || body.length > 2000) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _editingAnswerId = answer.id;
+    });
+    try {
+      final updated = await widget.repository.updateAnswer(
+        widget.topic.id,
+        answer.id,
+        body.trim(),
+      );
+      if (!mounted) return;
+      final index = _items.indexWhere((item) => item.id == answer.id);
+      if (index >= 0) _items[index] = updated;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: UiText('기도 응답을 수정하지 못했어요. 다시 시도해 주세요.')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _editingAnswerId = null;
+        });
+      }
     }
   }
 
@@ -241,7 +303,30 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
                 style: theme.textTheme.labelMedium,
               ),
               Text(answer.body, style: theme.textTheme.bodyLarge),
-              _actions(answer),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: _actions(answer)),
+                  if (widget.topic.mine)
+                    PopupMenuButton<String>(
+                      tooltip: AppCopy.text(context, '기도 응답 메뉴'),
+                      enabled: !_busy,
+                      onSelected: (value) {
+                        if (value == 'edit') _edit(answer);
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: UiText(
+                            _editingAnswerId == answer.id ? '수정 중' : '수정',
+                          ),
+                        ),
+                      ],
+                      icon: const Icon(Icons.more_horiz),
+                    ),
+                ],
+              ),
             ],
             if (!_busy && !_editing && _error == null && _more)
               TextButton(
