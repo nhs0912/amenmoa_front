@@ -93,7 +93,6 @@ class ReactionSummary extends StatelessWidget {
     );
     return Tooltip(
       message: AppCopy.text(context, '반응 선택'),
-      excludeFromSemantics: true,
       triggerMode: TooltipTriggerMode.manual,
       child: onReact == null
           ? button
