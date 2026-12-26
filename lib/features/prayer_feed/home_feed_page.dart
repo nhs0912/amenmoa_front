@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+
+import '../../app/discovery.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/localization/app_language.dart';
@@ -1809,46 +1813,67 @@ class _TopicCard extends StatelessWidget {
           ],
         );
 
-        final heartAction = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: AppCopy.text(context, liked ? '좋아요 취소' : '좋아요'),
-              icon: Icon(
-                liked ? Icons.favorite : Icons.favorite_border,
-                size: 20,
-              ),
-              color: liked
-                  ? const Color(0xFFD94452)
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
-              constraints: const BoxConstraints.tightFor(width: 38, height: 42),
-              padding: const EdgeInsets.only(right: 2),
-              alignment: Alignment.centerRight,
-              onPressed: onReact,
-            ),
-            if (!topic.hideLikeCount)
-              Tooltip(
-                message: AppCopy.text(context, '하트를 누른 사람'),
-                child: TextButton(
-                  onPressed: heartCount > 0 ? onHearts : null,
-                  style: TextButton.styleFrom(
-                    foregroundColor: liked
-                        ? const Color(0xFFD94452)
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                    disabledForegroundColor: const Color(0xFF66786F),
-                    minimumSize: const Size(32, 42),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 2, right: 6),
-                    textStyle: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+        final selected = interactions.myReaction;
+        final count = interactions.reactionCounts.values.fold<int>(
+          0,
+          (total, n) => total + n,
+        );
+        final reactionAction = TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            minimumSize: const Size(44, 44),
+          ),
+          onPressed: onReaction == null
+              ? null
+              : () => showModalBottomSheet<void>(
+                  context: context,
+                  builder: (sheet) => SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Wrap(
+                            children: reactionButtons(
+                              sheet,
+                              selected: selected,
+                              counts: interactions.reactionCounts,
+                              hideCounts: topic.hideLikeCount,
+                              includeHeart: true,
+                              hoverPicker: false,
+                              onReact: (code) {
+                                Navigator.pop(sheet);
+                                onReaction!(code);
+                              },
+                            ),
+                          ),
+                          if (!topic.hideLikeCount && heartCount > 0)
+                            TextButton(
+                              onPressed: () {
+                                Navigator.pop(sheet);
+                                onHearts();
+                              },
+                              child: const UiText('하트를 누른 사람'),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                  child: Text('$heartCount'),
                 ),
-              ),
-          ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected == 'PRAY' || selected == 'PRAISE')
+                Text(selected == 'PRAY' ? '🙏' : '🙌')
+              else
+                Icon(
+                  liked ? Icons.favorite : Icons.favorite_border,
+                  size: 20,
+                  color: liked ? const Color(0xFFD94452) : null,
+                ),
+              if (!topic.hideLikeCount) Text(' $count'),
+            ],
+          ),
         );
 
         final commentAction = _TopicAction(
@@ -2040,6 +2065,29 @@ class _TopicCard extends StatelessWidget {
                       ),
                     ),
                   SizedBox(height: isFeedList ? 14 : 16),
+                  if (isFeedList && topic.latestAnswerId != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .secondaryContainer,
+                          foregroundColor: Theme.of(context)
+                              .colorScheme
+                              .onSecondaryContainer,
+                        ),
+                        icon: const Icon(Icons.auto_awesome, size: 17),
+                        label: const Text('기도응답 읽기 ›'),
+                        onPressed: () => openFeedTopic(
+                          context,
+                          store: store,
+                          repository: repository,
+                          topicId: topic.id,
+                          answerId: topic.latestAnswerId,
+                        ),
+                      ),
+                    ),
                   if (isFeedList)
                     _HeartTap(
                       liked: liked,
@@ -2180,23 +2228,33 @@ class _TopicCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 10),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 2,
-                    runSpacing: 2,
+                  Row(
                     children: [
-                      heartAction,
-                      ...reactionButtons(
-                        context,
-                        selected: interactions.myReaction,
-                        counts: interactions.reactionCounts,
-                        hideCounts: topic.hideLikeCount,
-                        onReact: onReaction,
-                      ),
-                      commentAction,
-                      ?repostAction,
-                      readers,
-                      bookmarkAction,
+                      for (final action in <Widget>[
+                        Tooltip(message: '반응 선택', child: reactionAction),
+                        commentAction,
+                        ?repostAction,
+                        readers,
+                        bookmarkAction,
+                        if (topic.shareToken != null ||
+                            (topic.mine &&
+                                repository is ApiPrayerTopicRepository))
+                          IconButton(
+                            tooltip: '공유하기',
+                            icon: const Icon(Icons.share_outlined, size: 20),
+                            onPressed: () =>
+                                _sharePrayer(context, topic, repository),
+                          ),
+                      ])
+                        Expanded(
+                          child: SizedBox(
+                            height: 48,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: action,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                   if (!topic.hideLikeCount &&
@@ -2260,6 +2318,17 @@ class _TopicCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   const Divider(height: 1),
                   const SizedBox(height: 10),
+                  if (topic.guestCount > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        '비로그인 ${topic.guestCount}명 · 총 ${prayerTimeLabel(topic.guestSeconds, english: AppCopy.isEnglish(context))} 기도했어요',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   if (interactions.prayerParticipantCount > 0)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
@@ -2412,4 +2481,101 @@ class _TopicAction extends StatelessWidget {
             label: Text('$count'),
           ),
         );
+}
+
+Future<void> _sharePrayer(
+  BuildContext context,
+  FeedTopic topic,
+  PrayerFeedRepository repository,
+) async {
+  final api = repository is ApiPrayerTopicRepository ? repository : null;
+  final messenger = ScaffoldMessenger.of(context);
+  var token = topic.shareToken;
+  if (token == null) {
+    if (!topic.mine || api == null) return;
+    final enable = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('외부 공유 관리'),
+        content: const Text(
+          '링크를 가진 누구나 7일 동안 로그인 없이 제목과 본문을 읽고 기도할 수 있어요. '
+          '개인정보와 다른 사람의 동의를 확인해 주세요. 기존 링크는 오늘부터 7일로 연장돼요.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('기존 링크 해제'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('7일 공개 허용'),
+          ),
+        ],
+      ),
+    );
+    if (enable == null || !context.mounted) return;
+    try {
+      token = await api.externalShare(topic.id, enable);
+    } on PrayerTopicFailure {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('공유 설정을 변경하지 못했어요.')),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    if (token == null) {
+      messenger.showSnackBar(const SnackBar(content: Text('외부 공유 링크를 해제했어요.')));
+      return;
+    }
+  }
+  final origin = api?.baseUri ?? Uri.parse('https://www.amenmoa.com');
+  final url = origin.resolve('/api/v1/pray/$token').toString();
+  await showModalBottomSheet<void>(
+    context: context,
+    builder: (sheet) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('링크를 받은 누구나 기도제목과 본문을 읽고 로그인 없이 기도할 수 있어요.'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.share_outlined),
+            title: const Text('다른 앱으로 공유'),
+            onTap: () async {
+              final shared = await shareLink(url, 'share');
+              if (!sheet.mounted) return;
+              if (shared) {
+                Navigator.pop(sheet);
+              } else {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('공유가 완료되지 않았어요. 링크 복사를 이용해 주세요.'),
+                  ),
+                );
+                Navigator.pop(sheet);
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.copy),
+            title: const Text('링크 복사'),
+            onTap: () async {
+              await Clipboard.setData(ClipboardData(text: url));
+              if (!sheet.mounted) return;
+              Navigator.pop(sheet);
+              messenger.showSnackBar(
+                const SnackBar(content: Text('기도 링크를 복사했어요.')),
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
 }

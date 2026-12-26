@@ -52,6 +52,10 @@ class FeedTopic {
       authorAvatarVersion = json['authorAvatarVersion'] as String?,
       authorFollowed = json['authorFollowed'] as bool? ?? false,
       mine = json['mine'] as bool,
+      latestAnswerId = json['latestAnswerId'] as String?,
+      shareToken = json['shareToken'] as String?,
+      guestCount = json['guestCount'] as int? ?? 0,
+      guestSeconds = json['guestSeconds'] as int? ?? 0,
       readerCount = json['readerCount'] as int? ?? 0,
       canDelete = json['canDelete'] as bool? ?? json['mine'] as bool,
       title = json['title'] as String,
@@ -79,6 +83,10 @@ class FeedTopic {
     bool? authorFollowed,
     int? readerCount,
   }) : readerCount = readerCount ?? topic.readerCount,
+       latestAnswerId = topic.latestAnswerId,
+       shareToken = topic.shareToken,
+       guestCount = topic.guestCount,
+       guestSeconds = topic.guestSeconds,
        id = topic.id,
        author = topic.author,
        authorId = topic.authorId,
@@ -104,6 +112,8 @@ class FeedTopic {
   final String? authorId, authorName, authorAvatarVersion;
   final bool authorFollowed, hideLikeCount, hideShareCount, commentsEnabled;
   final bool mine, canDelete;
+  final String? latestAnswerId, shareToken;
+  final int guestCount, guestSeconds;
   final int readerCount;
   final FeedVisibility visibility;
   final String? groupName, groupId, repostedBy;

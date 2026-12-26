@@ -352,6 +352,14 @@ class ApiPrayerTopicRepository
     await _request('DELETE', '$_feed/${Uri.encodeComponent(topicId)}');
   }
 
+  Future<String?> externalShare(String id, bool enable) async {
+    final result = await _request(
+      enable ? 'PUT' : 'DELETE',
+      '$_feed/${Uri.encodeComponent(id)}/external-share',
+    ) as Map<String, dynamic>;
+    return result['token'] as String?;
+  }
+
   Future<FeedInteractions> _updateInteraction(
     String topicId,
     String action,

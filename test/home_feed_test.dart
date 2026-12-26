@@ -243,7 +243,8 @@ void main() {
       await tap(find.byType(DropdownButton<FeedSource>));
       await tap(find.text('하트한 글').last);
       expect(find.text(title), findsOneWidget);
-      await tap(find.byTooltip('좋아요 취소'));
+      await tap(find.byTooltip('반응 선택'));
+      await tap(find.textContaining('❤️'));
       expect(find.text(title), findsNothing);
       await tap(find.byType(DropdownButton<FeedSource>));
       await tap(find.text('전체').last);
@@ -814,9 +815,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(heartRequests, ['PUT', 'DELETE']);
     expect(topic.containsKey('myReaction'), isFalse);
-    await tester.ensureVisible(find.text('🙌  0'));
+    Future<void> openReactions() async {
+      await tester.ensureVisible(find.byTooltip('반응 선택'));
+      await tester.tap(find.byTooltip('반응 선택'));
+      await tester.pumpAndSettle();
+    }
+
+    await openReactions();
     await tester.tap(find.text('🙌  0'));
     await tester.pumpAndSettle();
+    await openReactions();
     expect(find.text('🙌  1'), findsOneWidget);
     await tester.tap(find.text('🙌  1'));
     await tester.pumpAndSettle();
@@ -836,7 +844,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    for (final label in ['좋아요', '리포스트', '기도제목 저장']) {
+    await openReactions();
+    await tester.tap(find.text('❤️  0'));
+    await tester.pumpAndSettle();
+    for (final label in ['리포스트', '기도제목 저장']) {
       await tester.tap(find.byTooltip(label));
       await tester.pumpAndSettle();
     }
@@ -845,7 +856,7 @@ void main() {
     await tester.tap(find.text('저장한 글').last);
     await tester.pumpAndSettle();
     expect(find.text('기도제목 예시'), findsOneWidget);
-    expect(find.byTooltip('좋아요 취소'), findsOneWidget);
+    expect(find.byTooltip('반응 선택'), findsOneWidget);
     expect(find.byTooltip('리포스트 취소'), findsOneWidget);
     expect(find.byTooltip('저장 취소'), findsOneWidget);
     expect(
@@ -863,20 +874,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('팔로우하는친구님이 하트를 눌렀어요'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('하트를 누른 사람'));
-    final heartIcon = find.descendant(
-      of: find.byTooltip('좋아요 취소'),
-      matching: find.byIcon(Icons.favorite),
-    );
-    final count = find.descendant(
-      of: find.byTooltip('하트를 누른 사람'),
-      matching: find.text('1'),
-    );
-    expect(
-      tester.getRect(count).left - tester.getRect(heartIcon).right,
-      lessThan(12),
-    );
-    await tester.tap(find.byTooltip('하트를 누른 사람'));
+    await openReactions();
+    await tester.tap(find.text('하트를 누른 사람'));
     await tester.pumpAndSettle();
     expect(find.text('팔로우하는친구'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '없는 이름');

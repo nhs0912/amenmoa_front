@@ -52,6 +52,20 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.amenmoa/share")
+            .setMethodCallHandler { call, result ->
+                val url = call.arguments as? String
+                if (call.method != "shareLink" || url == null) {
+                    result.notImplemented()
+                } else {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, url)
+                    }
+                    startActivity(Intent.createChooser(send, null))
+                    result.success(true)
+                }
+            }
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.amenmoa/prayer_activity")
         PrayerTimerService.onAction = { action, id -> channel.invokeMethod(action, id) }
         channel.setMethodCallHandler { call, result ->
