@@ -1814,10 +1814,17 @@ class _TopicCard extends StatelessWidget {
         );
 
         final selected = interactions.myReaction;
-        final count = interactions.reactionCounts.values.fold<int>(
-          0,
-          (total, n) => total + n,
-        );
+        final visibleReactions = [
+          for (final (code, emoji) in const [
+            ('HEART', '❤️'),
+            ('PRAY', '🙏'),
+            ('PRAISE', '🙌'),
+          ])
+            if (topic.hideLikeCount
+                ? selected == code
+                : (interactions.reactionCounts[code] ?? 0) > 0)
+              (code, emoji),
+        ];
         final reactionAction = TextButton(
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -1863,15 +1870,28 @@ class _TopicCard extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (selected == 'PRAY' || selected == 'PRAISE')
-                Text(selected == 'PRAY' ? '🙏' : '🙌')
-              else
-                Icon(
-                  liked ? Icons.favorite : Icons.favorite_border,
-                  size: 20,
-                  color: liked ? const Color(0xFFD94452) : null,
+              if (visibleReactions.isEmpty) ...[
+                const Icon(Icons.favorite_border, size: 20),
+                if (!topic.hideLikeCount) const Text(' 0'),
+              ],
+              for (final (code, emoji) in visibleReactions)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    topic.hideLikeCount
+                        ? emoji
+                        : '$emoji ${interactions.reactionCounts[code]}',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontWeight: selected == code
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color: selected == code
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
                 ),
-              if (!topic.hideLikeCount) Text(' $count'),
             ],
           ),
         );
@@ -2230,8 +2250,22 @@ class _TopicCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
+                      Expanded(
+                        flex: visibleReactions.length > 1
+                            ? visibleReactions.length
+                            : 1,
+                        child: Tooltip(
+                          message: '반응 선택',
+                          child: SizedBox(
+                            height: 48,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: reactionAction,
+                            ),
+                          ),
+                        ),
+                      ),
                       for (final action in <Widget>[
-                        Tooltip(message: '반응 선택', child: reactionAction),
                         commentAction,
                         ?repostAction,
                         readers,

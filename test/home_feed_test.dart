@@ -244,7 +244,7 @@ void main() {
       await tap(find.text('하트한 글').last);
       expect(find.text(title), findsOneWidget);
       await tap(find.byTooltip('반응 선택'));
-      await tap(find.textContaining('❤️'));
+      await tap(find.textContaining('❤️').last);
       expect(find.text(title), findsNothing);
       await tap(find.byType(DropdownButton<FeedSource>));
       await tap(find.text('전체').last);
@@ -713,7 +713,7 @@ void main() {
           case ('PUT', '$feed/31/reaction'):
             if (jsonDecode(request.body)['type'] == 'PRAISE') {
               topic['myReaction'] = 'PRAISE';
-              topic['reactionCounts'] = {'PRAISE': 1};
+              topic['reactionCounts'] = {'HEART': 1, 'PRAY': 2, 'PRAISE': 1};
               break;
             }
             heartRequests.add(request.method);
@@ -824,6 +824,13 @@ void main() {
     await openReactions();
     await tester.tap(find.text('🙌  0'));
     await tester.pumpAndSettle();
+    for (final label in ['❤️ 1', '🙏 2', '🙌 1']) {
+      expect(find.text(label), findsOneWidget);
+      expect(
+        tester.getCenter(find.text(label)).dy,
+        closeTo(tester.getCenter(find.byTooltip('리포스트')).dy, 2),
+      );
+    }
     await openReactions();
     expect(find.text('🙌  1'), findsOneWidget);
     await tester.tap(find.text('🙌  1'));
