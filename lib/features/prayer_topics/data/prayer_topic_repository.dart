@@ -412,10 +412,15 @@ class ApiPrayerTopicRepository
   @override
   Future<PrayerParticipantPage> loadHeartMembers(
     String topicId, {
+    String? answerId,
+    String? reaction,
+    bool shares = false,
     String? commentId,
     String? before,
     String? query,
-  }) => _loadTopicPeople(topicId, 'hearts', {
+  }) => _loadTopicPeople(topicId, shares ? 'reposts' : 'hearts', {
+    'answer': ?answerId,
+    'reaction': ?reaction,
     'before': ?before,
     'comment': ?commentId,
     'q': ?query,

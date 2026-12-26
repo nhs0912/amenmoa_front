@@ -243,7 +243,8 @@ void main() {
       await tap(find.byType(DropdownButton<FeedSource>));
       await tap(find.text('하트한 글').last);
       expect(find.text(title), findsOneWidget);
-      await tap(find.byTooltip('반응 선택'));
+      await tester.longPress(find.byTooltip('반응 선택'));
+      await tester.pumpAndSettle();
       await tap(find.textContaining('❤️').last);
       expect(find.text(title), findsNothing);
       await tap(find.byType(DropdownButton<FeedSource>));
@@ -817,20 +818,18 @@ void main() {
     expect(topic.containsKey('myReaction'), isFalse);
     Future<void> openReactions() async {
       await tester.ensureVisible(find.byTooltip('반응 선택'));
-      await tester.tap(find.byTooltip('반응 선택'));
+      await tester.longPress(find.byTooltip('반응 선택'));
       await tester.pumpAndSettle();
     }
 
     await openReactions();
     await tester.tap(find.text('🙌  0'));
     await tester.pumpAndSettle();
-    for (final label in ['❤️ 1', '🙏 2', '🙌 1']) {
-      expect(find.text(label), findsOneWidget);
-      expect(
-        tester.getCenter(find.text(label)).dy,
-        closeTo(tester.getCenter(find.byTooltip('리포스트')).dy, 2),
-      );
-    }
+    expect(find.text('❤️🙏🙌'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byTooltip('반응 선택'), matching: find.text('4')),
+      findsOneWidget,
+    );
     await openReactions();
     expect(find.text('🙌  1'), findsOneWidget);
     await tester.tap(find.text('🙌  1'));
@@ -881,8 +880,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('팔로우하는친구님이 하트를 눌렀어요'), findsOneWidget);
-    await openReactions();
-    await tester.tap(find.text('하트를 누른 사람'));
+    await tester.tap(find.byTooltip('반응 선택'));
     await tester.pumpAndSettle();
     expect(find.text('팔로우하는친구'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '없는 이름');

@@ -27,6 +27,9 @@ Future<void> showHeartMembers(
   required FeedNameDisplay nameDisplay,
   ValueChanged<FeedMember>? onFollowChanged,
   String? commentId,
+  String? answerId,
+  Map<String, int>? counts,
+  bool shares = false,
   PrayerStore? store,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -41,6 +44,9 @@ Future<void> showHeartMembers(
       repository: repository,
       nameDisplay: nameDisplay,
       hearts: true,
+      shares: shares,
+      answerId: answerId,
+      counts: counts,
       store: store,
       commentId: commentId,
       onFollowChanged: onFollowChanged,
@@ -55,6 +61,9 @@ class PrayerParticipantsPage extends StatefulWidget {
     required this.repository,
     this.onFollowChanged,
     this.hearts = false,
+    this.shares = false,
+    this.answerId,
+    this.counts,
     this.store,
     this.commentId,
     this.nameDisplay = FeedNameDisplay.userName,
@@ -65,7 +74,9 @@ class PrayerParticipantsPage extends StatefulWidget {
   final PrayerFeedRepository repository;
   final ValueChanged<FeedMember>? onFollowChanged;
   final FeedNameDisplay nameDisplay;
-  final bool hearts;
+  final bool hearts, shares;
+  final String? answerId;
+  final Map<String, int>? counts;
   final String? commentId;
 
   @override
@@ -79,6 +90,11 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
   bool _loading = false;
   Timer? _searchDelay;
   String _query = '';
+  static const emojis = {'HEART': '❤️', 'PRAY': '🙏', 'PRAISE': '🙌'};
+  late String reaction = emojis.keys.firstWhere(
+    (key) => (widget.counts?[key] ?? 0) > 0,
+    orElse: () => 'HEART',
+  );
   int _loadGeneration = 0;
   final _followUpdates = <String>{};
   final _changedMembers = <String, FeedMember>{};
@@ -123,6 +139,9 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
           ? await widget.repository.loadHeartMembers(
               widget.topic.id,
               commentId: widget.commentId,
+              answerId: widget.answerId,
+              reaction: widget.counts == null ? null : reaction,
+              shares: widget.shares,
               before: _before,
               query: _query.isEmpty ? null : _query,
             )
@@ -143,7 +162,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
         _error = error is PrayerTopicFailure
             ? error.message
             : widget.hearts
-            ? '하트 목록을 불러오지 못했어요.'
+            ? '목록을 불러오지 못했어요.'
             : '기도 참여자를 불러오지 못했어요.';
       });
     }
@@ -234,7 +253,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
         _query.isNotEmpty
             ? '검색 결과가 없어요.'
             : widget.hearts
-            ? '아직 하트가 없어요.'
+            ? '표시할 사람이 없어요.'
             : '아직 기도 참여 기록이 없어요.',
       )
     else if (_before != null)
@@ -270,12 +289,18 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                   CircleAvatar(
                     backgroundColor: theme.colorScheme.primaryContainer,
                     foregroundColor: theme.colorScheme.onPrimaryContainer,
-                    child: const Icon(Icons.favorite_border, size: 19),
+                    child: widget.shares
+                        ? const Icon(Icons.repeat)
+                        : Text(emojis[reaction]!),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: UiText(
-                      '하트를 누른 사람',
+                      widget.shares
+                          ? '공유한 사람'
+                          : widget.counts != null
+                          ? '반응한 사람'
+                          : '하트를 누른 사람',
                       style: theme.textTheme.titleLarge,
                     ),
                   ),
@@ -287,6 +312,38 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                 ],
               ),
             ),
+            if (widget.counts != null)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final e in emojis.entries)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 6,
+                        ),
+                        child: ChoiceChip(
+                          showCheckmark: false,
+                          label: Text(
+                            '${e.value}  ${widget.counts![e.key] ?? 0}',
+                          ),
+                          selected: reaction == e.key,
+                          onSelected: (_) {
+                            if (reaction == e.key) return;
+                            _searchDelay?.cancel();
+                            setState(() {
+                              reaction = e.key;
+                              _participants.clear();
+                              _before = null;
+                            });
+                            unawaited(_load(reset: true));
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: TextField(

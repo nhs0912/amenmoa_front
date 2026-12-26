@@ -1813,86 +1813,18 @@ class _TopicCard extends StatelessWidget {
           ],
         );
 
-        final selected = interactions.myReaction;
-        final visibleReactions = [
-          for (final (code, emoji) in const [
-            ('HEART', '❤️'),
-            ('PRAY', '🙏'),
-            ('PRAISE', '🙌'),
-          ])
-            if (topic.hideLikeCount
-                ? selected == code
-                : (interactions.reactionCounts[code] ?? 0) > 0)
-              (code, emoji),
-        ];
-        final reactionAction = TextButton(
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            minimumSize: const Size(44, 44),
-          ),
-          onPressed: onReaction == null
-              ? null
-              : () => showModalBottomSheet<void>(
-                  context: context,
-                  builder: (sheet) => SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Wrap(
-                            children: reactionButtons(
-                              sheet,
-                              selected: selected,
-                              counts: interactions.reactionCounts,
-                              hideCounts: topic.hideLikeCount,
-                              includeHeart: true,
-                              hoverPicker: false,
-                              onReact: (code) {
-                                Navigator.pop(sheet);
-                                onReaction!(code);
-                              },
-                            ),
-                          ),
-                          if (!topic.hideLikeCount && heartCount > 0)
-                            TextButton(
-                              onPressed: () {
-                                Navigator.pop(sheet);
-                                onHearts();
-                              },
-                              child: const UiText('하트를 누른 사람'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (visibleReactions.isEmpty) ...[
-                const Icon(Icons.favorite_border, size: 20),
-                if (!topic.hideLikeCount) const Text(' 0'),
-              ],
-              for (final (code, emoji) in visibleReactions)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Text(
-                    topic.hideLikeCount
-                        ? emoji
-                        : '$emoji ${interactions.reactionCounts[code]}',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontWeight: selected == code
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: selected == code
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-            ],
+        final reactionAction = ReactionSummary(
+          selected: interactions.myReaction,
+          counts: interactions.reactionCounts,
+          hidden: topic.hideLikeCount,
+          onReact: onReaction,
+          onPeople: () => showHeartMembers(
+            context,
+            topic: topic,
+            repository: repository,
+            nameDisplay: store.feedNameDisplay,
+            store: store,
+            counts: interactions.reactionCounts,
           ),
         );
 
@@ -1919,6 +1851,16 @@ class _TopicCard extends StatelessWidget {
                     : Theme.of(context).colorScheme.onSurfaceVariant,
                 count: topic.hideShareCount ? null : interactions.repostCount,
                 onPressed: onRepost,
+                onCount: topic.hideShareCount || interactions.repostCount == 0
+                    ? null
+                    : () => showHeartMembers(
+                        context,
+                        topic: topic,
+                        repository: repository,
+                        nameDisplay: store.feedNameDisplay,
+                        store: store,
+                        shares: true,
+                      ),
               )
             : null;
 
@@ -2251,17 +2193,19 @@ class _TopicCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        flex: visibleReactions.length > 1
-                            ? visibleReactions.length
+                        flex:
+                            !topic.hideLikeCount &&
+                                interactions.reactionCounts.values
+                                        .where((n) => n > 0)
+                                        .length >
+                                    1
+                            ? 2
                             : 1,
-                        child: Tooltip(
-                          message: '반응 선택',
-                          child: SizedBox(
-                            height: 48,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: reactionAction,
-                            ),
+                        child: SizedBox(
+                          height: 48,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: reactionAction,
                           ),
                         ),
                       ),
@@ -2480,12 +2424,13 @@ class _TopicAction extends StatelessWidget {
     required this.count,
     required this.onPressed,
     this.color,
+    this.onCount,
   });
 
   final String label;
   final IconData icon;
   final int? count;
-  final VoidCallback? onPressed;
+  final VoidCallback? onPressed, onCount;
   final Color? color;
 
   @override
@@ -2512,7 +2457,19 @@ class _TopicAction extends StatelessWidget {
             ),
             onPressed: onPressed,
             icon: Icon(icon, size: 20, color: color),
-            label: Text('$count'),
+            label: onCount == null
+                ? Text('$count')
+                : GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onCount,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 10,
+                      ),
+                      child: Text('$count'),
+                    ),
+                  ),
           ),
         );
 }

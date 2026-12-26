@@ -1,4 +1,9 @@
 const englishCopy = <String, String>{
+  "반응 선택": "Choose a reaction",
+  "목록을 불러오지 못했어요.": "Could not load the list.",
+  "표시할 사람이 없어요.": "No people to show.",
+  "공유한 사람": "People who reposted",
+  "반응한 사람": "Reactions",
   "함께 기도한 제목에 응답이 왔어요": "An update on a prayer you prayed for",
   "하트": "Heart",
   "감사": "Praise",

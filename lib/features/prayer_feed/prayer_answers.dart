@@ -4,6 +4,7 @@ import '../../app/localization/app_language.dart';
 import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 import 'reaction_buttons.dart';
+import 'prayer_participants_page.dart';
 
 class PrayerAnswersSection extends StatefulWidget {
   const PrayerAnswersSection({
@@ -57,12 +58,19 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
     final count = _counts[answer.id] ?? answer.commentCount;
     return Wrap(
       spacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        ...reactionButtons(
-          context,
+        ReactionSummary(
           selected: answer.myReaction,
           counts: answer.reactionCounts,
-          includeHeart: true,
+          onPeople: () => showHeartMembers(
+            context,
+            topic: widget.topic,
+            repository: widget.repository,
+            nameDisplay: FeedNameDisplay.userName,
+            answerId: answer.id,
+            counts: answer.reactionCounts,
+          ),
           onReact: _pending.contains(answer.id)
               ? null
               : (code) => _react(answer, code),

@@ -12,7 +12,6 @@ import 'feed_presentation.dart';
 import 'feed_text_input.dart';
 import 'mention_suggestions.dart';
 import 'prayer_feed.dart';
-import 'reaction_buttons.dart';
 import 'prayer_participants_page.dart';
 
 const _igTextSecondary = Color(0xFF737373);
@@ -498,16 +497,6 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        ...reactionButtons(
-                          context,
-                          selected: comment.myReaction,
-                          counts: comment.reactionCounts,
-                          onReact:
-                              _heartUpdates.contains(comment.id) ||
-                                  _deleting == comment.id
-                              ? null
-                              : (code) => _react(comment, code),
-                        ),
                         if (widget.topic.commentsEnabled)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),

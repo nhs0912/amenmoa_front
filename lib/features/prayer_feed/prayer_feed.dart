@@ -400,6 +400,9 @@ abstract interface class PrayerFeedRepository {
   });
   Future<PrayerParticipantPage> loadHeartMembers(
     String topicId, {
+    String? answerId,
+    String? reaction,
+    bool shares = false,
     String? commentId,
     String? before,
     String? query,

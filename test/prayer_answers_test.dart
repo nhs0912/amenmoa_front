@@ -88,12 +88,14 @@ void main() {
       expect(find.text('Earlier answer'), findsOneWidget);
       if (!mine) {
         expect(find.text('기도 응답 쓰기'), findsNothing);
-        await tester.tap(find.text('❤️  0'));
+        await tester.tap(find.byTooltip('반응 선택'));
         await tester.pumpAndSettle();
-        expect(find.text('❤️  1'), findsOneWidget);
+        expect(find.text('❤️'), findsOneWidget);
+        await tester.longPress(find.byTooltip('반응 선택'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('❤️  1'));
         await tester.pumpAndSettle();
-        expect(find.text('❤️  0'), findsOneWidget);
+        expect(find.text('❤️'), findsNothing);
         await tester.tap(find.text('댓글 0'));
         await tester.pumpAndSettle();
         expect(find.text('댓글 1'), findsOneWidget);

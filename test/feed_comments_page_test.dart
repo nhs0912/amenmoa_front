@@ -117,11 +117,7 @@ void main() {
       expect(find.text('@주님만 아멘!!!'), findsOneWidget);
       expect(find.text('답글 숨기기'), findsOneWidget);
 
-      expect(find.text('🙏  0'), findsNWidgets(2));
-      await tester.tap(find.text('🙏  0').last);
-      await tester.pumpAndSettle();
-      expect(find.text('🙏  1'), findsOneWidget);
-      expect(find.text('🙏  0'), findsOneWidget);
+      expect(find.text('🙏  0'), findsNothing);
 
       // Tapping hide collapses replies again.
       await tester.tap(find.text('답글 숨기기'));
