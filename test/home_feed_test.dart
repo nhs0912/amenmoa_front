@@ -837,8 +837,8 @@ void main() {
     expect(selectedPraise, findsOneWidget);
     await openReactions();
     await tester.tap(find.widgetWithText(IconButton, '🙌'));
-    expect(selectedPraise, findsNothing);
     await tester.pumpAndSettle();
+    expect(selectedPraise, findsNothing);
     expect(topic.containsKey('myReaction'), isFalse);
 
     expect(
