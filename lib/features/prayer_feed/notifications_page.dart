@@ -12,6 +12,7 @@ import 'feed_comments_page.dart';
 import 'feed_member_page.dart';
 import 'feed_presentation.dart';
 import 'group_invitation_list.dart';
+import 'group_requests_page.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
 import 'prayer_notification.dart';
@@ -164,6 +165,19 @@ class _NotificationInboxState extends State<_NotificationInbox> {
         widget.onRead?.call();
       }
       switch (item.kind) {
+        case PrayerNotificationKind.groupRequest:
+        case PrayerNotificationKind.groupApproved:
+        case PrayerNotificationKind.groupRejected:
+        case PrayerNotificationKind.groupRemoved:
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => GroupRequestsPage(
+                repository: widget.repository,
+                received: item.kind == PrayerNotificationKind.groupRequest,
+              ),
+            ),
+          );
+          if (mounted) widget.onGroupChanged?.call();
         case PrayerNotificationKind.groupInvite:
           _openInvitations(groupId: item.targetId, title: item.title);
         case PrayerNotificationKind.tagComment:
@@ -428,6 +442,14 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                         ? const Color(0xFF935D45)
                         : forest,
                     child: Icon(switch (item.kind) {
+                      PrayerNotificationKind.groupRequest =>
+                        Icons.person_add_alt,
+                      PrayerNotificationKind.groupApproved =>
+                        Icons.check_circle_outline,
+                      PrayerNotificationKind.groupRejected =>
+                        Icons.cancel_outlined,
+                      PrayerNotificationKind.groupRemoved =>
+                        Icons.person_remove_outlined,
                       PrayerNotificationKind.groupInvite =>
                         Icons.group_add_outlined,
                       PrayerNotificationKind.tagReaction =>

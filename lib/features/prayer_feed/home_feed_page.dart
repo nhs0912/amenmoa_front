@@ -766,7 +766,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       final members = await repository.loadGroupMembers(group.id);
       if (!mounted) return;
       final canTransfer = members.any((member) => member.mine && member.owner);
-      final successor = await showDialog<GroupMember>(
+      final choice = await showDialog<({GroupMember member, bool remove})>(
         context: context,
         builder: (context) => AlertDialog(
           title: const UiText('모임 멤버'),
@@ -791,9 +791,19 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     ].join(' · '),
                   ),
                   trailing: canTransfer && !member.mine
-                      ? TextButton(
-                          onPressed: () => Navigator.pop(context, member),
-                          child: const UiText('모임장 넘기기'),
+                      ? PopupMenuButton<bool>(
+                          tooltip: AppCopy.text(context, '멤버 관리'),
+                          onSelected: (remove) => Navigator.pop(context, (
+                            member: member,
+                            remove: remove,
+                          )),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: false,
+                              child: UiText('모임장 넘기기'),
+                            ),
+                            PopupMenuItem(value: true, child: UiText('내보내기')),
+                          ],
                         )
                       : null,
                 );
@@ -808,7 +818,46 @@ class _HomeFeedPageState extends State<HomeFeedPage>
           ],
         ),
       );
-      if (!mounted || successor == null) return;
+      if (!mounted || choice == null) return;
+      final successor = choice.member;
+      if (choice.remove) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            scrollable: true,
+            title: const UiText('멤버를 내보낼까요?'),
+            content: UiText(
+              '{name}님을 {group} 모임에서 내보내면 모임 글을 볼 수 없어요. 다시 가입하려면 승인이 필요해요.',
+              values: {
+                'name': successor.nickname == null
+                    ? successor.name ?? AppCopy.text(context, '선택한 멤버')
+                    : '@${successor.nickname}',
+                'group': group.name,
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const UiText('취소'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const UiText('내보내기'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+        await repository.removeGroupMember(group.id, successor.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: UiText('멤버를 내보냈어요.')));
+        await _load();
+        return;
+      }
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -2258,9 +2307,10 @@ class _TopicCard extends StatelessWidget {
                         ?repostAction,
                         readers,
                         bookmarkAction,
-                        if (topic.shareToken != null ||
-                            (topic.mine &&
-                                repository is ApiPrayerTopicRepository))
+                        if (topic.visibility != FeedVisibility.group &&
+                            (topic.shareToken != null ||
+                                (topic.mine &&
+                                    repository is ApiPrayerTopicRepository)))
                           IconButton(
                             tooltip: '공유하기',
                             icon: const Icon(Icons.share_outlined, size: 20),

@@ -145,8 +145,8 @@ class _NotificationPreferencesSettingState
         if (preferences != null) ...[
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            title: const UiText('모임 초대'),
-            subtitle: const UiText('새 모임에 초대받았을 때 알려드려요.'),
+            title: const UiText('모임 초대 및 가입'),
+            subtitle: const UiText('초대, 가입 요청과 처리 결과, 내보내기를 알려드려요.'),
             value: preferences.groupInvite,
             onChanged: _busy
                 ? null

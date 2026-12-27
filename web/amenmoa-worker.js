@@ -40,6 +40,10 @@ function notificationCopy(payload, language) {
     TAG_REACTION: t('태그된 기도제목에 새 반응이 있어요', 'New reaction to a prayer you’re tagged in', 'タグ付けされた祈りに新しいリアクションがあります'),
     COMMENT: t('내 기도제목에 새 댓글', 'New comment on your prayer request', '祈りのリクエストに新しいコメント'),
     REPLY: t('내 댓글에 새 답글', 'New reply to your comment', 'コメントに新しい返信'),
+    GROUP_REQUEST: t('새 모임 가입 요청이 있어요', 'New group join request', 'グループへの参加申請が届きました'),
+    GROUP_APPROVED: t('모임 가입이 승인됐어요', 'Your group request was approved', 'グループへの参加が承認されました'),
+    GROUP_REJECTED: t('모임 가입 요청이 거절됐어요', 'Your group request was declined', 'グループへの参加申請が却下されました'),
+    GROUP_REMOVED: t('모임에서 내보내졌어요', 'You were removed from a group', 'グループから退出となりました'),
     GROUP_INVITE: t('새 모임 초대', 'New group invitation', 'グループへの招待'),
     ROOM_START: t('기도방 시작', 'Prayer room opened', '祈りの部屋が開始'),
     ROOM_INVITE: t('라이브 기도방 초대', 'Live prayer room invitation', 'ライブ祈りの部屋への招待'),
@@ -106,6 +110,10 @@ function notificationCopy(payload, language) {
         title,
         body: [subject, snippet].filter(Boolean).join('\n') || general.body,
       };
+    case 'GROUP_REQUEST':
+    case 'GROUP_APPROVED':
+    case 'GROUP_REJECTED':
+    case 'GROUP_REMOVED':
     case 'GROUP_INVITE':
     case 'ROOM_START':
     case 'MENTION':

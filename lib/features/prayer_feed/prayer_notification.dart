@@ -1,4 +1,8 @@
 enum PrayerNotificationKind {
+  groupRequest('GROUP_REQUEST', '새 모임 가입 요청이 있어요'),
+  groupApproved('GROUP_APPROVED', '모임 가입이 승인됐어요'),
+  groupRejected('GROUP_REJECTED', '모임 가입 요청이 거절됐어요'),
+  groupRemoved('GROUP_REMOVED', '모임에서 내보내졌어요'),
   groupInvite('GROUP_INVITE', '새 모임 초대'),
   tagComment('TAG_COMMENT', '태그된 기도제목에 새 댓글이 달렸어요'),
   tagReaction('TAG_REACTION', '태그된 기도제목에 새 반응이 있어요'),

@@ -361,6 +361,17 @@ void main() {
       await tester.tap(find.text('모임 멤버'));
       await tester.pumpAndSettle();
       expect(find.text('기도 멤버'), findsOneWidget);
+      await tester.tap(find.byTooltip('멤버 관리'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('내보내기'));
+      await tester.pumpAndSettle();
+      expect(find.text('멤버를 내보낼까요?'), findsOneWidget);
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('모임 멤버'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('멤버 관리'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('모임장 넘기기'));
       await tester.pumpAndSettle();
       expect(transferred, isFalse);

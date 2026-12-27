@@ -82,7 +82,7 @@ void main() {
     await tester.tap(find.text('새 모임 초대'));
     await tester.pumpAndSettle();
     expect(read, isTrue);
-    expect(find.text('수락'), findsOneWidget);
+    expect(find.text('가입 요청'), findsOneWidget);
     expect(notificationChanges, 2);
 
     await tester.pageBack();

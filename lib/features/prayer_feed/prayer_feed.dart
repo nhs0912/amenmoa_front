@@ -242,12 +242,27 @@ class FeedGroup {
       name = json['name'] as String,
       public = json['public'] == true,
       canDelete = json['canDelete'] == true,
+      pending = json['pending'] == true,
       joined = json['joined'] as bool? ?? true,
       inviteCode = json['inviteCode'] as String?;
 
   final String id, name;
-  final bool public, joined, canDelete;
+  final bool public, joined, canDelete, pending;
   final String? inviteCode;
+}
+
+class GroupRequest {
+  GroupRequest.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      groupId = json['groupId'] as String,
+      groupName = json['groupName'] as String,
+      nickname = json['nickname'] as String?,
+      status = json['status'] as String,
+      updatedAt = DateTime.parse(json['updatedAt'] as String).toLocal();
+
+  final String id, groupId, groupName, status;
+  final String? nickname;
+  final DateTime updatedAt;
 }
 
 class GroupInvitation {
@@ -513,6 +528,9 @@ abstract interface class PrayerFeedRepository {
     List<String> groupIds = const [],
   });
   Future<void> setRoomPresence(String id, String session, bool active);
+  Future<List<GroupRequest>> loadGroupRequests({required bool received});
+  Future<void> decideGroupRequest(GroupRequest request, bool approve);
+  Future<void> removeGroupMember(String groupId, String memberId);
   Future<void> joinGroup(String code);
   Future<void> leaveGroup(String id);
   Future<List<GroupMember>> loadGroupMembers(String id);

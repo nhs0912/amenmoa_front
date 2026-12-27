@@ -9,6 +9,7 @@ import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'community_picker.dart';
 import 'group_invitation_list.dart';
+import 'group_requests_page.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
 
@@ -70,6 +71,22 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
     }
   }
 
+  Future<void> _showRequests() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => GroupRequestsPage(
+          repository: _repository,
+          received: _groups.any((g) => g.inviteCode != null),
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  void _submitted() => ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: UiText('가입을 요청했어요. 모임장이 승인하면 참여할 수 있어요.')),
+  );
+
   Future<void> _enter(
     String title,
     String label,
@@ -85,7 +102,10 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
         maxLength: maxLength,
       ),
     );
-    if (mounted && saved == true) await _load();
+    if (mounted && saved == true) {
+      _submitted();
+      await _load();
+    }
   }
 
   Future<void> _remove(
@@ -252,6 +272,11 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
             child: const UiText('다시 불러오기'),
           ),
         ],
+        FilledButton.tonalIcon(
+          onPressed: busy ? null : _showRequests,
+          icon: const Icon(Icons.how_to_reg_outlined),
+          label: const UiText('모임 가입 요청'),
+        ),
         uiHeading('가입한 모임'),
         if (_groups.isEmpty && !_loading && _error == null)
           uiNote('모임을 만들거나 초대 코드로 가입해 보세요.'),
@@ -339,13 +364,13 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               onPressed: busy
                   ? null
                   : () => _enter(
-                      '모임 가입',
+                      '모임 가입 요청',
                       '모임장의 초대 코드',
                       _repository.joinGroup,
                       maxLength: 32,
                     ),
               icon: const Icon(Icons.vpn_key_outlined),
-              label: const UiText('초대 코드로 가입'),
+              label: const UiText('초대 코드로 가입 요청'),
             ),
           ],
         ),
@@ -362,18 +387,23 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
               leading: const Icon(Icons.public),
               title: Text(group.name),
               subtitle: group.canDelete ? _deleteGroup(group) : null,
-              trailing: TextButton(
-                onPressed: busy
-                    ? null
-                    : () => _remove(
-                        AppCopy.text(context, '{name} 모임에 가입할까요?', {
-                          'name': group.name,
-                        }),
-                        '가입',
-                        () => _repository.joinPublicGroup(group.id),
-                      ),
-                child: const UiText('가입'),
-              ),
+              trailing: group.pending
+                  ? const UiText('승인 대기 중')
+                  : TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => _remove(
+                              AppCopy.text(context, '{name} 모임에 가입을 요청할까요?', {
+                                'name': group.name,
+                              }),
+                              AppCopy.text(context, '가입 요청'),
+                              () async {
+                                await _repository.joinPublicGroup(group.id);
+                                if (mounted) _submitted();
+                              },
+                            ),
+                      child: const UiText('가입 요청'),
+                    ),
             ),
           ),
       ],
@@ -523,7 +553,9 @@ class _CreateGatheringPageState extends State<_CreateGatheringPage> {
             secondary: Icon(_public ? Icons.public : Icons.lock_outline),
             title: UiText(_public ? '공개 모임' : '비공개 모임'),
             subtitle: UiText(
-              _public ? '누구나 찾아보고 가입할 수 있어요.' : '초대받거나 초대 코드가 있는 사람만 가입해요.',
+              _public
+                  ? '누구나 찾아보고 가입을 요청할 수 있어요.'
+                  : '초대받거나 초대 코드가 있으면 가입을 요청할 수 있어요.',
             ),
             onChanged: _saving
                 ? null

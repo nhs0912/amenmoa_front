@@ -1163,6 +1163,30 @@ class ApiPrayerTopicRepository
   );
 
   @override
+  Future<List<GroupRequest>> loadGroupRequests({required bool received}) async {
+    final rows = await _request(
+      'GET',
+      '$_feed/group-requests',
+      query: {'received': received.toString()},
+    ) as List;
+    return rows
+        .map((row) => GroupRequest.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<void> decideGroupRequest(GroupRequest request, bool approve) async =>
+      _request(
+        'PUT',
+        '$_feed/groups/${request.groupId}/requests/${request.id}',
+        body: {'approve': approve},
+      );
+
+  @override
+  Future<void> removeGroupMember(String groupId, String memberId) async =>
+      _request('DELETE', '$_feed/groups/$groupId/members/$memberId');
+
+  @override
   Future<void> joinGroup(String code) async =>
       _request('POST', '$_feed/groups/join', body: {'inviteCode': code});
 
