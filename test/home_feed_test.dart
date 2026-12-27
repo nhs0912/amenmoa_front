@@ -667,6 +667,24 @@ void main() {
         find.byType(TextFormField).at(2),
         '#감사, 이웃 #Grace grace',
       );
+      await tester.pumpAndSettle();
+      final tagBox = find.widgetWithText(InputDecorator, '태그 (선택)');
+      for (final tag in ['#감사', '#이웃', '#Grace']) {
+        expect(
+          find.descendant(
+            of: tagBox,
+            matching: find.widgetWithText(InputChip, tag),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).at(2))
+            .controller!
+            .text,
+        'grace',
+      );
       await tester.ensureVisible(find.text('기도제목 올리기'));
       await tester.tap(find.text('기도제목 올리기'));
       await tester.pumpAndSettle();

@@ -33,6 +33,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   final _titleFocus = FocusNode();
   final _body = MentionEditingController();
   final _bodyFocus = FocusNode();
+  static final _separator = RegExp(r'[,，、\s]');
   final _tags = MentionEditingController();
   final _confirmedTags = <String>[];
   final _tagsFocus = FocusNode();
@@ -100,7 +101,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
 
   List<String> _collectTags(String input) {
     final tags = {for (final tag in _confirmedTags) tag.toLowerCase(): tag};
-    for (final part in input.split(RegExp(r'[,，、\s]+'))) {
+    for (final part in input.split(_separator)) {
       final tag = part.replaceFirst(RegExp(r'^#'), '');
       if (tag.isNotEmpty) tags.putIfAbsent(tag.toLowerCase(), () => tag);
     }
@@ -109,11 +110,11 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
 
   List<String> get _tagValues => _collectTags(_tags.text);
 
-  void _confirmTags() {
+  void _confirmTags({bool finish = false}) {
     final value = _tags.value;
     final text = value.text;
     if (value.isComposingRangeValid && !value.composing.isCollapsed) return;
-    final end = text.lastIndexOf(RegExp('[,，、]')) + 1;
+    final end = finish ? text.length : text.lastIndexOf(_separator) + 1;
     if (end == 0) return;
     final tags = _collectTags(text.substring(0, end));
     final draft = text.substring(end);
@@ -280,35 +281,71 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             focusNode: _bodyFocus,
             repository: widget.repository,
           ),
-          TextFormField(
-            controller: _tags,
-            focusNode: _tagsFocus,
-            magnifierConfiguration: TextMagnifierConfiguration.disabled,
-            decoration: InputDecoration(
-              labelText: AppCopy.text(context, '태그 (선택)'),
-              helperText: AppCopy.text(
-                context,
-                '쉼표나 공백으로 구분하고, @userName으로 태그할 수 있어요.',
-              ),
-              helperMaxLines: 2,
-            ),
-            enabled: !_saving,
+          FormField<String>(
             validator: _validateTags,
-          ),
-          if (_confirmedTags.isNotEmpty)
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final tag in _confirmedTags)
-                  InputChip(
-                    label: Text(tag.startsWith('@') ? tag : '#$tag'),
-                    onDeleted: _saving
-                        ? null
-                        : () => setState(() => _confirmedTags.remove(tag)),
+            builder: (field) => ListenableBuilder(
+              listenable: _tagsFocus,
+              builder: (context, _) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _saving ? null : () => _tagsFocus.requestFocus(),
+                child: InputDecorator(
+                  isFocused: _tagsFocus.hasFocus,
+                  decoration: InputDecoration(
+                    enabled: !_saving,
+                    labelText: AppCopy.text(context, '태그 (선택)'),
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    helperText: AppCopy.text(
+                      context,
+                      '쉼표나 공백으로 구분하고, @userName으로 태그할 수 있어요.',
+                    ),
+                    helperMaxLines: 2,
+                    errorText: field.errorText,
+                    errorMaxLines: 4,
                   ),
-              ],
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final tag in _confirmedTags)
+                        InputChip(
+                          key: ValueKey(tag),
+                          label: Text(tag.startsWith('@') ? tag : '#$tag'),
+                          onDeleted: _saving
+                              ? null
+                              : () {
+                                  setState(() => _confirmedTags.remove(tag));
+                                  if (field.hasError) field.validate();
+                                },
+                        ),
+                      // Keep the editable mounted as chips are inserted before it.
+                      IntrinsicWidth(
+                        key: const ValueKey<int>(0),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 96,
+                            minHeight: 32,
+                          ),
+                          child: TextFormField(
+                            controller: _tags,
+                            focusNode: _tagsFocus,
+                            magnifierConfiguration:
+                                TextMagnifierConfiguration.disabled,
+                            decoration: const InputDecoration.collapsed(
+                              hintText: null,
+                              filled: false,
+                            ),
+                            enabled: !_saving,
+                            onFieldSubmitted: (_) => _confirmTags(finish: true),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
+          ),
           MentionSuggestions(
             controller: _tags,
             focusNode: _tagsFocus,
