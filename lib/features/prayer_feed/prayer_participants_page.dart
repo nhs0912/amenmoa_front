@@ -10,15 +10,97 @@ import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 import 'reaction_buttons.dart';
 
-String prayerTimeLabel(int seconds, {bool english = false}) {
-  final minutes = seconds ~/ 60;
-  final remainder = seconds % 60;
-  if (english) {
-    if (minutes == 0) return '$remainder sec';
-    return remainder == 0 ? '$minutes min' : '$minutes min $remainder sec';
+class PrayerCountRow extends StatelessWidget {
+  const PrayerCountRow({super.key, required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(12),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+      child: Row(
+        children: [
+          const Icon(Icons.people_outline, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              AppCopy.text(context, '기도 참여자 총 {count}명', {'count': count}),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const Icon(Icons.chevron_right, size: 20),
+        ],
+      ),
+    ),
+  );
+}
+
+class _PrayerBreakdown extends StatelessWidget {
+  const _PrayerBreakdown(this.topic);
+  final FeedTopic topic;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final members = topic.interactions.prayerParticipantCount;
+    final seconds = topic.interactions.prayerSeconds;
+    Widget line(String key, int count, int duration, {bool total = false}) {
+      final min = duration ~/ 60;
+      final sec = duration % 60;
+      final time = [
+        if (min > 0) AppCopy.text(context, '{n}분', {'n': min}),
+        if (sec > 0 || min == 0) AppCopy.text(context, '{n}초', {'n': sec}),
+      ].join(' ');
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: DefaultTextStyle(
+          style:
+              (total
+                      ? theme.textTheme.titleMedium!
+                      : theme.textTheme.bodyMedium!)
+                  .copyWith(
+                    fontWeight: total ? FontWeight.bold : FontWeight.w500,
+                    color: total
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurface,
+                  ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              Text(AppCopy.text(context, key, {'count': count})),
+              Text(time),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          line(
+            '총 {count}명',
+            members + topic.guestCount,
+            seconds + topic.guestSeconds,
+            total: true,
+          ),
+          const Divider(),
+          line('회원 {count}명', members, seconds),
+          line('비회원 {count}명', topic.guestCount, topic.guestSeconds),
+        ],
+      ),
+    );
   }
-  if (minutes == 0) return '$remainder초';
-  return remainder == 0 ? '$minutes분' : '$minutes분 $remainder초';
 }
 
 Future<void> showHeartMembers(
@@ -117,7 +199,11 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    if (widget.hearts ||
+        widget.topic.interactions.prayerParticipantCount > 0 ||
+        widget.topic.guestCount == 0) {
+      unawaited(_load());
+    }
   }
 
   @override
@@ -326,7 +412,12 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
         child: PageBody(
           title: widget.topic.title,
           translateTitle: false,
-          children: _people,
+          children: [
+            _PrayerBreakdown(widget.topic),
+            if (widget.topic.interactions.prayerParticipantCount > 0 ||
+                widget.topic.guestCount == 0)
+              ..._people,
+          ],
         ),
       );
     }

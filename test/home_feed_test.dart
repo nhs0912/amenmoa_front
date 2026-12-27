@@ -942,6 +942,8 @@ void main() {
       'createdAt': '2026-12-09T00:00:00Z',
       'prayerParticipantCount': 2,
       'prayerSeconds': 195,
+      'guestCount': 1,
+      'guestSeconds': 50,
     };
     var refreshed = false;
     var timerStarts = 0;
@@ -988,10 +990,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final summary = find.text('2명이 총 3분 15초 기도했어요');
+    final summary = find.text('기도 참여자 총 3명');
     await tester.ensureVisible(summary);
     await tester.tap(summary);
     await tester.pumpAndSettle();
+    for (final label in ['총 3명', '회원 2명', '비회원 1명', '4분 5초', '3분 15초', '50초']) {
+      expect(find.text(label), findsOneWidget);
+    }
     expect(find.text('함께하는친구'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -1106,7 +1111,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('1명이 총 34분 44초 기도했어요'), findsOneWidget);
+      expect(find.text('기도 참여자 총 1명'), findsOneWidget);
       expect(find.text('이 제목으로 기도하기'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

@@ -893,42 +893,31 @@ class _MemberTopicsState extends State<_MemberTopics> {
                               ],
                             ),
                           ],
-                          if (post.interactions.prayerParticipantCount > 0 ||
+                          if (post.interactions.prayerParticipantCount +
+                                      post.guestCount >
+                                  0 ||
                               widget.store != null) ...[
                             const SizedBox(height: 12),
                             const Divider(height: 1),
                             const SizedBox(height: 10),
                           ],
-                          if (post.interactions.prayerParticipantCount > 0)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.schedule, size: 15.5),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      AppCopy.text(
-                                        context,
-                                        '{count}명이 총 {time} 기도했어요',
-                                        {
-                                          'count': post
-                                              .interactions
-                                              .prayerParticipantCount,
-                                          'time': prayerTimeLabel(
-                                            post.interactions.prayerSeconds,
-                                            english: AppCopy.isEnglish(context),
-                                          ),
-                                        },
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                          if (post.interactions.prayerParticipantCount +
+                                  post.guestCount >
+                              0)
+                            PrayerCountRow(
+                              count:
+                                  post.interactions.prayerParticipantCount +
+                                  post.guestCount,
+                              onTap: () => openPage(
+                                context,
+                                PrayerParticipantsPage(
+                                  topic: post,
+                                  repository: widget.repository,
+                                  store: widget.store,
+                                  nameDisplay:
+                                      widget.store?.feedNameDisplay ??
+                                      FeedNameDisplay.userName,
+                                ),
                               ),
                             ),
                           if (widget.store case final store?)

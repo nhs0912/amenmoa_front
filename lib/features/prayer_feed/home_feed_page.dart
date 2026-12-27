@@ -2300,62 +2300,13 @@ class _TopicCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   const Divider(height: 1),
                   const SizedBox(height: 10),
-                  if (topic.guestCount > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(
-                        '비로그인 ${topic.guestCount}명 · 총 ${prayerTimeLabel(topic.guestSeconds, english: AppCopy.isEnglish(context))} 기도했어요',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  if (interactions.prayerParticipantCount > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: onParticipants,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.schedule, size: 15.5),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  AppCopy.text(
-                                    context,
-                                    '{count}명이 총 {time} 기도했어요',
-                                    {
-                                      'count':
-                                          interactions.prayerParticipantCount,
-                                      'time': prayerTimeLabel(
-                                        interactions.prayerSeconds,
-                                        english: AppCopy.isEnglish(context),
-                                      ),
-                                    },
-                                  ),
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right,
-                                size: 18,
-                                color: Color(0xFF7D9388),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  if (interactions.prayerParticipantCount + topic.guestCount >
+                      0)
+                    PrayerCountRow(
+                      count:
+                          interactions.prayerParticipantCount +
+                          topic.guestCount,
+                      onTap: onParticipants,
                     ),
                   if (isFeedList)
                     SizedBox(
