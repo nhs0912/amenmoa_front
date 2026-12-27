@@ -34,12 +34,19 @@ class _GroupInvitationListState extends State<GroupInvitationList> {
 
   final _pending = <String>{};
 
+  void _reload() {
+    final next = _loadInvitations();
+    setState(() {
+      _invitations = next;
+    });
+  }
+
   Future<void> _decide(GroupInvitation invite, bool accept) async {
     setState(() => _pending.add(invite.id));
     try {
       await widget.repository.decideInvitation(invite.id, accept);
       if (!mounted) return;
-      setState(() => _invitations = _loadInvitations());
+      _reload();
       if (accept) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: UiText('가입을 요청했어요. 모임장이 승인하면 참여할 수 있어요.')),
@@ -67,7 +74,7 @@ class _GroupInvitationListState extends State<GroupInvitationList> {
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return TextButton(
-          onPressed: () => setState(() => _invitations = _loadInvitations()),
+          onPressed: _reload,
           child: const UiText('초대 다시 불러오기'),
         );
       }

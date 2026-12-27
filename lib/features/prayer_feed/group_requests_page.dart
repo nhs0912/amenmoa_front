@@ -25,7 +25,12 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
   Future<List<GroupRequest>> _fetch() =>
       widget.repository.loadGroupRequests(received: received);
 
-  void _reload() => setState(() => entries = _fetch());
+  void _reload() {
+    final next = _fetch();
+    setState(() {
+      entries = next;
+    });
+  }
 
   Future<void> _decide(GroupRequest request, bool approve) async {
     if (busy) return;
