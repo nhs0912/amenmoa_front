@@ -505,7 +505,8 @@
             return label+' '+n.toLocaleString(lang)+unit+' · '+time;
           };
           const target = document.getElementById('world-prayers');
-          target.textContent = line(all,data.people,data.seconds)+'\n'+line(day,data.yesterdayPeople,data.yesterdaySeconds);
+          const note = {ko:'비공개 기도 포함',en:'Includes private prayers',ja:'非公開の祈りを含む'};
+          target.textContent = line(all,data.people,data.seconds)+'\n'+line(day,data.yesterdayPeople,data.yesterdaySeconds)+'\n'+(note[lang] || note.ko);
           target.hidden = false;
         };
         try {

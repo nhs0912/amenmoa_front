@@ -144,6 +144,12 @@ class _WorldPrayersState extends State<WorldPrayers>
                   ),
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
+                const SizedBox(height: 6),
+                UiText(
+                  '비공개 기도 포함',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.onSurfaceVariant),
+                ),
               ],
             ),
           ),

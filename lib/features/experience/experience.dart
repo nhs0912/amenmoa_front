@@ -3968,7 +3968,7 @@ class _SettingsPageState extends State<_SettingsPage> {
       factor: widget.store.textScale,
       child: DetailScaffold(
         title: '설정',
-        child: ListView(
+        child: _SettingsScrollView(
           padding: EdgeInsets.symmetric(
             horizontal: pageGutter(MediaQuery.sizeOf(context).width),
             vertical: 16,
@@ -4339,6 +4339,57 @@ class _SettingsPageState extends State<_SettingsPage> {
       ),
     ),
   );
+}
+
+// Keep asynchronous sections mounted even when scrolled offscreen. Recreating
+// the notification preferences replaces a tall section with a loading indicator.
+class _SettingsScrollView extends StatelessWidget {
+  const _SettingsScrollView({required this.padding, required this.children});
+
+  final EdgeInsets padding;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: padding,
+    physics: const _SettingsPhysics(),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+}
+
+class _SettingsPhysics extends ScrollPhysics {
+  const _SettingsPhysics({super.parent});
+
+  @override
+  _SettingsPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SettingsPhysics(parent: buildParent(ancestor));
+
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) {
+    // A late first response above the account buttons can still increase height.
+    if (!isScrolling &&
+        oldPosition.maxScrollExtent > 0 &&
+        oldPosition.extentAfter == 0 &&
+        !oldPosition.outOfRange &&
+        oldPosition.viewportDimension == newPosition.viewportDimension &&
+        newPosition.maxScrollExtent > oldPosition.maxScrollExtent) {
+      return newPosition.maxScrollExtent;
+    }
+    return super.adjustPositionForNewDimensions(
+      oldPosition: oldPosition,
+      newPosition: newPosition,
+      isScrolling: isScrolling,
+      velocity: velocity,
+    );
+  }
 }
 
 class _SettingsSection extends StatelessWidget {
