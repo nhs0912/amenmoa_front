@@ -2303,6 +2303,7 @@ class _TopicCard extends StatelessWidget {
                   if (interactions.prayerParticipantCount + topic.guestCount >
                       0)
                     PrayerCountRow(
+                      seconds: interactions.prayerSeconds + topic.guestSeconds,
                       count:
                           interactions.prayerParticipantCount +
                           topic.guestCount,

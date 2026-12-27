@@ -10,9 +10,30 @@ import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 import 'reaction_buttons.dart';
 
+String _durationLabel(
+  BuildContext context,
+  int seconds, {
+  bool compact = false,
+}) {
+  final hours = seconds ~/ 3600;
+  final minutes = seconds ~/ 60 % 60;
+  final remaining = seconds % 60;
+  return [
+    if (hours > 0) AppCopy.text(context, '{n}시간', {'n': hours}),
+    if (minutes > 0) AppCopy.text(context, '{n}분', {'n': minutes}),
+    if (seconds < 60 || (!compact && hours == 0 && remaining > 0))
+      AppCopy.text(context, '{n}초', {'n': remaining}),
+  ].join(' ');
+}
+
 class PrayerCountRow extends StatelessWidget {
-  const PrayerCountRow({super.key, required this.count, required this.onTap});
-  final int count;
+  const PrayerCountRow({
+    super.key,
+    required this.count,
+    required this.seconds,
+    required this.onTap,
+  });
+  final int count, seconds;
   final VoidCallback onTap;
 
   @override
@@ -26,9 +47,25 @@ class PrayerCountRow extends StatelessWidget {
           const Icon(Icons.people_outline, size: 20),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              AppCopy.text(context, '기도 참여자 총 {count}명', {'count': count}),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  AppCopy.text(context, '기도 참여자 총 {count}명', {'count': count}),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  AppCopy.text(context, '총 시간 {time}', {
+                    'time': _durationLabel(context, seconds, compact: true),
+                  }),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
           const Icon(Icons.chevron_right, size: 20),
@@ -48,12 +85,7 @@ class _PrayerBreakdown extends StatelessWidget {
     final members = topic.interactions.prayerParticipantCount;
     final seconds = topic.interactions.prayerSeconds;
     Widget line(String key, int count, int duration, {bool total = false}) {
-      final min = duration ~/ 60;
-      final sec = duration % 60;
-      final time = [
-        if (min > 0) AppCopy.text(context, '{n}분', {'n': min}),
-        if (sec > 0 || min == 0) AppCopy.text(context, '{n}초', {'n': sec}),
-      ].join(' ');
+      final time = _durationLabel(context, duration);
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: DefaultTextStyle(

@@ -905,6 +905,9 @@ class _MemberTopicsState extends State<_MemberTopics> {
                                   post.guestCount >
                               0)
                             PrayerCountRow(
+                              seconds:
+                                  post.interactions.prayerSeconds +
+                                  post.guestSeconds,
                               count:
                                   post.interactions.prayerParticipantCount +
                                   post.guestCount,

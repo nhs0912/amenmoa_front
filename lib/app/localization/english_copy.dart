@@ -482,6 +482,8 @@ const englishCopy = <String, String>{
   "댓글 다시 불러오기": "Reload comments",
   "답글 달기": "Reply",
   "답글 취소": "Cancel reply",
+  "{n}시간": "{n} hr",
+  "총 시간 {time}": "Total time {time}",
   "기도 참여자 총 {count}명": "Prayed · {count}",
   "총 {count}명": "Total · {count}",
   "회원 {count}명": "Members · {count}",
