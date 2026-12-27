@@ -310,7 +310,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
                       for (final tag in _confirmedTags)
                         InputChip(
                           key: ValueKey(tag),
-                          label: Text(tag.startsWith('@') ? tag : '#$tag'),
+                          label: Text(feedTagLabel(tag)),
                           onDeleted: _saving
                               ? null
                               : () {

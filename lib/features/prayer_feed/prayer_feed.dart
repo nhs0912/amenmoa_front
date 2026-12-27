@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+String feedTagLabel(String tag) => tag.startsWith('@') ? tag : '#$tag';
+
 enum FeedSource {
   all('전체'),
   following('팔로잉'),
