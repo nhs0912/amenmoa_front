@@ -499,8 +499,19 @@ void main() {
       ]) {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
-        await tester.ensureVisible(
+        // Landscape can put the first lazy card outside the build cache.
+        final feed = find
+            .descendant(
+              of: find.byType(HomeFeedPage),
+              matching: find.byType(CustomScrollView),
+            )
+            .first;
+        await tester.scrollUntilVisible(
           find.widgetWithText(FeedFollowButton, label),
+          120,
+          scrollable: find
+              .descendant(of: feed, matching: find.byType(Scrollable))
+              .first,
         );
         await tester.pumpAndSettle();
         final author = tester.getRect(find.text('prayer-friend'));
