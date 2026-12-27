@@ -499,6 +499,10 @@ void main() {
       ]) {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.widgetWithText(FeedFollowButton, label),
+        );
+        await tester.pumpAndSettle();
         final author = tester.getRect(find.text('prayer-friend'));
         final button = tester.getRect(
           find.widgetWithText(FeedFollowButton, label),
