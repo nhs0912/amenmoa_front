@@ -830,9 +830,14 @@ void main() {
       find.descendant(of: find.byTooltip('반응 선택'), matching: find.text('4')),
       findsOneWidget,
     );
+    final selectedPraise = find.descendant(
+      of: find.byTooltip('반응 선택'),
+      matching: find.text('🙌'),
+    );
+    expect(selectedPraise, findsOneWidget);
     await openReactions();
-    expect(find.text('🙌'), findsOneWidget);
-    await tester.tap(find.text('🙌'));
+    await tester.tap(find.widgetWithText(IconButton, '🙌'));
+    expect(selectedPraise, findsNothing);
     await tester.pumpAndSettle();
     expect(topic.containsKey('myReaction'), isFalse);
 
