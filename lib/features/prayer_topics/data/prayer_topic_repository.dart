@@ -694,16 +694,37 @@ class ApiPrayerTopicRepository
       body: {
         'recipients': recipients.toList(),
         'shareCalendar': shareCalendar,
-        'goal': {'minutes': minutes, 'offsetMinutes': offsetMinutes},
+        'goal': {
+          'minutes': minutes,
+          'offsetMinutes': offsetMinutes,
+          'preserveMinutes': true,
+        },
       },
     );
   }
 
-  Future<void> saveActivityGoal(int minutes, int offsetMinutes) async {
+  Future<({int minutes, Map<String, int> history})> loadActivityGoal() async {
+    final data =
+        await _request('GET', '$_feed/activity/goal') as Map<String, dynamic>;
+    return (
+      minutes: data['minutes'] as int,
+      history: Map<String, int>.from(data['history'] as Map),
+    );
+  }
+
+  Future<void> saveActivityGoal(
+    int minutes,
+    int offsetMinutes, {
+    bool preserveMinutes = false,
+  }) async {
     await _request(
       'PUT',
       '$_feed/activity/goal',
-      body: {'minutes': minutes, 'offsetMinutes': offsetMinutes},
+      body: {
+        'minutes': minutes,
+        'offsetMinutes': offsetMinutes,
+        if (preserveMinutes) 'preserveMinutes': true,
+      },
     );
   }
 

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -92,6 +92,8 @@ class PrayerStore extends ChangeNotifier {
     String? userId,
     PrayerRecordRepository? recordRepository,
     this.onDailyGoalChanged,
+    this.readGoal,
+    this.onOffsetChanged,
     this.onGoalHistoryLoaded,
   }) : assert(recordRepository == null || userId != null),
        _recordRepository = recordRepository,
@@ -101,20 +103,66 @@ class PrayerStore extends ChangeNotifier {
   final Future<void> Function(int minutes, int offsetMinutes)?
   onDailyGoalChanged;
   final Future<void> Function(Map<String, int> history)? onGoalHistoryLoaded;
+  final Future<({int minutes, Map<String, int> history})> Function()? readGoal;
+  final Future<void> Function(int, int)? onOffsetChanged;
+  int _goalRevision = 0;
+  bool _unsavedGoal = false;
+
+  Future<void> refreshGoal() async {
+    final read = readGoal;
+    if (read == null || !loaded || _disposed) return;
+    if (_unsavedGoal) {
+      await _activityGoalWrites;
+      if (_disposed) return;
+      if (_unsavedGoal) return syncActivityGoal();
+    }
+    final revision = ++_goalRevision;
+    try {
+      final remote = await read();
+      if (_disposed ||
+          revision != _goalRevision ||
+          !dailyPrayerGoals.contains(remote.minutes)) {
+        return;
+      }
+      final history = {
+        for (final e in remote.history.entries)
+          _goalDayKey(DateTime.parse(e.key)): e.value,
+      };
+      if (dailyPrayerGoalMinutes == remote.minutes &&
+          mapEquals(history, _dailyGoalHistory)) {
+        return;
+      }
+      dailyPrayerGoalMinutes = remote.minutes;
+      _dailyGoalHistory
+        ..clear()
+        ..addAll(history);
+      await save();
+    } on Exception {
+      // Keep the account's cached goal while offline.
+    }
+  }
+
   Future<void> _activityGoalWrites = Future<void>.value();
 
   int get activityOffsetMinutes => prayerDayBasis == PrayerDayBasis.korea
       ? 540
       : DateTime.now().timeZoneOffset.inMinutes;
 
-  Future<void> syncActivityGoal() {
-    final write = onDailyGoalChanged;
+  Future<void> syncActivityGoal({bool offsetOnly = false}) {
+    final write = offsetOnly ? onOffsetChanged : onDailyGoalChanged;
     if (write == null) return Future<void>.value();
+    if (!offsetOnly) {
+      _goalRevision++;
+      _unsavedGoal = true;
+    }
+    final revision = _goalRevision;
     final minutes = dailyPrayerGoalMinutes;
     final offset = activityOffsetMinutes;
     return _activityGoalWrites = _activityGoalWrites.then((_) async {
       try {
+        if (_disposed) return;
         await write(minutes, offset);
+        if (!offsetOnly && revision == _goalRevision) _unsavedGoal = false;
       } on Exception {
         if (_disposed) return;
         error = '기도 목표 알림 설정을 동기화하지 못했어요. 설정에서 다시 저장해 주세요.';
@@ -352,16 +400,23 @@ class PrayerStore extends ChangeNotifier {
     }
     loaded = true;
     _notify();
-    if (_dailyGoalHistory.isNotEmpty && onGoalHistoryLoaded != null) {
-      unawaited(
-        onGoalHistoryLoaded!({
-          for (final entry in _dailyGoalHistory.entries)
-            entry.key.split('T').first: entry.value,
-        }).onError<Exception>((_, _) {}),
-      );
-    }
+    unawaited(_loadGoals());
     await refreshRecords();
     await recoverTimers();
+  }
+
+  Future<void> _loadGoals() async {
+    if (_dailyGoalHistory.isNotEmpty && onGoalHistoryLoaded != null) {
+      try {
+        await onGoalHistoryLoaded!({
+          for (final entry in _dailyGoalHistory.entries)
+            entry.key.split('T').first: entry.value,
+        });
+      } on Exception {
+        // The current account goal can still be read if history import fails.
+      }
+    }
+    await refreshGoal();
   }
 
   Future<void> save() {
@@ -4057,7 +4112,7 @@ class _SettingsPageState extends State<_SettingsPage> {
                     if (basis == null) return;
                     widget.store.prayerDayBasis = basis;
                     unawaited(widget.store.save());
-                    unawaited(widget.store.syncActivityGoal());
+                    unawaited(widget.store.syncActivityGoal(offsetOnly: true));
                   },
                 ),
                 ListTile(
@@ -4088,6 +4143,7 @@ class _SettingsPageState extends State<_SettingsPage> {
                   decoration: InputDecoration(
                     labelText: AppCopy.text(context, '하루 기도 목표'),
                   ),
+                  key: ValueKey(widget.store.dailyPrayerGoalMinutes),
                   initialValue: widget.store.dailyPrayerGoalMinutes,
                   items: [
                     for (final minutes in dailyPrayerGoals)

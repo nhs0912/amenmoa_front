@@ -118,7 +118,12 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   );
 
   Future<void> _refresh() async {
-    await Future.wait([_load(), _loadRecommendations()]);
+    await Future.wait([
+      _load(),
+      _loadRecommendations(),
+      if (widget.topicId == null && widget.group == null)
+        widget.store.refreshGoal(),
+    ]);
   }
 
   void _toggleRecommendations() {

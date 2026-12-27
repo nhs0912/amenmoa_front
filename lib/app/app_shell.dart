@@ -91,6 +91,11 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     final feed = widget.feedRepository;
     store = PrayerStore(
+      readGoal: feed is ApiPrayerTopicRepository ? feed.loadActivityGoal : null,
+      onOffsetChanged: feed is ApiPrayerTopicRepository
+          ? (minutes, offset) =>
+                feed.saveActivityGoal(minutes, offset, preserveMinutes: true)
+          : null,
       onGoalHistoryLoaded: feed is ApiPrayerTopicRepository
           ? feed.importPrayerGoalHistory
           : null,
@@ -287,6 +292,7 @@ class _AppShellState extends State<AppShell> {
       _headerVisible = true;
       _menuVisible = true;
     });
+    if (value == 0 || value == 3) unawaited(store.refreshGoal());
     if (value == 3) unawaited(store.refreshRecords());
   }
 
