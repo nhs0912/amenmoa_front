@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
+import 'world_prayers.dart';
 import '../../app/discovery.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -878,6 +879,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       onPublished: _basketTopicPublished,
                       onViewRecords: widget.onViewRecords,
                     ),
+                    const WorldPrayers(),
                     if (widget.store.error case final message?)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),

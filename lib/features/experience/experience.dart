@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../prayer_feed/world_prayers.dart';
 import '../auth/domain/session_repository.dart';
 import '../auth/presentation/device_page.dart';
 import '../../app/localization/app_language.dart';
@@ -928,6 +929,7 @@ class PrayerScreen extends StatelessWidget {
     title: '마음을 모으는 기도',
     subtitle: '오늘도 각자의 자리에서 함께해요',
     children: [
+      const WorldPrayers(),
       Paper(
         color: forest,
         onTap: () =>

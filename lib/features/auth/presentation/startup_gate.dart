@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../prayer_feed/world_prayers.dart';
 import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/theme/app_theme.dart';
@@ -708,6 +709,7 @@ class StartupSplash extends StatelessWidget {
                       height: 1.7,
                     ),
                   ),
+                  const WorldPrayers(),
                   SizedBox(height: 40),
                   Semantics(
                     label: AppCopy.text(context, '아멘모아 시작 중'),

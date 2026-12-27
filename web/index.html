@@ -425,6 +425,7 @@
     <img width="112" height="112" alt="" src="icons/amenmoa-192.png" fetchpriority="high">
     <strong id="amenmoa-startup-name"></strong>
     <span id="amenmoa-startup-label" role="status"></span>
+    <div id="world-prayers" hidden style="white-space:pre-line;line-height:1.7;font-size:14px;margin-bottom:16px"></div>
     <progress max="4" aria-labelledby="amenmoa-startup-label"></progress>
     <button id="amenmoa-startup-retry" type="button" hidden>다시 불러오기</button>
   </div>
@@ -486,6 +487,38 @@
       const updating = Boolean(pendingUpdate) ||
         (release !== 'local' && previousRelease && previousRelease !== release);
       window.amenmoaShowStartup(updating);
+      // Use local calendar midnights so daylight saving days can span 23 or 25 hours.
+      (async () => {
+        const now = new Date();
+        const midnight = delta => new Date(now.getFullYear(), now.getMonth(), now.getDate()+delta).getTime()/1000;
+        const url = '/api/v1/world-prayers?start=' + midnight(-1) + '&end=' + midnight(0);
+        const show = data => {
+          const lang = document.documentElement.lang;
+          const [all, day, h, m, s, unit] = ({
+            en:['Worldwide through yesterday','Yesterday',' hr',' min',' sec',' prayed'],
+            ja:['昨日までの世界累計','昨日の祈り','時間','分','秒','人'],
+            ko:['어제까지 전 세계','어제 하루','시간','분','초','명']
+          })[lang] || ['어제까지 전 세계','어제 하루','시간','분','초','명'];
+          const line = (label,n,t) => {
+            if(!Number.isSafeInteger(n)||!Number.isSafeInteger(t)) throw Error();
+            const time = [t>=3600 && Math.floor(t/3600)+h,t%3600>=60 && Math.floor(t%3600/60)+m,(t===0||t%60!==0) && t%60+s].filter(Boolean).join(' ');
+            return label+' '+n.toLocaleString(lang)+unit+' · '+time;
+          };
+          const target = document.getElementById('world-prayers');
+          target.textContent = line(all,data.people,data.seconds)+'\n'+line(day,data.yesterdayPeople,data.yesterdaySeconds);
+          target.hidden = false;
+        };
+        try {
+          const saved = JSON.parse(localStorage.getItem('amenmoa.world'));
+          if(saved?.url===url && Date.now()-saved.at<1800000) return show(saved.data);
+        } catch (_) {}
+        const response = await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'});
+        if(!response.ok) return;
+        const data = await response.json();
+        show(data);
+        localStorage.setItem('amenmoa.world',JSON.stringify({url,at:Date.now(),data}));
+      })().catch(()=>{});
+
       if (updating) {
         document.addEventListener('load', event => {
           if (event.target.id === 'amenmoa-bootstrap') {

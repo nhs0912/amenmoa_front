@@ -22,7 +22,7 @@ import 'supabase_spring_password_api.dart';
 /// Public, app-side configuration only. Never pass a Supabase secret/service key.
 Future<SessionRepository> createSessionRepository() async {
   const mode = String.fromEnvironment('AUTH_MODE', defaultValue: 'supabase');
-  final apiOrigin = _configuredApiOrigin();
+  final apiOrigin = configuredApiOrigin();
   if (const String.fromEnvironment('API_BASE_URL').isNotEmpty &&
       apiOrigin == null) {
     return const _UnavailableAuthRepository('인증 서버의 주소를 확인해 주세요.');
@@ -159,7 +159,7 @@ String _defaultSignupConfirmationRedirect() {
       .toString();
 }
 
-Uri? _configuredApiOrigin() {
+Uri? configuredApiOrigin() {
   const baseUrl = String.fromEnvironment('API_BASE_URL');
   Uri? origin;
   if (baseUrl.isNotEmpty) {
@@ -185,7 +185,7 @@ ApiPrayerTopicRepository? createPrayerFeedRepository(
   SessionRepository repository, {
   required bool Function() isSignedIn,
 }) {
-  final origin = _configuredApiOrigin();
+  final origin = configuredApiOrigin();
   if (origin == null) return null;
   final Future<String?> Function() readToken;
   switch (repository) {
@@ -209,7 +209,7 @@ PrayerRecordRepository createPrayerRecordRepository(
   required String userId,
   required bool Function() isCurrentAccount,
 }) {
-  final origin = _configuredApiOrigin();
+  final origin = configuredApiOrigin();
   if (origin == null) return const UnavailablePrayerRecordRepository();
   final Future<String?> Function() readToken;
   switch (repository) {
@@ -234,7 +234,7 @@ PrayerRecordRepository createPrayerRecordRepository(
 }
 
 EmailAvailabilityChecker createEmailAvailabilityChecker() {
-  final origin = _configuredApiOrigin();
+  final origin = configuredApiOrigin();
   return origin == null
       ? const UnconfiguredEmailAvailabilityChecker()
       : ApiEmailAvailabilityChecker(origin: origin);

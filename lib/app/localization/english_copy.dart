@@ -483,6 +483,8 @@ const englishCopy = <String, String>{
   "답글 달기": "Reply",
   "답글 취소": "Cancel reply",
   "{n}시간": "{n} hr",
+  "어제까지 전 세계 {count}명 · 총 {time}": "Worldwide through yesterday · {count} prayed · {time}",
+  "어제 하루 {count}명 · {time}": "Yesterday · {count} prayed · {time}",
   "총 시간 {time}": "Total time {time}",
   "기도 참여자 총 {count}명": "Prayed · {count}",
   "총 {count}명": "Total · {count}",
