@@ -1,4 +1,10 @@
 const englishCopy = <String, String>{
+  "의견 보내기": "Send feedback",
+  "불편했던 점이나 바라는 기능을 알려 주세요.":
+      "Tell us what could work better or suggest a feature.",
+  "복사했어요.": "Copied.",
+  "주소를 복사해 직접 열어 주세요.": "Copy the address and open it manually.",
+  "복사하지 못했어요.": "Could not copy.",
   "앱과 브라우저별로 표시됩니다. 시간은 마지막 접속 기준입니다.":
       "Each app or browser is listed with its last activity.",
   "최근 100건의 첫 접속 기록입니다.": "First use of each of your last 100 sessions.",

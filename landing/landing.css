@@ -2,3 +2,4 @@
 .guide{display:inline-block;padding:10px 0;font-weight:650;text-decoration:underline;text-underline-offset:4px}
 
 html[lang=ja] body{word-break:normal;line-break:strict}html[lang=ja] a[lang=ja]{text-decoration:underline;text-underline-offset:6px}
+footer{margin-top:40px;padding:18px 22px;background:#e7efe3;border-radius:20px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 24px}footer a{padding:10px 0;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}@media(max-width:540px){footer{align-items:flex-start;flex-direction:column}}

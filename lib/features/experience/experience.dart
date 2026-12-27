@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'feedback_button.dart';
 import '../prayer_feed/world_prayers.dart';
 import '../auth/domain/session_repository.dart';
 import '../auth/presentation/device_page.dart';
@@ -3666,6 +3667,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onPressed: _openSettings,
       ),
       children: [
+        const FeedbackButton(),
         if (feedRepository == null)
           Paper(
             child: Row(
@@ -4097,6 +4099,7 @@ class _SettingsPageState extends State<_SettingsPage> {
                 title: UiText('앱 버전'),
                 trailing: Text(String.fromEnvironment('AMENMOA_VERSION')),
               ),
+            const FeedbackButton(),
             if (webAppRelease().isNotEmpty)
               _SettingsSection(
                 title: '앱 버전',

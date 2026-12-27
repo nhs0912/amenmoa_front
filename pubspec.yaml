@@ -9,6 +9,7 @@ environment:
 
 dependencies:
   web: ^1.1.1
+  url_launcher: ^6.3.3
   flutter:
     sdk: flutter
   flutter_localizations:

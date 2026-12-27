@@ -62,6 +62,7 @@ guides = {
 pages = [('', 'en', '')] + [(lang + suffix, lang, suffix) for lang in copy for suffix in ('', *guides[lang])]
 continuity_version = hashlib.sha256((source / 'continuity.js').read_bytes()).hexdigest()[:12]
 for path, lang, suffix in pages:
+    feedback = {'ko':'의견 보내기', 'en':'Send feedback', 'ja':'ご意見・ご要望'}[lang]
     heading, start, create, desc, features = copy[lang]
     if suffix:
         heading, desc, features = guides[lang][suffix]
@@ -99,7 +100,10 @@ for path, lang, suffix in pages:
 <nav><a lang="ko" href="/ko{suffix}">한국어</a><a lang="en" href="/en{suffix}">English</a><a lang="ja" href="/ja{suffix}">日本語</a></nav></header>
 <main><section><div><h1>{heading.replace(', ', ',<br>')}</h1><p>{desc}</p>
 <div class="actions">{buttons}</div></div>
-<img src="/forest.jpg" alt=""></section><div class="features">{cards}</div></main></body></html>'''
+<img src="/forest.jpg" alt=""></section><div class="features">{cards}</div>
+<footer><strong>{feedback}</strong>
+<a href="mailto:nhs545@hanafos.com">nhs545@hanafos.com</a>
+<a href="https://www.instagram.com/amenmoa_153/" target="_blank" rel="noopener noreferrer">Instagram · @amenmoa_153</a></footer></main></body></html>'''
     (out / lang).mkdir(exist_ok=True)
     (out / ((path or 'index') + '.html')).write_text(html)
 (out/'robots.txt').write_text(f'User-agent: *\nAllow: /\nDisallow: /invite/\nDisallow: /api/\nSitemap: {www}/sitemap.xml\n')
