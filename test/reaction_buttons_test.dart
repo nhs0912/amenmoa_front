@@ -3,6 +3,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('my reaction replaces the outline beside the total', (
+    tester,
+  ) async {
+    for (final code in ['PRAY', 'PRAISE', 'HEART', null]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReactionSummary(
+              selected: code,
+              counts: {
+                'HEART': code == 'HEART' ? 2 : 1,
+                if (code != null && code != 'HEART') code: 1,
+              },
+              onReact: (_) {},
+            ),
+          ),
+        ),
+      );
+      expect(find.text(code == null ? '1' : '2'), findsOneWidget);
+      expect(
+        find.byIcon(Icons.favorite_border),
+        code == null ? findsOneWidget : findsNothing,
+      );
+      if (code == 'HEART') {
+        expect(find.byIcon(Icons.favorite), findsOneWidget);
+      } else if (code != null) {
+        expect(find.text(reactionIcons[code]!), findsOneWidget);
+      }
+    }
+  });
+
   testWidgets(
     'existing reactions never intercept a heart tap or drag selection',
     (tester) async {

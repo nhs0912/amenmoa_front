@@ -181,6 +181,7 @@ class _ReactionSummaryState extends State<ReactionSummary> {
 
   @override
   Widget build(BuildContext context) {
+    final emoji = reactionIcons[widget.selected];
     final liked = widget.selected == 'HEART';
     final enabled = widget.onReact != null;
     final total = widget.counts.values.fold<int>(0, (sum, n) => sum + n);
@@ -223,10 +224,16 @@ class _ReactionSummaryState extends State<ReactionSummary> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    liked ? Icons.favorite : Icons.favorite_border,
-                    size: 22,
-                  ),
+                  if (emoji != null && !liked)
+                    Text(
+                      emoji,
+                      style: const TextStyle(fontSize: 20, height: 1.1),
+                    )
+                  else
+                    Icon(
+                      liked ? Icons.favorite : Icons.favorite_border,
+                      size: 22,
+                    ),
                   if (!widget.hidden) ...[
                     const SizedBox(width: 4),
                     Text(
