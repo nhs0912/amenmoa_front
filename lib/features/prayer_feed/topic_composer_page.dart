@@ -34,6 +34,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   final _body = MentionEditingController();
   final _bodyFocus = FocusNode();
   final _tags = MentionEditingController();
+  final _confirmedTags = <String>[];
   final _tagsFocus = FocusNode();
   final _requestId = newFeedRequestId();
   FeedVisibility _visibility = FeedVisibility.private;
@@ -71,10 +72,11 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   @override
   void initState() {
     super.initState();
+    _tags.addListener(_confirmTags);
     if (widget.editing case final topic?) {
       _title.text = topic.title;
       _body.text = topic.body;
-      _tags.text = topic.tags.join(', ');
+      _confirmedTags.addAll(topic.tags);
       _visibility = topic.visibility;
       _groupId = topic.groupId;
       _recipients = Map<String, String>.of(topic.recipients);
@@ -96,13 +98,36 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
     super.dispose();
   }
 
-  List<String> get _tagValues {
-    final tags = <String, String>{};
-    for (final part in _tags.text.trim().split(RegExp(r'[,\s]+'))) {
+  List<String> _collectTags(String input) {
+    final tags = {for (final tag in _confirmedTags) tag.toLowerCase(): tag};
+    for (final part in input.split(RegExp(r'[,，、\s]+'))) {
       final tag = part.replaceFirst(RegExp(r'^#'), '');
-      if (part.isNotEmpty) tags.putIfAbsent(tag.toLowerCase(), () => tag);
+      if (tag.isNotEmpty) tags.putIfAbsent(tag.toLowerCase(), () => tag);
     }
     return tags.values.toList();
+  }
+
+  List<String> get _tagValues => _collectTags(_tags.text);
+
+  void _confirmTags() {
+    final value = _tags.value;
+    final text = value.text;
+    if (value.isComposingRangeValid && !value.composing.isCollapsed) return;
+    final end = text.lastIndexOf(RegExp('[,，、]')) + 1;
+    if (end == 0) return;
+    final tags = _collectTags(text.substring(0, end));
+    final draft = text.substring(end);
+    setState(() {
+      _confirmedTags
+        ..clear()
+        ..addAll(tags);
+      _tags.value = TextEditingValue(
+        text: draft,
+        selection: TextSelection.collapsed(
+          offset: (value.selection.extentOffset - end).clamp(0, draft.length),
+        ),
+      );
+    });
   }
 
   String? _validateTags(String? _) {
@@ -270,6 +295,20 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             enabled: !_saving,
             validator: _validateTags,
           ),
+          if (_confirmedTags.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final tag in _confirmedTags)
+                  InputChip(
+                    label: Text(tag.startsWith('@') ? tag : '#$tag'),
+                    onDeleted: _saving
+                        ? null
+                        : () => setState(() => _confirmedTags.remove(tag)),
+                  ),
+              ],
+            ),
           MentionSuggestions(
             controller: _tags,
             focusNode: _tagsFocus,

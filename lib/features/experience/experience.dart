@@ -1940,23 +1940,28 @@ class _TimerPageState extends State<TimerPage>
                 ),
               ),
             if (_readingTopic)
-              Container(
-                margin: const EdgeInsetsDirectional.only(end: 16),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF214D40),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFF527763)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.timer_outlined, size: 17),
-                    const SizedBox(width: 6),
-                    Text(
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 16),
+                child: Tooltip(
+                  message: AppCopy.text(context, '기도 타이머'),
+                  child: OutlinedButton.icon(
+                    onPressed: finishing
+                        ? null
+                        : () => setState(() => _readingTopic = false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: foreground,
+                      backgroundColor: _dimScreen
+                          ? Colors.black
+                          : const Color(0xFF214D40),
+                      side: const BorderSide(color: Color(0xFF527763)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      minimumSize: const Size(48, 36),
+                    ),
+                    icon: const Icon(Icons.timer_outlined, size: 17),
+                    label: Text(
                       clockLabel(_displaySeconds),
                       style: const TextStyle(
                         fontSize: 16,
@@ -1964,7 +1969,7 @@ class _TimerPageState extends State<TimerPage>
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
           ],
