@@ -1823,8 +1823,13 @@ class _TopicCard extends StatelessWidget {
           counts: interactions.reactionCounts,
           hidden: topic.hideLikeCount,
           onReact: onReaction,
+        );
+        final peopleAction = ReactionPeople(
+          counts: interactions.reactionCounts,
           onPeople: () => showHeartMembers(
             context,
+            onComments: onComments,
+            commentCount: interactions.commentCount,
             topic: topic,
             repository: repository,
             nameDisplay: store.feedNameDisplay,
@@ -2197,24 +2202,8 @@ class _TopicCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(
-                        flex:
-                            !topic.hideLikeCount &&
-                                interactions.reactionCounts.values
-                                        .where((n) => n > 0)
-                                        .length >
-                                    1
-                            ? 2
-                            : 1,
-                        child: SizedBox(
-                          height: 48,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: reactionAction,
-                          ),
-                        ),
-                      ),
                       for (final action in <Widget>[
+                        reactionAction,
                         commentAction,
                         ?repostAction,
                         readers,
@@ -2228,8 +2217,18 @@ class _TopicCard extends StatelessWidget {
                             onPressed: () =>
                                 _sharePrayer(context, topic, repository),
                           ),
+                        if (!topic.hideLikeCount &&
+                            interactions.reactionCounts.values.any(
+                              (n) => n > 0,
+                            ))
+                          peopleAction,
                       ])
                         Expanded(
+                          flex:
+                              action == peopleAction &&
+                                  interactions.reactionCounts.length > 1
+                              ? 3
+                              : 2,
                           child: SizedBox(
                             height: 48,
                             child: FittedBox(

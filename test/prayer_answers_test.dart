@@ -91,9 +91,7 @@ void main() {
         await tester.tap(find.byTooltip('반응 선택'));
         await tester.pumpAndSettle();
         expect(find.text('❤️'), findsOneWidget);
-        await tester.longPress(find.byTooltip('반응 선택'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('❤️  1'));
+        await tester.tap(find.byTooltip('반응 선택'));
         await tester.pumpAndSettle();
         expect(find.text('❤️'), findsNothing);
         await tester.tap(find.text('댓글 0'));

@@ -823,7 +823,7 @@ void main() {
     }
 
     await openReactions();
-    await tester.tap(find.text('🙌  0'));
+    await tester.tap(find.text('🙌'));
     await tester.pumpAndSettle();
     expect(find.text('❤️🙏🙌'), findsOneWidget);
     expect(
@@ -831,8 +831,8 @@ void main() {
       findsOneWidget,
     );
     await openReactions();
-    expect(find.text('🙌  1'), findsOneWidget);
-    await tester.tap(find.text('🙌  1'));
+    expect(find.text('🙌'), findsOneWidget);
+    await tester.tap(find.text('🙌'));
     await tester.pumpAndSettle();
     expect(topic.containsKey('myReaction'), isFalse);
 
@@ -851,7 +851,7 @@ void main() {
       findsOneWidget,
     );
     await openReactions();
-    await tester.tap(find.text('❤️  0'));
+    await tester.tap(find.text('❤️'));
     await tester.pumpAndSettle();
     for (final label in ['리포스트', '기도제목 저장']) {
       await tester.tap(find.byTooltip(label));
@@ -880,7 +880,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('팔로우하는친구님이 하트를 눌렀어요'), findsOneWidget);
-    await tester.tap(find.byTooltip('반응 선택'));
+    await tester.tap(find.byTooltip('반응한 사람'));
     await tester.pumpAndSettle();
     expect(find.text('팔로우하는친구'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '없는 이름');

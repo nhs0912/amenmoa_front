@@ -8,6 +8,7 @@ import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'feed_member_page.dart';
 import 'feed_presentation.dart';
 import 'prayer_feed.dart';
+import 'reaction_buttons.dart';
 
 String prayerTimeLabel(int seconds, {bool english = false}) {
   final minutes = seconds ~/ 60;
@@ -29,6 +30,8 @@ Future<void> showHeartMembers(
   String? commentId,
   String? answerId,
   Map<String, int>? counts,
+  VoidCallback? onComments,
+  int commentCount = 0,
   bool shares = false,
   PrayerStore? store,
 }) => showModalBottomSheet<void>(
@@ -47,6 +50,8 @@ Future<void> showHeartMembers(
       shares: shares,
       answerId: answerId,
       counts: counts,
+      onComments: onComments,
+      commentCount: commentCount,
       store: store,
       commentId: commentId,
       onFollowChanged: onFollowChanged,
@@ -64,6 +69,8 @@ class PrayerParticipantsPage extends StatefulWidget {
     this.shares = false,
     this.answerId,
     this.counts,
+    this.onComments,
+    this.commentCount = 0,
     this.store,
     this.commentId,
     this.nameDisplay = FeedNameDisplay.userName,
@@ -77,6 +84,8 @@ class PrayerParticipantsPage extends StatefulWidget {
   final bool hearts, shares;
   final String? answerId;
   final Map<String, int>? counts;
+  final VoidCallback? onComments;
+  final int commentCount;
   final String? commentId;
 
   @override
@@ -90,11 +99,17 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
   bool _loading = false;
   Timer? _searchDelay;
   String _query = '';
-  static const emojis = {'HEART': '❤️', 'PRAY': '🙏', 'PRAISE': '🙌'};
-  late String reaction = emojis.keys.firstWhere(
-    (key) => (widget.counts?[key] ?? 0) > 0,
-    orElse: () => 'HEART',
-  );
+  static const emojis = reactionIcons;
+  late String reaction = widget.counts == null ? 'HEART' : 'ALL';
+  final _badges = <PrayerParticipant, String>{};
+  final _cursors = <String, String?>{};
+  void _clear() {
+    _participants.clear();
+    _badges.clear();
+    _cursors.clear();
+    _before = null;
+  }
+
   int _loadGeneration = 0;
   final _followUpdates = <String>{};
   final _changedMembers = <String, FeedMember>{};
@@ -116,8 +131,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
     setState(() {
       _query = query.trim();
       _loadGeneration++;
-      _participants.clear();
-      _before = null;
+      _clear();
       _error = null;
       _loading = true;
     });
@@ -135,6 +149,39 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
       _error = null;
     });
     try {
+      if (reaction == 'ALL') {
+        final types = emojis.keys.where(
+          (code) =>
+              (widget.counts![code] ?? 0) > 0 &&
+              (!_cursors.containsKey(code) || _cursors[code] != null),
+        );
+        final pages = await Future.wait(
+          types.map(
+            (code) async => (
+              code,
+              await widget.repository.loadHeartMembers(
+                widget.topic.id,
+                answerId: widget.answerId,
+                reaction: code,
+                before: _cursors[code],
+                query: _query.isEmpty ? null : _query,
+              ),
+            ),
+          ),
+        );
+        if (!mounted || generation != _loadGeneration) return;
+        setState(() {
+          for (final (code, page) in pages) {
+            _cursors[code] = page.nextBefore;
+            for (final person in page.items) {
+              _participants.add(person);
+              _badges[person] = emojis[code]!;
+            }
+          }
+          _loading = false;
+        });
+        return;
+      }
       final page = widget.hearts
           ? await widget.repository.loadHeartMembers(
               widget.topic.id,
@@ -199,11 +246,22 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
     final following = _changedMembers[id]?.followed ?? person.followed;
     final name = person.name;
     return ListTile(
-      leading: FeedAvatar(
-        repository: widget.repository,
-        memberId: id,
-        version: person.avatarVersion,
-        size: widget.hearts ? 42 : 34,
+      leading: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          FeedAvatar(
+            repository: widget.repository,
+            memberId: id,
+            version: person.avatarVersion,
+            size: widget.hearts ? 42 : 34,
+          ),
+          if (widget.counts != null)
+            Positioned(
+              right: -4,
+              bottom: -3,
+              child: Text(_badges[person] ?? emojis[reaction] ?? ''),
+            ),
+        ],
       ),
       title: Text(
         widget.hearts
@@ -256,7 +314,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
             ? '표시할 사람이 없어요.'
             : '아직 기도 참여 기록이 없어요.',
       )
-    else if (_before != null)
+    else if (_before != null || _cursors.values.any((v) => v != null))
       TextButton(onPressed: _load, child: const UiText('더 보기')),
   ];
 
@@ -291,7 +349,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                     foregroundColor: theme.colorScheme.onPrimaryContainer,
                     child: widget.shares
                         ? const Icon(Icons.repeat)
-                        : Text(emojis[reaction]!),
+                        : Text(emojis[reaction] ?? '❤️'),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -304,6 +362,17 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                       style: theme.textTheme.titleLarge,
                     ),
                   ),
+                  if (widget.onComments != null)
+                    TextButton.icon(
+                      icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                      label: Text(
+                        "${AppCopy.text(context, '댓글')} ${widget.commentCount}",
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        widget.onComments!();
+                      },
+                    ),
                   IconButton(
                     tooltip: AppCopy.text(context, '닫기'),
                     onPressed: Navigator.of(context).pop,
@@ -317,7 +386,10 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final e in emojis.entries)
+                    for (final e in {
+                      'ALL': AppCopy.text(context, '전체'),
+                      ...emojis,
+                    }.entries)
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 4,
@@ -326,7 +398,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                         child: ChoiceChip(
                           showCheckmark: false,
                           label: Text(
-                            '${e.value}  ${widget.counts![e.key] ?? 0}',
+                            '${e.value}  ${e.key == 'ALL' ? widget.counts!.values.fold<int>(0, (a, b) => a + b) : widget.counts![e.key] ?? 0}',
                           ),
                           selected: reaction == e.key,
                           onSelected: (_) {
@@ -334,8 +406,7 @@ class _PrayerParticipantsPageState extends State<PrayerParticipantsPage> {
                             _searchDelay?.cancel();
                             setState(() {
                               reaction = e.key;
-                              _participants.clear();
-                              _before = null;
+                              _clear();
                             });
                             unawaited(_load(reset: true));
                           },

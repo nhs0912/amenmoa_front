@@ -56,38 +56,47 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
 
   Widget _actions(PrayerAnswer answer) {
     final count = _counts[answer.id] ?? answer.commentCount;
-    return Wrap(
-      spacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final canComment =
+        widget.onComments != null &&
+        (widget.topic.commentsEnabled || count > 0);
+    void comments() => widget.onComments!(answer, (delta) {
+      if (!mounted) return;
+      setState(() {
+        final next = (_counts[answer.id] ?? answer.commentCount) + delta;
+        _counts[answer.id] = next < 0 ? 0 : next;
+      });
+    });
+    return Row(
       children: [
         ReactionSummary(
           selected: answer.myReaction,
           counts: answer.reactionCounts,
-          onPeople: () => showHeartMembers(
-            context,
-            topic: widget.topic,
-            repository: widget.repository,
-            nameDisplay: FeedNameDisplay.userName,
-            answerId: answer.id,
-            counts: answer.reactionCounts,
-          ),
           onReact: _pending.contains(answer.id)
               ? null
               : (code) => _react(answer, code),
         ),
-        if (widget.onComments != null &&
-            (widget.topic.commentsEnabled || count > 0))
-          TextButton.icon(
-            icon: const Icon(Icons.mode_comment_outlined, size: 19),
-            label: Text('${AppCopy.text(context, '댓글')} $count'),
-            onPressed: () => widget.onComments!(answer, (delta) {
-              if (!mounted) return;
-              setState(() {
-                final next =
-                    (_counts[answer.id] ?? answer.commentCount) + delta;
-                _counts[answer.id] = next < 0 ? 0 : next;
-              });
-            }),
+        if (canComment)
+          Flexible(
+            child: TextButton.icon(
+              icon: const Icon(Icons.mode_comment_outlined, size: 19),
+              label: Text('${AppCopy.text(context, '댓글')} $count'),
+              onPressed: comments,
+            ),
+          ),
+        const Spacer(),
+        if (answer.reactionCounts.values.any((n) => n > 0))
+          ReactionPeople(
+            counts: answer.reactionCounts,
+            onPeople: () => showHeartMembers(
+              context,
+              topic: widget.topic,
+              repository: widget.repository,
+              nameDisplay: FeedNameDisplay.userName,
+              answerId: answer.id,
+              counts: answer.reactionCounts,
+              onComments: canComment ? comments : null,
+              commentCount: count,
+            ),
           ),
       ],
     );
