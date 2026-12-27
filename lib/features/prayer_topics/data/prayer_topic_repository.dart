@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/web_app_features.dart';
 import '../../prayer_feed/prayer_feed.dart';
@@ -98,6 +99,21 @@ class ApiPrayerTopicRepository
     );
   }
 
+  static final Future<String?> _installation = _loadInstallation();
+  static Future<String?> _loadInstallation() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      const key = 'login-installation';
+      final existing = prefs.getString(key);
+      if (existing != null) return existing;
+      final id = newFeedRequestId();
+      await prefs.setString(key, id);
+      return id;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> watchDevice() async {
     try {
       return await _request('GET', 'v1/me/devices/watch') as bool;
@@ -130,6 +146,12 @@ class ApiPrayerTopicRepository
         ..headers['Accept'] = image
             ? 'image/png, application/json'
             : 'application/json';
+      if (path == 'v1/me/devices/watch') {
+        final installation = await _installation;
+        if (installation != null) {
+          request.headers['X-Installation'] = installation;
+        }
+      }
       if (body != null) {
         request.headers['Content-Type'] = 'application/json';
         request.body = jsonEncode(body);

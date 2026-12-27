@@ -6,10 +6,12 @@ import '../../prayer_topics/data/prayer_topic_repository.dart';
 class DevicePage extends StatefulWidget {
   const DevicePage({
     super.key,
+    this.reviewId,
     required this.api,
     required this.onExit,
     required this.onAll,
   });
+  final String? reviewId;
   final ApiPrayerTopicRepository api;
   final Future<void> Function() onExit, onAll;
   @override
@@ -19,6 +21,34 @@ class DevicePage extends StatefulWidget {
 class _DevicePageState extends State<DevicePage> {
   late Future<List<Map<String, dynamic>>> data = widget.api.devices();
   bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.reviewId;
+    if (id == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      try {
+        final rows = await data;
+        if (!mounted) return;
+        for (final row in rows) {
+          if (row['id'] == id &&
+              row['revoked'] == null &&
+              row['current'] != true) {
+            await remove(row);
+            return;
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: UiText('종료할 수 있는 로그인 기록이 없어요.')),
+        );
+      } on Exception {
+        // The existing FutureBuilder displays the retry control.
+      }
+    });
+  }
+
   Future<void> reload() async {
     setState(() => data = widget.api.devices());
     try {

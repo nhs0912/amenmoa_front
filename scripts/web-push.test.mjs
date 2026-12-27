@@ -142,3 +142,21 @@ test('prayer answers respect preview mode and never display the answer text', as
     assert.ok(!hidden.body.includes('Topic'));
   }
 });
+
+test('new login previews respect privacy and open a scoped review, never a logout URL', async () => {
+  const event = {kind: 'NEW_LOGIN', deviceId: '42', subject: 'iPhone · Safari', mode: 'FULL'};
+  const full = await showNotification(event, 'ko');
+  assert.match(full.body, /iPhone · Safari/);
+  assert.equal((await showNotification({...event, mode: 'TITLE'}, 'ja')).body, '');
+  assert.equal((await showNotification({...event, mode: 'HIDDEN'}, 'en')).body, 'You have a new notification.');
+  const handlers = {};
+  const opened = [];
+  vm.runInNewContext(worker, {self: {
+    addEventListener: (name, handler) => { handlers[name] = handler; },
+    clients: {openWindow: path => { opened.push(path); return Promise.resolve(); }},
+  }});
+  for (const data of [full.data, {deviceId: '42&redirect=example'}]) {
+    handlers.notificationclick({notification: {data, close() {}}, waitUntil() {}});
+  }
+  assert.deepEqual(opened, ['/?loginDevice=42', '/?notifications=1']);
+});

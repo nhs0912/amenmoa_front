@@ -4089,6 +4089,12 @@ class _SettingsPageState extends State<_SettingsPage> {
                 ),
               ],
             ),
+            if (webAppRelease().isEmpty &&
+                const String.fromEnvironment('AMENMOA_VERSION').isNotEmpty)
+              const ListTile(
+                title: UiText('앱 버전'),
+                trailing: Text(String.fromEnvironment('AMENMOA_VERSION')),
+              ),
             if (webAppRelease().isNotEmpty)
               _SettingsSection(
                 title: '앱 버전',

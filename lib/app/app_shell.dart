@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'localization/app_language.dart';
@@ -10,6 +11,7 @@ import '../features/prayer_feed/prayer_rooms.dart';
 import 'web_app_features.dart';
 import 'theme/app_theme.dart';
 import '../features/auth/presentation/brand_logo.dart';
+import '../features/auth/presentation/device_page.dart';
 import '../features/experience/experience.dart';
 import '../features/prayer_feed/feed_connections_page.dart';
 import '../features/prayer_feed/feed_search_page.dart';
@@ -121,12 +123,13 @@ class _AppShellState extends State<AppShell> {
         widget.userId != null && const bool.fromEnvironment('DISCOVERY_ENABLED')
         ? discoveryIntent()
         : null;
+    final reviewId = kIsWeb ? Uri.base.queryParameters['loginDevice'] : null;
     final showNotifications =
         kIsWeb &&
         Uri.base.queryParameters['notifications'] == '1' &&
         widget.feedRepository != null;
     final ready = store.load(
-      onResumeTimer: showNotifications || intent != null
+      onResumeTimer: reviewId != null || showNotifications || intent != null
           ? null
           : (draft) {
               if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
@@ -153,6 +156,22 @@ class _AppShellState extends State<AppShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await ready;
         if (mounted) await _openDiscovery(intent, feed);
+      });
+    } else if (reviewId != null &&
+        feed is ApiPrayerTopicRepository &&
+        widget.onExitToLogin != null &&
+        widget.onAllDevices != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        openPage(
+          context,
+          DevicePage(
+            api: feed,
+            reviewId: reviewId,
+            onExit: widget.onExitToLogin!,
+            onAll: widget.onAllDevices!,
+          ),
+        );
       });
     } else if (showNotifications) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -205,7 +224,59 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
+  Future<void> _checkLogins(ApiPrayerTopicRepository api) async {
+    try {
+      final rows = await api.devices();
+      final current = rows.firstWhere((r) => r['current'] == true);
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'reviewed-login-${current['id']}';
+      final seen = prefs.getInt(key) ?? int.parse(current['id'] as String);
+      for (final row in rows.reversed) {
+        final id = int.parse(row['id'] as String);
+        if (id <= seen ||
+            row['newLogin'] != true ||
+            row['revoked'] != null ||
+            (kIsWeb && Uri.base.queryParameters['loginDevice'] == row['id'])) {
+          continue;
+        }
+        if (!mounted ||
+            widget.onExitToLogin == null ||
+            widget.onAllDevices == null) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 15),
+            content: const UiText('새 기기에서 로그인했어요.'),
+            action: SnackBarAction(
+              label: AppCopy.text(context, '기기 확인'),
+              onPressed: () {
+                if (!mounted) return;
+                openPage(
+                  context,
+                  DevicePage(
+                    api: api,
+                    reviewId: row['id'] as String,
+                    onExit: widget.onExitToLogin!,
+                    onAll: widget.onAllDevices!,
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await prefs.setInt(key, id);
+      }
+    } on Exception {
+      // Retry on the next notification refresh.
+    }
+  }
+
   Future<void> _refreshNotifications() async {
+    final api = widget.feedRepository;
+    if (api is ApiPrayerTopicRepository) {
+      unawaited(_checkLogins(api));
+    }
     final repository = widget.feedRepository;
     if (repository == null) return;
     final refresh = ++_notificationRefresh;

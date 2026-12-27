@@ -32,6 +32,7 @@ function notificationCopy(payload, language) {
   const general = {title: t('아멘모아', 'AmenMoa', 'アーメンモア'), body: t('새 알림이 도착했어요.', 'You have a new notification.', '新しい通知が届きました。')};
   const titles = {
     PRAYER_GOAL: t('기도 목표 달성', 'Prayer goal achieved', '祈りの目標達成'),
+    NEW_LOGIN: t('새 기기에서 로그인했어요', 'New device sign-in', '新しい端末からログイン'),
     FOLLOW: t('새 팔로워가 생겼어요', 'You have a new follower', '新しいフォロワー'),
     PRAYER_ANSWER: t('함께 기도한 제목에 응답이 왔어요', 'An update on a prayer you prayed for', '一緒に祈った課題に応答がありました'),
     TOPIC_HEART: t('내 기도제목에 새 하트', 'New heart on my prayer', '祈りのリクエストに新しいハート'),
@@ -61,6 +62,8 @@ function notificationCopy(payload, language) {
           `${handle} reached today’s ${snippet}-minute prayer goal.`, `${handle} さんが今日の目標 ${snippet}分を達成しました。`),
       };
     }
+    case 'NEW_LOGIN':
+      return {title, body: subject + ' · ' + t('본인이 아닌가요? 눌러서 로그아웃하세요.', 'Not you? Tap to sign out this device.', '心当たりがない場合はタップしてログアウト。')};
     case 'FOLLOW': {
       const follower = compactText(payload.actor) || subject;
       if (!follower) return {title, body: ''};
@@ -153,12 +156,13 @@ self.addEventListener('push', event => {
     } catch (_) { /* Display a general notification if details are unavailable. */ }
     const {title, body} = notificationCopy(payload, locale);
     const id = typeof payload?.id === 'string' && /^\d+$/.test(payload.id) ? payload.id : 'general';
+    const deviceId = payload?.kind === 'NEW_LOGIN' && /^[1-9][0-9]{0,18}$/.test(payload.deviceId) ? String(payload.deviceId) : null;
     await self.registration.showNotification(title, {
       body,
       lang: locale,
       icon: '/icons/amenmoa-192.png',
-      tag: `amenmoa-notification-${id}`,
-      data: {id},
+      tag: deviceId ? `login-${deviceId}` : `amenmoa-notification-${id}`,
+      data: deviceId ? {deviceId} : {id},
     });
   })());
 });
@@ -166,7 +170,8 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const id = event.notification.data?.id;
-  const target = typeof id === 'string' && /^\d+$/.test(id)
+  const deviceId = event.notification.data?.deviceId;
+  const target = /^[1-9][0-9]{0,18}$/.test(deviceId) ? `/?loginDevice=${deviceId}` : typeof id === 'string' && /^\d+$/.test(id)
     ? `/?notifications=1&notification=${id}`
     : '/?notifications=1';
   event.waitUntil(self.clients.openWindow(target));

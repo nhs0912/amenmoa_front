@@ -26,5 +26,6 @@ jobs:
           flutter-version: '3.50.0'
           channel: stable
           cache: true
+      - run: python3 scripts/ci-version.py
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --debug --dart-define-from-file=config/auth.dev.json
+      - run: flutter build apk --debug --dart-define-from-file=config/auth.dev.json --dart-define=AMENMOA_VERSION=$AMENMOA_VERSION
