@@ -50,9 +50,9 @@ class _ContactEmailReminderState extends State<ContactEmailReminder> {
       builder: (context) => AlertDialog(
         scrollable: true,
         icon: const Icon(Icons.mark_email_unread_outlined, size: 36),
-        title: const UiText('보안 알림을 받을 이메일을 등록해 주세요'),
+        title: const UiText('기도 기록 복구에 대비해 이메일을 등록해 주세요'),
         content: const UiText(
-          '새 기기에서 로그인하면 이메일로 알려드려요. 인증을 완료하면 연락처로 등록되고, 소셜 로그인은 그대로 유지돼요.',
+          '앞으로 기도제목과 내용을 암호화한 뒤 복구할 때는 본인 확인을 위해 인증된 이메일이 필요할 예정이에요. 지금 등록하면 새 기기 로그인 알림도 받을 수 있어요. 기존 소셜 로그인은 그대로 유지돼요.',
         ),
         actions: [
           TextButton(
