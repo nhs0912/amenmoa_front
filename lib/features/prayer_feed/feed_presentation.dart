@@ -9,15 +9,35 @@ import 'prayer_feed.dart';
 class FeedFollowButton extends StatelessWidget {
   const FeedFollowButton({
     super.key,
+    this.compact = false,
     required this.following,
     required this.onPressed,
   });
 
+  final bool compact;
   final bool following;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      final colors = Theme.of(context).colorScheme;
+      return TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: following ? colors.onSurfaceVariant : colors.primary,
+          minimumSize: const Size(48, 30),
+          visualDensity: VisualDensity.standard,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          textStyle: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        child: UiText(following ? '팔로우 취소' : '팔로우'),
+      );
+    }
     const forest = Color(0xFF163F34);
     return TextButton.icon(
       onPressed: onPressed,

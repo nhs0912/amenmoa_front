@@ -1791,6 +1791,42 @@ class _TopicCard extends StatelessWidget {
         final verticalPadding = compact ? 16.0 : 20.0;
         final canFollow = !topic.mine && topic.authorId != null;
 
+        final separateFollow = largeText || constraints.maxWidth < 370;
+        final followAction = FeedFollowButton(
+          compact: true,
+          following: topic.authorFollowed,
+          onPressed: onFollow == null
+              ? null
+              : () async {
+                  if (topic.authorFollowed) {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialog) => AlertDialog(
+                        scrollable: true,
+                        title: const UiText('팔로우 취소'),
+                        content: Text(
+                          AppCopy.text(dialog, '{name}님의 팔로우를 취소할까요?', {
+                            'name': name,
+                          }),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialog, false),
+                            child: const UiText('닫기'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(dialog, true),
+                            child: const UiText('팔로우 취소'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (!context.mounted || confirmed != true) return;
+                  }
+                  onFollow?.call();
+                },
+        );
+
         final contextMeta = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2014,30 +2050,26 @@ class _TopicCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (canFollow && !largeText) ...[
-                        const SizedBox(width: 8),
-                        FeedFollowButton(
-                          following: topic.authorFollowed,
-                          onPressed: onFollow,
-                        ),
+                      if (canFollow && !separateFollow) ...[
+                        const SizedBox(width: 6),
+                        followAction,
+                        const SizedBox(width: 16),
                       ],
                       IconButton(
                         tooltip: AppCopy.text(context, '기도제목 메뉴'),
-                        color: const Color(0xFF62756B),
-                        visualDensity: VisualDensity.compact,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        visualDensity: VisualDensity.standard,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 48,
+                          height: 48,
+                        ),
                         icon: const Icon(Icons.more_horiz),
                         onPressed: onMenu,
                       ),
                     ],
                   ),
-                  if (canFollow && largeText)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: FeedFollowButton(
-                        following: topic.authorFollowed,
-                        onPressed: onFollow,
-                      ),
-                    ),
+                  if (canFollow && separateFollow)
+                    Align(alignment: Alignment.centerLeft, child: followAction),
                   SizedBox(height: isFeedList ? 14 : 16),
                   if (isFeedList && topic.latestAnswerId != null)
                     Align(

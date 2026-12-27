@@ -430,6 +430,7 @@ const englishCopy = <String, String>{
   "좋아요": "Like",
   "좋아요 취소": "Unlike",
   "팔로우": "Follow",
+  "{name}님의 팔로우를 취소할까요?": "Unfollow {name}?",
   "팔로우 취소": "Unfollow",
   "팔로우를 변경하지 못했어요.": "Could not update the follow status.",
   "검색 결과가 없어요.": "No results found.",
