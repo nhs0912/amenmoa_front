@@ -166,6 +166,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
       switch (item.kind) {
         case PrayerNotificationKind.groupInvite:
           _openInvitations(groupId: item.targetId, title: item.title);
+        case PrayerNotificationKind.tagComment:
         case PrayerNotificationKind.comment:
         case PrayerNotificationKind.reply:
           final topic = await widget.repository.loadTopic(item.targetId);
@@ -208,6 +209,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
             ),
           );
         case PrayerNotificationKind.prayerAnswer:
+        case PrayerNotificationKind.tagReaction:
         case PrayerNotificationKind.topicHeart:
         case PrayerNotificationKind.topicTimerStart:
         case PrayerNotificationKind.topicTimerFinish:
@@ -428,6 +430,9 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                     child: Icon(switch (item.kind) {
                       PrayerNotificationKind.groupInvite =>
                         Icons.group_add_outlined,
+                      PrayerNotificationKind.tagReaction =>
+                        Icons.add_reaction_outlined,
+                      PrayerNotificationKind.tagComment ||
                       PrayerNotificationKind.comment =>
                         Icons.mode_comment_outlined,
                       PrayerNotificationKind.reply => Icons.reply,

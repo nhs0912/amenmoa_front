@@ -2237,7 +2237,7 @@ class _TopicCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              '#$tag',
+                              tag.startsWith('@') ? tag : '#$tag',
                               style: const TextStyle(
                                 color: Color(0xFF2D5B4B),
                                 fontSize: 12.5,

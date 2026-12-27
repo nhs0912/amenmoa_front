@@ -1,4 +1,6 @@
 const englishCopy = <String, String>{
+  "태그된 기도제목에 새 댓글이 달렸어요": "New comment on a prayer you’re tagged in",
+  "태그된 기도제목에 새 반응이 있어요": "New reaction to a prayer you’re tagged in",
   "의견 보내기": "Send feedback",
   "불편했던 점이나 바라는 기능을 알려 주세요.":
       "Tell us what could work better or suggest a feature.",

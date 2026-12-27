@@ -36,6 +36,8 @@ function notificationCopy(payload, language) {
     FOLLOW: t('새 팔로워가 생겼어요', 'You have a new follower', '新しいフォロワー'),
     PRAYER_ANSWER: t('함께 기도한 제목에 응답이 왔어요', 'An update on a prayer you prayed for', '一緒に祈った課題に応答がありました'),
     TOPIC_HEART: t('내 기도제목에 새 하트', 'New heart on my prayer', '祈りのリクエストに新しいハート'),
+    TAG_COMMENT: t('태그된 기도제목에 새 댓글이 달렸어요', 'New comment on a prayer you’re tagged in', 'タグ付けされた祈りに新しいコメントがあります'),
+    TAG_REACTION: t('태그된 기도제목에 새 반응이 있어요', 'New reaction to a prayer you’re tagged in', 'タグ付けされた祈りに新しいリアクションがあります'),
     COMMENT: t('내 기도제목에 새 댓글', 'New comment on your prayer request', '祈りのリクエストに新しいコメント'),
     REPLY: t('내 댓글에 새 답글', 'New reply to your comment', 'コメントに新しい返信'),
     GROUP_INVITE: t('새 모임 초대', 'New group invitation', 'グループへの招待'),
@@ -95,6 +97,9 @@ function notificationCopy(payload, language) {
           : subject || general.body,
       };
     }
+    case 'TAG_REACTION':
+      return {title, body: [payload.actor && '@' + payload.actor, subject].filter(Boolean).join(' · ') || general.body};
+    case 'TAG_COMMENT':
     case 'COMMENT':
     case 'REPLY':
       return {

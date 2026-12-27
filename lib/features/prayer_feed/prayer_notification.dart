@@ -1,5 +1,7 @@
 enum PrayerNotificationKind {
   groupInvite('GROUP_INVITE', '새 모임 초대'),
+  tagComment('TAG_COMMENT', '태그된 기도제목에 새 댓글이 달렸어요'),
+  tagReaction('TAG_REACTION', '태그된 기도제목에 새 반응이 있어요'),
   comment('COMMENT', '내 기도제목에 새 댓글'),
   reply('REPLY', '내 댓글에 새 답글'),
   roomStart('ROOM_START', '기도방 시작'),
