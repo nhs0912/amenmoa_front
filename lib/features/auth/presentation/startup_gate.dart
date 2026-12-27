@@ -579,7 +579,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     if (_session != null || _guest) {
       final repository = widget.sessionRepository;
       final userId = _session?.userId;
-      return AppShell(
+      final shell = AppShell(
         textScale: widget.textScale,
         key: ValueKey(userId ?? 'guest'),
         userId: userId,
@@ -632,6 +632,15 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
         onExitToLogin: _exitToLogin,
         onAllDevices: () => _exitToLogin(all: true),
       );
+      if (userId != null && repository is SupabaseEmailAuthRepository) {
+        return ContactEmailReminder(
+          key: ValueKey(userId),
+          repository: repository,
+          userId: userId,
+          child: shell,
+        );
+      }
+      return shell;
     }
     return LoginScreen(
       error: _error,

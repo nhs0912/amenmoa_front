@@ -188,6 +188,19 @@ class SupabaseEmailAuthRepository
 
   ({String userId, String? email})? _serverContactEmail;
 
+  bool needsContactEmail(String userId) {
+    final user = client.auth.currentUser;
+    final profile = _serverContactEmail;
+    return nicknameApi != null &&
+        user != null &&
+        user.id == userId &&
+        profile != null &&
+        profile.userId == userId &&
+        (profile.email?.trim().isEmpty ?? true) &&
+        (user.email?.trim().isEmpty ?? true) &&
+        !isLinked('email');
+  }
+
   String? contactEmail(String userId) {
     final user = client.auth.currentUser;
     if (user == null || user.id != userId) return null;
@@ -554,6 +567,9 @@ class SupabaseEmailAuthRepository
       if (prefetchedProfile != null) {
         final withdrawal = await prefetchedProfile;
         if (withdrawal != null) throw withdrawal;
+        if (resolvedLinkToken.isNotEmpty) {
+          await _readServerNickname(sessionWithUser, generation);
+        }
       } else {
         await _readServerNickname(sessionWithUser, generation);
       }
