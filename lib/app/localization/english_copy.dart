@@ -1,4 +1,15 @@
 const englishCopy = <String, String>{
+  "앱과 브라우저별로 표시됩니다. 시간은 마지막 접속 기준입니다.":
+      "Each app or browser is listed with its last activity.",
+  "최근 100건의 첫 접속 기록입니다.": "First use of each of your last 100 sessions.",
+  "현재 기기": "This device",
+  "이 기기에서 로그아웃할까요?": "Sign out on this device?",
+  "현재 기기를 포함해 모든 기기에서 로그아웃할까요?": "Sign out on all devices, including this one?",
+  "전체 로그아웃": "Sign out everywhere",
+  "기기 삭제": "Remove device",
+  "로그인 이력": "Sign-in history",
+  "로그인 기기": "Devices",
+  "로그인 기기 및 이력": "Devices and sign-in history",
   "반응 선택": "Choose a reaction",
   "목록을 불러오지 못했어요.": "Could not load the list.",
   "표시할 사람이 없어요.": "No people to show.",

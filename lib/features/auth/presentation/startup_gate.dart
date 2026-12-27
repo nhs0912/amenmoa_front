@@ -211,7 +211,32 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     );
   }
 
+  bool _watching = false;
+  Future<void> _watchDevices() async {
+    final api = _feedRepository;
+    if (_watching || api == null || _session == null) return;
+    _watching = true;
+    try {
+      while (mounted && _session != null && !_signingOut) {
+        final version = _sessionVersion;
+        try {
+          final valid = await api.watchDevice();
+          if (!mounted || _session == null || _signingOut) return;
+          if (!valid && version == _sessionVersion) {
+            await _exitToLogin(remote: true);
+            return;
+          }
+        } on Object {
+          await Future<void>.delayed(const Duration(seconds: 5));
+        }
+      }
+    } finally {
+      _watching = false;
+    }
+  }
+
   void _scheduleSessionCheck() {
+    unawaited(_watchDevices());
     _expiryTimer?.cancel();
     if (_session == null) return;
     final remaining = _session!.expiresAt.difference(DateTime.now());
@@ -390,19 +415,32 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _exitToLogin() async {
+  Future<void> _exitToLogin({bool remote = false, bool all = false}) async {
     if (_signingOut) return;
+    final revoke = remote
+        ? null
+        : _feedRepository?.revokeDevice(all ? null : 'current');
     setState(() => _signingOut = true);
     _sessionVersion++;
     try {
       if (_session != null) {
+        try {
+          await revoke?.timeout(const Duration(seconds: 6));
+        } on Object {
+          if (all) rethrow;
+        }
         // A shared browser should stop showing this account’s notifications on logout.
         try {
           await stopBrowserPush().timeout(const Duration(seconds: 2));
         } on Object {
           // The server removes subscriptions the push service reports as expired.
         }
-        await widget.sessionRepository.signOut();
+        final repo = widget.sessionRepository;
+        if (all && repo is SupabaseEmailAuthRepository) {
+          await repo.signOutEverywhere();
+        } else {
+          await repo.signOut();
+        }
       }
       if (!mounted) return;
       _showSignedOut(null);
@@ -591,6 +629,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
             : null,
         signingOut: _signingOut,
         onExitToLogin: _exitToLogin,
+        onAllDevices: () => _exitToLogin(all: true),
       );
     }
     return LoginScreen(

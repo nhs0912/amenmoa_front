@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../auth/domain/session_repository.dart';
+import '../auth/presentation/device_page.dart';
 import '../../app/localization/app_language.dart';
 import '../../app/app_version_setting.dart';
 import '../../app/theme/app_theme.dart';
@@ -3577,6 +3578,7 @@ class ProfileScreen extends StatefulWidget {
     super.key,
     required this.store,
     this.onExitToLogin,
+    this.onAllDevices,
     this.accountEmail,
     this.accountName,
     this.nickname,
@@ -3590,7 +3592,7 @@ class ProfileScreen extends StatefulWidget {
     this.signingOut = false,
   });
   final PrayerStore store;
-  final Future<void> Function()? onExitToLogin;
+  final Future<void> Function()? onExitToLogin, onAllDevices;
   final String? accountEmail;
   final String? accountName;
   final String? nickname;
@@ -3619,6 +3621,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           notificationRepository: repository is ApiPrayerTopicRepository
               ? repository
               : null,
+          onAllDevices: widget.onAllDevices,
           onSignOut: widget.authenticated ? widget.onExitToLogin : null,
           contactEmailSetting: widget.contactEmailSetting,
           socialButtons: widget.socialButtons,
@@ -3741,6 +3744,7 @@ class _SettingsPage extends StatefulWidget {
   const _SettingsPage({
     required this.store,
     this.onSignOut,
+    this.onAllDevices,
     this.notificationRepository,
     this.privacySetting,
     this.contactEmailSetting,
@@ -3751,7 +3755,7 @@ class _SettingsPage extends StatefulWidget {
 
   final PrayerStore store;
   final ApiPrayerTopicRepository? notificationRepository;
-  final Future<void> Function()? onSignOut;
+  final Future<void> Function()? onSignOut, onAllDevices;
   final Widget? privacySetting;
   final Widget? contactEmailSetting;
   final Widget? socialButtons;
@@ -3977,11 +3981,30 @@ class _SettingsPageState extends State<_SettingsPage> {
                   ),
                 ],
               ),
-            if (widget.socialButtons != null ||
+            if (widget.notificationRepository != null ||
+                widget.socialButtons != null ||
                 widget.onEditSpringPassword != null)
               _SettingsSection(
                 title: '로그인 및 보안',
                 children: [
+                  if (widget.notificationRepository case final api?
+                      when widget.onSignOut != null &&
+                          widget.onAllDevices != null)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.devices),
+                      title: const UiText('로그인 기기 및 이력'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => DevicePage(
+                            api: api,
+                            onExit: widget.onSignOut!,
+                            onAll: widget.onAllDevices!,
+                          ),
+                        ),
+                      ),
+                    ),
                   ?widget.socialButtons,
                   if (widget.onEditSpringPassword case final editPassword?)
                     ListTile(

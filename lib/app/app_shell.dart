@@ -25,6 +25,7 @@ class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
     this.onExitToLogin,
+    this.onAllDevices,
     this.userId,
     this.recordRepository,
     this.textScale,
@@ -39,7 +40,7 @@ class AppShell extends StatefulWidget {
     this.onEditSpringPassword,
     this.signingOut = false,
   });
-  final Future<void> Function()? onExitToLogin;
+  final Future<void> Function()? onExitToLogin, onAllDevices;
   final String? userId;
   final PrayerRecordRepository? recordRepository;
   final ValueNotifier<double>? textScale;
@@ -431,6 +432,7 @@ class _AppShellState extends State<AppShell> {
       _ => ProfileScreen(
         store: store,
         onExitToLogin: widget.onExitToLogin,
+        onAllDevices: widget.onAllDevices,
         accountEmail: widget.accountEmail,
         nickname: widget.accountNickname,
         accountName: widget.accountName,

@@ -87,6 +87,26 @@ class ApiPrayerTopicRepository
   @override
   bool get isAvailable => isSignedIn();
 
+  Future<List<Map<String, dynamic>>> devices() async =>
+      (await _request('GET', 'v1/me/devices') as List)
+          .cast<Map<String, dynamic>>();
+
+  Future<void> revokeDevice(String? id) async {
+    await _request(
+      'DELETE',
+      id == null ? 'v1/me/devices' : 'v1/me/devices/$id',
+    );
+  }
+
+  Future<bool> watchDevice() async {
+    try {
+      return await _request('GET', 'v1/me/devices/watch') as bool;
+    } on PrayerTopicFailure catch (error) {
+      if (error.code == 'SESSION_REVOKED') return false;
+      rethrow;
+    }
+  }
+
   Future<dynamic> _request(
     String method,
     String path, {
@@ -129,6 +149,12 @@ class ApiPrayerTopicRepository
         throw const PrayerTopicFailure('서버 응답을 확인하지 못했어요. API 연결 주소를 확인해 주세요.');
       }
       if (response.statusCode == 401) {
+        if (data is Map && data['code'] == 'SESSION_REVOKED') {
+          throw const PrayerTopicFailure(
+            '로그인이 해제됐어요. 다시 로그인해 주세요.',
+            code: 'SESSION_REVOKED',
+          );
+        }
         throw const PrayerTopicFailure('로그인 시간이 만료됐어요. 다시 로그인해 주세요.');
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {

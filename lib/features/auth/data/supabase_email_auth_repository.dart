@@ -774,7 +774,9 @@ class SupabaseEmailAuthRepository
     }
   }
 
-  Future<void> _clearLocalSession() async {
+  Future<void> signOutEverywhere() => _clearLocalSession(global: true);
+
+  Future<void> _clearLocalSession({bool global = false}) async {
     _logoutGeneration++;
     _allowSessionEvents = false;
     _serverNickname = null;
@@ -785,7 +787,7 @@ class SupabaseEmailAuthRepository
     try {
       // GoTrue removes the in-memory session before requesting revocation.
       await client.auth
-          .signOut(scope: SignOutScope.local)
+          .signOut(scope: global ? SignOutScope.global : SignOutScope.local)
           .timeout(_requestTimeout);
     } catch (_) {
       // Logging out of this device must also work while the network is offline.
