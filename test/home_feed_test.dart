@@ -491,9 +491,29 @@ void main() {
     expect(find.text('자세한 기도 내용'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
+    Future<void> checkFollowPosition(String label) async {
+      for (final size in const [
+        Size(375, 812),
+        Size(812, 375),
+        Size(850, 1000),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final author = tester.getRect(find.text('prayer-friend'));
+        final button = tester.getRect(
+          find.widgetWithText(FeedFollowButton, label),
+        );
+        expect(button.left - author.right, closeTo(14, 1));
+        expect(button.center.dy, closeTo(author.center.dy, 1));
+        expect(tester.takeException(), isNull);
+      }
+    }
+
+    await checkFollowPosition('팔로우');
     await tester.tap(find.widgetWithText(FeedFollowButton, '팔로우'));
     await tester.pumpAndSettle();
     expect(find.text('팔로우 취소'), findsOneWidget);
+    await checkFollowPosition('팔로우 취소');
     await tester.tap(find.text('prayer-friend'));
     await tester.pumpAndSettle();
     expect(find.text('@prayer-friend'), findsOneWidget);

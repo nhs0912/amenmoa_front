@@ -1791,7 +1791,6 @@ class _TopicCard extends StatelessWidget {
         final verticalPadding = compact ? 16.0 : 20.0;
         final canFollow = !topic.mine && topic.authorId != null;
 
-        final separateFollow = largeText || constraints.maxWidth < 370;
         final followAction = FeedFollowButton(
           compact: true,
           following: topic.authorFollowed,
@@ -2007,26 +2006,49 @@ class _TopicCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(6),
-                              onTap: onAuthor,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 1,
-                                ),
-                                child: Text(
-                                  topic.mine
-                                      ? AppCopy.text(context, '{name} · 나', {
-                                          'name': name,
-                                        })
-                                      : name,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.28,
-                                    letterSpacing: -0.2,
+                            LayoutBuilder(
+                              builder: (context, header) => Row(
+                                children: [
+                                  Flexible(
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(6),
+                                      onTap: onAuthor,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 1,
+                                        ),
+                                        child: Text(
+                                          topic.mine
+                                              ? AppCopy.text(
+                                                  context,
+                                                  '{name} · 나',
+                                                  {'name': name},
+                                                )
+                                              : name,
+                                          maxLines: canFollow ? 1 : null,
+                                          overflow: canFollow
+                                              ? TextOverflow.ellipsis
+                                              : null,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                            height: 1.28,
+                                            letterSpacing: -0.2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  if (canFollow) ...[
+                                    const SizedBox(width: 14),
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: header.maxWidth * .55,
+                                      ),
+                                      child: followAction,
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -2050,11 +2072,7 @@ class _TopicCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (canFollow && !separateFollow) ...[
-                        const SizedBox(width: 6),
-                        followAction,
-                        const SizedBox(width: 16),
-                      ],
+                      if (canFollow) const SizedBox(width: 10),
                       IconButton(
                         tooltip: AppCopy.text(context, '기도제목 메뉴'),
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2068,8 +2086,6 @@ class _TopicCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (canFollow && separateFollow)
-                    Align(alignment: Alignment.centerLeft, child: followAction),
                   SizedBox(height: isFeedList ? 14 : 16),
                   if (isFeedList && topic.latestAnswerId != null)
                     Align(
