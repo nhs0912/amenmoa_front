@@ -390,6 +390,19 @@ void main() {
       expect(find.text('모임 피드'), findsOneWidget);
       await tester.tap(find.text('모임 멤버'));
       await tester.pumpAndSettle();
+      final panel = find.byKey(const ValueKey('group-members-panel'));
+      expect(tester.getSize(panel).height, lessThan(320));
+      for (final label in ['2', '모임장', '나', '@leader', '@successor']) {
+        expect(
+          find.descendant(of: panel, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(find.byTooltip('닫기').last);
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      await tester.tap(find.text('모임 멤버'));
+      await tester.pumpAndSettle();
       expect(find.text('기도 멤버'), findsOneWidget);
       await tester.tap(find.byTooltip('멤버 관리'));
       await tester.pumpAndSettle();

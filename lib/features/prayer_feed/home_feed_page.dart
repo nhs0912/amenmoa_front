@@ -765,58 +765,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     try {
       final members = await repository.loadGroupMembers(group.id);
       if (!mounted) return;
-      final canTransfer = members.any((member) => member.mine && member.owner);
       final choice = await showDialog<({GroupMember member, bool remove})>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const UiText('모임 멤버'),
-          content: SizedBox(
-            width: 420,
-            height: MediaQuery.sizeOf(context).height * 0.45,
-            child: ListView.builder(
-              itemCount: members.length,
-              itemBuilder: (context, index) {
-                final member = members[index];
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    member.name ??
-                        member.nickname ??
-                        AppCopy.text(context, '모임 멤버'),
-                  ),
-                  subtitle: Text(
-                    [
-                      if (member.nickname case final nickname?) '@$nickname',
-                      AppCopy.text(context, member.owner ? '모임장' : '멤버'),
-                    ].join(' · '),
-                  ),
-                  trailing: canTransfer && !member.mine
-                      ? PopupMenuButton<bool>(
-                          tooltip: AppCopy.text(context, '멤버 관리'),
-                          onSelected: (remove) => Navigator.pop(context, (
-                            member: member,
-                            remove: remove,
-                          )),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: false,
-                              child: UiText('모임장 넘기기'),
-                            ),
-                            PopupMenuItem(value: true, child: UiText('내보내기')),
-                          ],
-                        )
-                      : null,
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const UiText('닫기'),
-            ),
-          ],
-        ),
+        builder: (_) => _GroupMembersDialog(group: group, members: members),
       );
       if (!mounted || choice == null) return;
       final successor = choice.member;
@@ -1339,6 +1290,206 @@ class _LandscapePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LandscapePainter oldDelegate) => false;
+}
+
+class _GroupMembersDialog extends StatelessWidget {
+  const _GroupMembersDialog({required this.group, required this.members});
+
+  final FeedGroup group;
+  final List<GroupMember> members;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final canManage = members.any((m) => m.mine && m.owner);
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      backgroundColor: colors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        key: const ValueKey('group-members-panel'),
+        constraints: BoxConstraints(
+          maxWidth: 440,
+          maxHeight: MediaQuery.sizeOf(context).height * .8,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          group.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: UiText(
+                                '모임 멤버',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _badge(context, members.length.toString()),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: AppCopy.text(context, '닫기'),
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: ListView.separated(
+                primary: false,
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                itemCount: members.length,
+                separatorBuilder: (_, _) =>
+                    const Divider(height: 1, indent: 74, endIndent: 20),
+                itemBuilder: (context, index) =>
+                    _memberRow(context, members[index], canManage),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _badge(BuildContext context, String label) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: colors.onPrimaryContainer,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget _memberRow(BuildContext context, GroupMember member, bool canManage) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final name = member.name?.trim() ?? '';
+    final nickname = member.nickname?.trim() ?? '';
+    final label = name.isNotEmpty
+        ? name
+        : nickname.isNotEmpty
+        ? '@$nickname'
+        : AppCopy.text(context, '멤버');
+    final initial = name.isEmpty ? nickname : name;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: CircleAvatar(
+              radius: 21,
+              backgroundColor: member.owner
+                  ? colors.primary
+                  : colors.secondaryContainer,
+              foregroundColor: member.owner
+                  ? colors.onPrimary
+                  : colors.onSecondaryContainer,
+              child: initial.isEmpty
+                  ? const Icon(Icons.person_outline)
+                  : Text(initial.characters.first),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (member.mine) ...[
+                      const SizedBox(width: 6),
+                      UiText(
+                        '나',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.primary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (name.isNotEmpty && nickname.isNotEmpty)
+                  Text(
+                    '@$nickname',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (member.owner)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: _badge(context, AppCopy.text(context, '모임장')),
+            )
+          else if (canManage && !member.mine)
+            PopupMenuButton<bool>(
+              tooltip: AppCopy.text(context, '멤버 관리'),
+              icon: const Icon(Icons.more_horiz),
+              onSelected: (remove) =>
+                  Navigator.pop(context, (member: member, remove: remove)),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: false, child: UiText('모임장 넘기기')),
+                PopupMenuItem(
+                  value: true,
+                  child: UiText('내보내기', style: TextStyle(color: colors.error)),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _RecommendedPrayerMembers extends StatelessWidget {
