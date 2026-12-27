@@ -158,3 +158,11 @@ test('email confirmation uses Japanese when selected', () => {
   receiver.run(confirmationScripts);
   assert.equal(receiver.elements.title.textContent, 'メールアドレスの認証が完了しました');
 });
+
+test('contact confirmation on app origin clears the fragment and consumes the link only once', () => {
+  const app = page('https://app.amenmoa.com/#contact_email_token=' + code);
+  app.run([rootCallback]);
+  assert.equal(app.location.hash, '');
+  assert.equal(app.window.amenmoaTakeContactEmailToken(), code);
+  assert.equal(app.window.amenmoaTakeContactEmailToken(), '');
+});
