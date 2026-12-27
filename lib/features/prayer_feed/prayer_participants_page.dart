@@ -10,18 +10,14 @@ import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 import 'reaction_buttons.dart';
 
-String _durationLabel(
-  BuildContext context,
-  int seconds, {
-  bool compact = false,
-}) {
+String _durationLabel(BuildContext context, int seconds) {
   final hours = seconds ~/ 3600;
   final minutes = seconds ~/ 60 % 60;
   final remaining = seconds % 60;
   return [
     if (hours > 0) AppCopy.text(context, '{n}시간', {'n': hours}),
     if (minutes > 0) AppCopy.text(context, '{n}분', {'n': minutes}),
-    if (seconds < 60 || (!compact && hours == 0 && remaining > 0))
+    if (seconds == 0 || remaining > 0)
       AppCopy.text(context, '{n}초', {'n': remaining}),
   ].join(' ');
 }
@@ -58,7 +54,7 @@ class PrayerCountRow extends StatelessWidget {
                 ),
                 Text(
                   AppCopy.text(context, '총 시간 {time}', {
-                    'time': _durationLabel(context, seconds, compact: true),
+                    'time': _durationLabel(context, seconds),
                   }),
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.primary,
