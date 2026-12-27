@@ -292,6 +292,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final posts = <Map>[];
       var transferred = false;
+      var approved = false;
       final repository = ApiPrayerTopicRepository(
         baseUri: Uri.parse('https://amenmoa.example'),
         accessToken: () async => 'test-token',
@@ -301,6 +302,24 @@ void main() {
           final response = switch ((request.method, request.url.path)) {
             ('GET', feed) => {'items': []},
             ('GET', '$feed/groups/discover') => [],
+            ('GET', '$feed/group-requests') => [
+              {
+                'id': '55',
+                'groupId': '2',
+                'groupName': '신청 모임',
+                'nickname': 'newfriend',
+                'updatedAt': '2026-12-09T00:00:00Z',
+                'status': request.url.queryParameters['received'] != 'true'
+                    ? 'REJECTED'
+                    : approved
+                    ? 'APPROVED'
+                    : 'PENDING',
+              },
+            ],
+            ('PUT', '$feed/groups/2/requests/55') => () {
+              approved = jsonDecode(request.body)['approve'] == true;
+              return {};
+            }(),
             ('GET', '$feed/group-invitations') => [],
             ('GET', '$feed/groups/2/announcements') => [],
 
@@ -344,6 +363,17 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(NavigationDestination, '모임'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('모임 가입 요청'));
+      await tester.pumpAndSettle();
+      expect(find.text('가입 거절'), findsOneWidget);
+      await tester.tap(find.text('받은 요청'));
+      await tester.pumpAndSettle();
+      expect(find.text('@newfriend'), findsOneWidget);
+      await tester.tap(find.text('승인'));
+      await tester.pumpAndSettle();
+      expect(find.text('가입 승인'), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('주일 모임'));
       await tester.pumpAndSettle();

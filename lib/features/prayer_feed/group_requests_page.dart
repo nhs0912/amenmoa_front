@@ -153,20 +153,23 @@ class _GroupRequestsPageState extends State<GroupRequestsPage> {
           child: FutureBuilder<List<GroupRequest>>(
             future: entries,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done)
+              if (snapshot.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
-              if (snapshot.hasError)
+              }
+              if (snapshot.hasError) {
                 return Center(
                   child: TextButton(
                     onPressed: _reload,
                     child: const UiText('다시 불러오기'),
                   ),
                 );
+              }
               final rows = snapshot.requireData;
-              if (rows.isEmpty)
+              if (rows.isEmpty) {
                 return Center(
                   child: UiText(received ? '받은 가입 요청이 없어요.' : '신청한 모임이 없어요.'),
                 );
+              }
               return ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: rows.length,
