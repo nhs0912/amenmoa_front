@@ -8,9 +8,12 @@ const englishCopy = <String, String>{
   "회원 탈퇴 신청 중": "Account deletion pending",
   "영구 삭제 예정 시각": "Scheduled deletion",
   "남은 시간 (시·분·초)": "Time left (hours, minutes, seconds)",
-  "복구 기한이 지났어요. 계정을 복구할 수 없어요.": "The recovery period has ended. Your account can no longer be restored.",
-  "탈퇴 일정을 확인하지 못했어요. 다시 시도해 주세요.": "Could not check the deletion date. Please try again.",
-  "복구하지 못했어요. 다시 로그인하고 기한을 확인해 주세요.": "Could not restore your account. Sign in again and check the deadline.",
+  "복구 기한이 지났어요. 계정을 복구할 수 없어요.":
+      "The recovery period has ended. Your account can no longer be restored.",
+  "탈퇴 일정을 확인하지 못했어요. 다시 시도해 주세요.":
+      "Could not check the deletion date. Please try again.",
+  "복구하지 못했어요. 다시 로그인하고 기한을 확인해 주세요.":
+      "Could not restore your account. Sign in again and check the deadline.",
   "다시 로그인한 뒤 시도해 주세요.": "Sign in again and retry.",
   "탈퇴한 회원입니다": "This member has left.",
   "공유하기": "Share",
