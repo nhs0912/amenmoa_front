@@ -544,19 +544,32 @@ class _AppShellState extends State<AppShell> {
               ? null
               : BackButton(onPressed: _backToPreviousTab),
           surfaceTintColor: Colors.transparent,
-          title: const Row(
-            children: [
-              BrandLogo(size: 28),
-              SizedBox(width: 10),
-              Flexible(
-                child: UiText(
-                  '아멘모아',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w800),
+          title: Semantics(
+            button: true,
+            label: AppCopy.text(context, '홈'),
+            child: InkWell(
+              key: const ValueKey('brand-home'),
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _select(0),
+              child: const SizedBox(
+                height: 48,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    BrandLogo(size: 28),
+                    SizedBox(width: 10),
+                    Flexible(
+                      child: UiText(
+                        '아멘모아',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
           actions: [
             if (widget.feedRepository case final repository?)

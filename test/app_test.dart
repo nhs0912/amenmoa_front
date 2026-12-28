@@ -203,6 +203,25 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+  testWidgets('brand returns to the feed and preserves tab history', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: AppShell()));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('프로필'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('brand-home')));
+    await tester.pumpAndSettle();
+    expect(find.text('기도 피드'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('내 프로필'), findsOneWidget);
+  });
   testWidgets('toolbar back returns to the previous tab', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: AppShell()));
     await tester.pumpAndSettle();
