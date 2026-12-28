@@ -46,7 +46,7 @@ class SupabasePasswordLoginApi {
 
     final session = _readSession(body);
     final notice = switch (body?['spring_credential_status']) {
-      'ready' => null,
+      'ready' || 'withdrawal_pending' => null,
       'email_conflict' =>
         '같은 이메일을 사용하는 다른 계정이 있어 Spring 로그인을 준비하지 못했어요. 관리자에게 문의해 주세요.',
       'mfa_enabled' => '다단계 인증이 설정되어 있어 이 계정은 Supabase로 로그인해야 해요.',

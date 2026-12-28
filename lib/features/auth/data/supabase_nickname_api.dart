@@ -142,8 +142,36 @@ class SupabaseNicknameApi {
     throw const AuthFailure('이메일을 확인하거나 저장하지 못했어요. 다시 시도해 주세요.');
   }
 
-  Future<void> requestWithdrawal(String token) async {
-    final response = await _request('POST', '/api/v1/me/withdrawal', token);
+  Future<({int deadline, int now, bool pending})> withdrawalStatus(
+    String token,
+  ) async {
+    final response = await _request('GET', '/api/v1/me/withdrawal', token);
+    final data = _readBody(response);
+    if (response.statusCode != 200 || data == null) throw _profileUnavailable;
+    return (
+      deadline: data['deadline'] as int,
+      now: data['now'] as int,
+      pending: data['pending'] as bool,
+    );
+  }
+
+  Future<void> restoreAccount(String token) async {
+    final response = await _request(
+      'POST',
+      '/api/v1/me/withdrawal/restore',
+      token,
+    );
+    if (response.statusCode != 204) {
+      throw const AuthFailure('다시 로그인한 뒤 시도해 주세요.');
+    }
+  }
+
+  Future<void> requestWithdrawal(String token, int deadlineMinute) async {
+    final response = await _request(
+      'POST',
+      '/api/v1/me/withdrawal?deadlineMinute=$deadlineMinute',
+      token,
+    );
     if (response.statusCode != 204) {
       throw const AuthFailure('탈퇴 요청을 완료하지 못했어요. 다시 시도해 주세요.');
     }

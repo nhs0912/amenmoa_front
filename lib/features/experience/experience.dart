@@ -3923,31 +3923,6 @@ class _SettingsPageState extends State<_SettingsPage> {
   Future<void> _confirmWithdrawal() async {
     final withdraw = widget.onRequestWithdrawal;
     if (_signingOut || _requestingWithdrawal || withdraw == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const UiText('회원 탈퇴'),
-        content: const UiText(
-          '탈퇴를 요청하면 바로 로그아웃돼요. 계정과 데이터는 7일 동안 보관되며, 이후 영구 삭제돼요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const UiText('취소'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const UiText('탈퇴 요청'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || confirmed != true || _signingOut || _requestingWithdrawal) {
-      return;
-    }
     setState(() => _requestingWithdrawal = true);
     try {
       await withdraw();

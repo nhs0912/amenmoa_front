@@ -12,6 +12,7 @@ import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
 import '../data/supabase_email_auth_repository.dart';
 import 'social_buttons.dart';
+import 'withdrawal.dart';
 import '../../prayer_feed/profile_photo.dart';
 import 'email_auth_route.dart';
 import 'social_contact_email.dart';
@@ -58,6 +59,7 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   AppSession? _session;
   ApiPrayerTopicRepository? _feedRepository;
   String? _error;
+  String? _pendingUser;
   SocialAuthFailure? _startupSocialFailure;
   Timer? _expiryTimer;
   StreamSubscription<AppSession?>? _sessionSubscription;
@@ -71,6 +73,16 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.sessionRepository case final SupabaseEmailAuthRepository repo) {
+      repo.onWithdrawalPending = (id) {
+        if (!mounted || _signingOut) return;
+        _showSignedOut(null);
+        setState(() {
+          _pendingUser = id;
+          _loading = false;
+        });
+      };
+    }
     _feedRepository = createPrayerFeedRepository(
       widget.sessionRepository,
       isSignedIn: () => _session != null && !_signingOut,
@@ -115,6 +127,9 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (widget.sessionRepository case final SupabaseEmailAuthRepository repo) {
+      repo.onWithdrawalPending = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _expiryTimer?.cancel();
     _feedRepository?.dispose();
@@ -475,9 +490,13 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
     setState(() => _signingOut = true);
     _sessionVersion++;
     try {
-      await repository.requestWithdrawal(session.userId);
+      final status = await repository.withdrawalStatus(session.userId);
+      if (!mounted || status.pending) return;
+      final deadline = await confirmWithdrawal(context, status.now);
+      if (deadline == null || !mounted) return;
+      await repository.requestWithdrawal(session.userId, deadline);
       try {
-        await repository.signOut();
+        await repository.signOutEverywhere();
       } finally {
         if (mounted) {
           _showSignedOut('탈퇴를 요청했어요. 요청 후 7일이 지나면 계정과 데이터가 삭제됩니다.');
@@ -546,6 +565,33 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_loading) finishWebStartup();
       });
+    }
+    final pending = _pendingUser;
+    if (pending != null &&
+        widget.sessionRepository is SupabaseEmailAuthRepository) {
+      final repo = widget.sessionRepository as SupabaseEmailAuthRepository;
+      return WithdrawalRecovery(
+        key: ValueKey(pending),
+        repository: repo,
+        userId: pending,
+        onRestored: () async {
+          if (!mounted) return;
+          setState(() => _pendingUser = null);
+          await _restore();
+        },
+        onExit: () async {
+          try {
+            await repo.signOut();
+          } finally {
+            if (mounted) {
+              setState(() {
+                _pendingUser = null;
+                _error = null;
+              });
+            }
+          }
+        },
+      );
     }
     if (widget.sessionRepository case final PasswordResetRepository reset
         when reset.hasPasswordResetLink) {

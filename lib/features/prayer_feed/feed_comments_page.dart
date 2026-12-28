@@ -344,6 +344,12 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
   }
 
   Widget _comment(FeedComment comment, {bool isReply = false}) {
+    if (comment.authorId == null && comment.body == '탈퇴한 회원입니다') {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(isReply ? 48 : 16, 16, 16, 16),
+        child: const UiText('탈퇴한 회원입니다'),
+      );
+    }
     final name = widget.nameDisplay.format(comment.author, comment.authorName);
     final id = comment.authorId;
     final isAuthor = widget.topic.authorId == null

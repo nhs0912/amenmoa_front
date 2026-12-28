@@ -184,6 +184,30 @@ class SupabaseEmailAuthRepository
     return refreshLinkedIdentities();
   }
 
+  void Function(String userId)? onWithdrawalPending;
+
+  Future<({int deadline, int now, bool pending})> withdrawalStatus(
+    String userId,
+  ) async {
+    try {
+      final session = await _nicknameSession(_logoutGeneration);
+      if (session.user.id != userId) {
+        throw const AuthFailure('다시 로그인한 뒤 시도해 주세요.');
+      }
+      return await nicknameApi!.withdrawalStatus(session.accessToken);
+    } catch (_) {
+      throw const AuthFailure('탈퇴 일정을 확인하지 못했어요. 다시 시도해 주세요.');
+    }
+  }
+
+  Future<void> restoreAccount(String userId) async {
+    final session = await _nicknameSession(_logoutGeneration);
+    if (session.user.id != userId) {
+      throw const AuthFailure('다시 로그인한 뒤 시도해 주세요.');
+    }
+    await nicknameApi!.restoreAccount(session.accessToken);
+  }
+
   bool get supportsWithdrawal => nicknameApi != null;
 
   ({String userId, String? email})? _serverContactEmail;
@@ -278,7 +302,7 @@ class SupabaseEmailAuthRepository
     }
   }
 
-  Future<void> requestWithdrawal(String userId) async {
+  Future<void> requestWithdrawal(String userId, int deadlineMinute) async {
     final generation = _logoutGeneration;
     final api = nicknameApi;
     if (api == null) {
@@ -289,7 +313,7 @@ class SupabaseEmailAuthRepository
       if (session.user.id != userId) {
         throw const AuthFailure('로그인 상태가 바뀌었어요. 다시 로그인해 주세요.');
       }
-      await api.requestWithdrawal(session.accessToken);
+      await api.requestWithdrawal(session.accessToken, deadlineMinute);
       _requireCurrentGeneration(generation);
     } catch (error) {
       throw _failureFor(error);
@@ -575,7 +599,13 @@ class SupabaseEmailAuthRepository
       }
     } on WithdrawalPendingFailure {
       _requireCurrentGeneration(generation);
-      await _clearLocalSession();
+      _allowSessionEvents = false;
+      final pending = onWithdrawalPending;
+      if (pending != null) {
+        pending(user.id);
+      } else {
+        await _clearLocalSession();
+      }
       rethrow;
     }
     _requireCurrentGeneration(generation);
