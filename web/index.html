@@ -28,6 +28,10 @@
       try {
         sessionStorage.setItem('amenmoa.discovery', intent);
         history.replaceState(history.state, '', location.pathname + location.search);
+        if (intent.startsWith('invite=')) {
+          fetch('/api/v1/discovery/event', {method:'POST', credentials:'omit',
+            referrerPolicy:'no-referrer', keepalive:true, body:'invite_opened'}).catch(() => {});
+        }
       } catch (_) {}
     })();
   </script>

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../prayer_feed/world_prayers.dart';
 import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
+import '../../../app/discovery.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../app/web_app_features.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
@@ -161,6 +162,11 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       _loading = false;
       _error = error ?? socialError ?? _error;
     });
+    if (_session == null &&
+        error == null &&
+        const bool.fromEnvironment('DISCOVERY_ENABLED')) {
+      unawaited(recordGuestVisit());
+    }
     _scheduleSessionCheck();
     _syncAccountPreferences(_session);
     if (_session case final restored?) {

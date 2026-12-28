@@ -13,3 +13,7 @@ Future<bool> shareLink(String url, String channel) async {
     return false;
   }
 }
+
+Future<void> recordGuestVisit() async {}
+String? pendingGrowthVisit() => null;
+void clearGrowthVisit() {}

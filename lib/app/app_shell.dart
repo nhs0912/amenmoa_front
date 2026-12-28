@@ -119,6 +119,19 @@ class _AppShellState extends State<AppShell> {
             (urgent || selected == 0),
       );
     }
+    if (widget.userId != null &&
+        feed is ApiPrayerTopicRepository &&
+        const bool.fromEnvironment('DISCOVERY_ENABLED')) {
+      final visitor = pendingGrowthVisit();
+      if (visitor != null) {
+        unawaited(
+          feed
+              .recordConversion(visitor)
+              .then((_) => clearGrowthVisit())
+              .catchError((Object _) {}),
+        );
+      }
+    }
     final intent =
         widget.userId != null && const bool.fromEnvironment('DISCOVERY_ENABLED')
         ? discoveryIntent()

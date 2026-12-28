@@ -2459,11 +2459,10 @@ class _TopicCard extends StatelessWidget {
                         readers,
                         bookmarkAction,
                         if (topic.visibility != FeedVisibility.group &&
-                            (topic.shareToken != null ||
-                                (topic.mine &&
-                                    repository is ApiPrayerTopicRepository)))
+                            topic.mine &&
+                            repository is ApiPrayerTopicRepository)
                           IconButton(
-                            tooltip: '공유하기',
+                            tooltip: AppCopy.text(context, '공유하기'),
                             icon: const Icon(Icons.share_outlined, size: 20),
                             onPressed: () =>
                                 _sharePrayer(context, topic, repository),
@@ -2686,51 +2685,54 @@ Future<void> _sharePrayer(
   FeedTopic topic,
   PrayerFeedRepository repository,
 ) async {
-  final api = repository is ApiPrayerTopicRepository ? repository : null;
-  final messenger = ScaffoldMessenger.of(context);
-  var token = topic.shareToken;
-  if (token == null) {
-    if (!topic.mine || api == null) return;
-    final enable = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('외부 공유 관리'),
-        content: const Text(
-          '링크를 가진 누구나 7일 동안 로그인 없이 제목과 본문을 읽고 기도할 수 있어요. '
-          '개인정보와 다른 사람의 동의를 확인해 주세요. 기존 링크는 오늘부터 7일로 연장돼요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('기존 링크 해제'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('7일 공개 허용'),
-          ),
-        ],
-      ),
-    );
-    if (enable == null || !context.mounted) return;
-    try {
-      token = await api.externalShare(topic.id, enable);
-    } on PrayerTopicFailure {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('공유 설정을 변경하지 못했어요.')),
-      );
-      return;
-    }
-    if (!context.mounted) return;
-    if (token == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('외부 공유 링크를 해제했어요.')));
-      return;
-    }
+  if (!topic.mine ||
+      topic.visibility == FeedVisibility.group ||
+      repository is! ApiPrayerTopicRepository) {
+    return;
   }
-  final origin = api?.baseUri ?? Uri.parse('https://www.amenmoa.com');
+  final messenger = ScaffoldMessenger.of(context);
+  final enable = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      scrollable: true,
+      title: const UiText('외부 공유 관리'),
+      content: const UiText(
+        '링크를 가진 누구나 24시간 동안 로그인 없이 제목과 본문을 볼 수 있어요. 개인정보와 당사자의 동의를 확인해 주세요. 새 링크를 만들면 이전 링크는 만료돼요.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: const UiText('취소'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(dialog, false),
+          child: const UiText('기존 링크 해제'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialog, true),
+          child: const UiText('24시간 공유 허용'),
+        ),
+      ],
+    ),
+  );
+  if (enable == null || !context.mounted) return;
+  final String? token;
+  try {
+    token = await repository.externalShare(topic.id, enable);
+  } on PrayerTopicFailure {
+    if (context.mounted) {
+      messenger.showSnackBar(
+        const SnackBar(content: UiText('공유 설정을 변경하지 못했어요.')),
+      );
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  if (token == null) {
+    messenger.showSnackBar(const SnackBar(content: UiText('외부 공유 링크를 해제했어요.')));
+    return;
+  }
+  final origin = repository.baseUri;
   final url = origin.resolve('/api/v1/pray/$token').toString();
   await showModalBottomSheet<void>(
     context: context,
@@ -2740,11 +2742,11 @@ Future<void> _sharePrayer(
         children: [
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Text('링크를 받은 누구나 기도제목과 본문을 읽고 로그인 없이 기도할 수 있어요.'),
+            child: UiText('링크를 받은 누구나 기도제목과 본문을 읽고 로그인 없이 기도할 수 있어요.'),
           ),
           ListTile(
             leading: const Icon(Icons.share_outlined),
-            title: const Text('다른 앱으로 공유'),
+            title: const UiText('다른 앱으로 공유'),
             onTap: () async {
               final shared = await shareLink(url, 'share');
               if (!sheet.mounted) return;
@@ -2753,7 +2755,7 @@ Future<void> _sharePrayer(
               } else {
                 messenger.showSnackBar(
                   const SnackBar(
-                    content: Text('공유가 완료되지 않았어요. 링크 복사를 이용해 주세요.'),
+                    content: UiText('공유가 완료되지 않았어요. 링크 복사를 이용해 주세요.'),
                   ),
                 );
                 Navigator.pop(sheet);
@@ -2762,13 +2764,13 @@ Future<void> _sharePrayer(
           ),
           ListTile(
             leading: const Icon(Icons.copy),
-            title: const Text('링크 복사'),
+            title: const UiText('링크 복사'),
             onTap: () async {
               await Clipboard.setData(ClipboardData(text: url));
               if (!sheet.mounted) return;
               Navigator.pop(sheet);
               messenger.showSnackBar(
-                const SnackBar(content: Text('기도 링크를 복사했어요.')),
+                const SnackBar(content: UiText('기도 링크를 복사했어요.')),
               );
             },
           ),

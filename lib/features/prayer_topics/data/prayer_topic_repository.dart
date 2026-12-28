@@ -1075,6 +1075,14 @@ class ApiPrayerTopicRepository
     );
   }
 
+  Future<void> recordConversion(String visitor) async {
+    await _request(
+      'POST',
+      'v1/discovery/conversion',
+      body: {'visitor': visitor},
+    );
+  }
+
   Future<String> createRoomLink(String room) async {
     final data = await _request(
       'POST',

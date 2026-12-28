@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:qr_flutter/qr_flutter.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../app/discovery.dart';
@@ -156,20 +158,42 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Text(room.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 12),
+                QrImageView(
+                  data: url,
+                  size: 208,
+                  padding: const EdgeInsets.all(20),
+                  backgroundColor: Colors.white,
+                  semanticsLabel: AppCopy.text(context, '기도방 초대 링크'),
+                ),
+                const SizedBox(height: 12),
                 const UiText('공유 메뉴에서 카카오톡을 선택하거나 링크를 복사해 보내세요.'),
-                SelectableText(url),
-                FilledButton(
+                const SizedBox(height: 12),
+                FilledButton.icon(
                   onPressed: () => send('share'),
-                  child: const UiText('공유 · 카카오톡'),
+                  icon: const Icon(Icons.share_outlined),
+                  label: const UiText('공유 · 카카오톡'),
                 ),
-                TextButton(
-                  onPressed: () => send('whatsapp'),
-                  child: const Text('WhatsApp'),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: () => send('whatsapp'),
+                      child: const Text('WhatsApp'),
+                    ),
+                    TextButton(
+                      onPressed: () => send('line'),
+                      child: const Text('LINE'),
+                    ),
+                  ],
                 ),
-                TextButton(
+                TextButton.icon(
                   onPressed: () => send('copy'),
-                  child: const UiText('초대 링크 복사'),
+                  icon: const Icon(Icons.copy_outlined),
+                  label: const UiText('초대 링크 복사'),
                 ),
+                SelectableText(url, style: Theme.of(ctx).textTheme.bodySmall),
               ],
             ),
             actions: [
