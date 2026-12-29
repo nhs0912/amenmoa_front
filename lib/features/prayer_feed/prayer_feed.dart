@@ -60,6 +60,7 @@ class FeedTopic {
       guestSeconds = json['guestSeconds'] as int? ?? 0,
       readerCount = json['readerCount'] as int? ?? 0,
       canDelete = json['canDelete'] as bool? ?? json['mine'] as bool,
+      reported = json['reported'] as bool? ?? false,
       title = json['title'] as String,
       body = json['body'] as String,
       visibility = FeedVisibility.values.firstWhere(
@@ -97,6 +98,7 @@ class FeedTopic {
        authorFollowed = authorFollowed ?? topic.authorFollowed,
        mine = topic.mine,
        canDelete = topic.canDelete,
+       reported = topic.reported,
        title = topic.title,
        body = topic.body,
        visibility = topic.visibility,
@@ -110,6 +112,7 @@ class FeedTopic {
        commentsEnabled = topic.commentsEnabled,
        repostedBy = topic.repostedBy;
 
+  final bool reported;
   final String id, author, title, body;
   final String? authorId, authorName, authorAvatarVersion;
   final bool authorFollowed, hideLikeCount, hideShareCount, commentsEnabled;

@@ -1,4 +1,23 @@
 const englishCopy = <String, String>{
+  "사용자 차단": "Block user",
+  "서로의 글과 프로필이 숨겨지고 팔로우가 해제돼요. 설정에서 차단을 해제할 수 있어요.": "Your posts and profiles will be hidden from each other. You’ll unfollow each other. You can unblock in Settings.",
+  "기도문 숨기기": "Hide prayer",
+  "내 피드에서만 숨겨요. 설정에서 다시 표시할 수 있어요.":
+      "Hide this prayer from your feed. You can show it again in Settings.",
+  "기도문 신고": "Report prayer",
+  "이 기도문을 신고할까요? 같은 계정의 신고는 한 번만 반영돼요.":
+      "Report this prayer? Only one report per account counts.",
+  "신고가 접수됐어요.": "Report received.",
+  "처리하지 못했어요. 다시 시도해 주세요.": "Please try again.",
+  "차단 및 숨기기": "Blocked users and hidden prayers",
+  "차단한 사용자": "Blocked users",
+  "숨긴 기도문": "Hidden prayers",
+  "차단한 사용자가 없어요.": "No blocked users.",
+  "숨긴 기도문이 없어요.": "No hidden prayers.",
+  "차단 해제": "Unblock",
+  "다시 표시": "Show again",
+  "신고 처리된 기도문입니다": "This prayer was hidden after reports.",
+  "태그할 수 없는 사용자가 있어요.": "Someone can’t be tagged.",
   "탈퇴하면 로그아웃돼요. 7일 안에 다시 로그인해 계정 살리기를 누르면 복구할 수 있어요.": "You’ll be signed out. Sign in again within 7 days and select Restore account to cancel deletion.",
   "지금 신청하면 영구 삭제되는 시각": "Permanent deletion if requested now",
   "기한이 지나면 계정과 기도 데이터는 복구할 수 없어요. 다른 사람의 글에 남긴 댓글은 탈퇴 안내로 바뀌어요. 등록된 이메일로 신청과 삭제 완료를 알려드려요.": "After the deadline, your account and prayer data cannot be recovered. Comments on other people’s posts will be replaced with a deletion notice. We’ll email your registered address when deletion is requested and completed.",

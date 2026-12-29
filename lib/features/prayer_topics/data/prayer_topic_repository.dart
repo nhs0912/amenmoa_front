@@ -273,6 +273,17 @@ class ApiPrayerTopicRepository
     ),
   );
 
+  Future<Map<String, dynamic>> safetyList() async =>
+      await _request('GET', '$_feed/safety') as Map<String, dynamic>;
+
+  Future<void> setSafety(String path, String id, {bool remove = false}) async {
+    await _request(
+      remove ? 'DELETE' : 'PUT',
+      '$_feed/$path/${Uri.encodeComponent(id)}',
+    );
+    if (path == 'blocks') _avatars.clear();
+  }
+
   static const _feed = 'v1/prayer-feed';
 
   @override

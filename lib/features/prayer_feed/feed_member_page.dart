@@ -5,6 +5,7 @@ import '../../shared/widgets/prayer_text_scale.dart';
 import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
+import 'member_safety.dart';
 import 'feed_presentation.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
@@ -233,6 +234,21 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                     ),
                 ],
               ),
+            if (widget.repository case final ApiPrayerTopicRepository api
+                when !member.mine)
+              TextButton.icon(
+                icon: const Icon(Icons.block, size: 18),
+                label: const UiText('사용자 차단'),
+                onPressed: () async {
+                  final done = await confirmSafety(
+                    context,
+                    api,
+                    SafetyAction.block,
+                    member.id,
+                  );
+                  if (done && context.mounted) Navigator.of(context).maybePop();
+                },
+              ),
             if (!member.mine)
               FeedFollowButton(
                 following: member.followed,
@@ -292,7 +308,20 @@ class _ConnectionsPageState extends State<_ConnectionsPage> {
   @override
   void initState() {
     super.initState();
+    safetyRevision.addListener(_refreshSafety);
     _load();
+  }
+
+  void _refreshSafety() {
+    _items.clear();
+    _cursor = null;
+    _load();
+  }
+
+  @override
+  void dispose() {
+    safetyRevision.removeListener(_refreshSafety);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -736,234 +765,247 @@ class _MemberTopicsState extends State<_MemberTopics> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final post in _posts)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x08163F34),
-                      blurRadius: 14,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
+            if (post.reported)
+              const Card(
+                child: ListTile(
+                  leading: Icon(Icons.flag_outlined),
+                  title: UiText('신고 처리된 기도문입니다'),
                 ),
-                child: Material(
-                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
-                  shape: RoundedRectangleBorder(
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: widget.store == null
-                        ? null
-                        : () => _openTopic(widget.store!, post),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPadding,
-                        verticalPadding,
-                        horizontalPadding,
-                        verticalPadding,
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x08163F34),
+                        blurRadius: 14,
+                        offset: Offset(0, 3),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 4,
-                            runSpacing: 2,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _contextIcon(post),
-                                    size: 13.5,
-                                    color: post.groupName != null
-                                        ? const Color(0xFF285746)
-                                        : const Color(0xFF6B7D73),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      post.groupName ??
-                                          AppCopy.text(
-                                            context,
-                                            post.visibility.label,
-                                          ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: post.groupName != null
-                                            ? const Color(0xFF285746)
-                                            : const Color(0xFF64766C),
-                                        fontSize: 12.5,
-                                        fontWeight: post.groupName != null
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        height: 1.25,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const Text(
-                                '·',
-                                style: TextStyle(
-                                  color: Color(0xFF98A79F),
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              FeedTimestamp(
-                                post.createdAt,
-                                key: ValueKey(post.id),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  post.title,
-                                  style: const TextStyle(
-                                    fontSize: 18.5,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.42,
-                                    letterSpacing: -0.35,
-                                  ),
-                                ),
-                              ),
-                              if (widget.store != null)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 4, left: 8),
-                                  child: Icon(
-                                    Icons.chevron_right,
-                                    size: 20,
-                                    color: Color(0xFF95A59C),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          if (post.body.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              post.body,
-                              maxLines: largeText ? 5 : 4,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 15.5,
-                                height: 1.68,
-                                letterSpacing: -0.1,
-                              ),
-                            ),
-                          ],
-                          if (post.tags.isNotEmpty) ...[
-                            const SizedBox(height: 12),
+                    ],
+                  ),
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.store == null
+                          ? null
+                          : () => _openTopic(widget.store!, post),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPadding,
+                          verticalPadding,
+                          horizontalPadding,
+                          verticalPadding,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
+                              spacing: 4,
+                              runSpacing: 2,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                for (final tag in post.tags)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _contextIcon(post),
+                                      size: 13.5,
+                                      color: post.groupName != null
+                                          ? const Color(0xFF285746)
+                                          : const Color(0xFF6B7D73),
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF2F6EE),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      feedTagLabel(tag),
-                                      style: const TextStyle(
-                                        color: Color(0xFF2D5B4B),
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.25,
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        post.groupName ??
+                                            AppCopy.text(
+                                              context,
+                                              post.visibility.label,
+                                            ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: post.groupName != null
+                                              ? const Color(0xFF285746)
+                                              : const Color(0xFF64766C),
+                                          fontSize: 12.5,
+                                          fontWeight: post.groupName != null
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          height: 1.25,
+                                        ),
                                       ),
+                                    ),
+                                  ],
+                                ),
+                                const Text(
+                                  '·',
+                                  style: TextStyle(
+                                    color: Color(0xFF98A79F),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                FeedTimestamp(
+                                  post.createdAt,
+                                  key: ValueKey(post.id),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    post.title,
+                                    style: const TextStyle(
+                                      fontSize: 18.5,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.42,
+                                      letterSpacing: -0.35,
+                                    ),
+                                  ),
+                                ),
+                                if (widget.store != null)
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 4, left: 8),
+                                    child: Icon(
+                                      Icons.chevron_right,
+                                      size: 20,
+                                      color: Color(0xFF95A59C),
                                     ),
                                   ),
                               ],
                             ),
-                          ],
-                          if (post.interactions.prayerParticipantCount +
-                                      post.guestCount >
-                                  0 ||
-                              widget.store != null) ...[
-                            const SizedBox(height: 12),
-                            const Divider(height: 1),
-                            const SizedBox(height: 10),
-                          ],
-                          if (post.interactions.prayerParticipantCount +
-                                  post.guestCount >
-                              0)
-                            PrayerCountRow(
-                              seconds:
-                                  post.interactions.prayerSeconds +
-                                  post.guestSeconds,
-                              count:
-                                  post.interactions.prayerParticipantCount +
-                                  post.guestCount,
-                              onTap: () => openPage(
-                                context,
-                                PrayerParticipantsPage(
-                                  topic: post,
-                                  repository: widget.repository,
-                                  store: widget.store,
-                                  nameDisplay:
-                                      widget.store?.feedNameDisplay ??
-                                      FeedNameDisplay.userName,
+                            if (post.body.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                post.body,
+                                maxLines: largeText ? 5 : 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  height: 1.68,
+                                  letterSpacing: -0.1,
                                 ),
                               ),
-                            ),
-                          if (widget.store case final store?)
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.tonalIcon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFFEAF2E5),
-                                  foregroundColor: forest,
-                                  minimumSize: const Size(double.infinity, 46),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 11,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(13),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                onPressed: () => openTopicPrayer(
+                            ],
+                            if (post.tags.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final tag in post.tags)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF2F6EE),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        feedTagLabel(tag),
+                                        style: const TextStyle(
+                                          color: Color(0xFF2D5B4B),
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          height: 1.25,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                            if (post.interactions.prayerParticipantCount +
+                                        post.guestCount >
+                                    0 ||
+                                widget.store != null) ...[
+                              const SizedBox(height: 12),
+                              const Divider(height: 1),
+                              const SizedBox(height: 10),
+                            ],
+                            if (post.interactions.prayerParticipantCount +
+                                    post.guestCount >
+                                0)
+                              PrayerCountRow(
+                                seconds:
+                                    post.interactions.prayerSeconds +
+                                    post.guestSeconds,
+                                count:
+                                    post.interactions.prayerParticipantCount +
+                                    post.guestCount,
+                                onTap: () => openPage(
                                   context,
-                                  store,
-                                  post,
-                                  repository: widget.repository,
-                                  onPublished: (_) => _load(refresh: true),
+                                  PrayerParticipantsPage(
+                                    topic: post,
+                                    repository: widget.repository,
+                                    store: widget.store,
+                                    nameDisplay:
+                                        widget.store?.feedNameDisplay ??
+                                        FeedNameDisplay.userName,
+                                  ),
                                 ),
-                                icon: const Icon(
-                                  Icons.volunteer_activism_outlined,
-                                  size: 18,
-                                ),
-                                label: const UiText('이 제목으로 기도하기'),
                               ),
-                            ),
-                        ],
+                            if (widget.store case final store?)
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEAF2E5),
+                                    foregroundColor: forest,
+                                    minimumSize: const Size(
+                                      double.infinity,
+                                      46,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 11,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(13),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  onPressed: () => openTopicPrayer(
+                                    context,
+                                    store,
+                                    post,
+                                    repository: widget.repository,
+                                    onPublished: (_) => _load(refresh: true),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.volunteer_activism_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const UiText('이 제목으로 기도하기'),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
           if (_loading)
             const LinearProgressIndicator()
           else if (_error case final error?) ...[

@@ -1,3 +1,5 @@
+import 'member_safety.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -28,12 +30,22 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
   final _updating = <String>{};
 
   @override
+  void initState() {
+    super.initState();
+    safetyRevision.addListener(_refreshSearch);
+  }
+
+  String _lastQuery = '';
+  void _refreshSearch() => _query(_lastQuery);
+  @override
   void dispose() {
+    safetyRevision.removeListener(_refreshSearch);
     _debounce?.cancel();
     super.dispose();
   }
 
   void _query(String value) {
+    _lastQuery = value;
     final query = value.trim();
     final generation = ++_generation;
     _debounce?.cancel();

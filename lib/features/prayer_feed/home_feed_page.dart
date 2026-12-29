@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'member_safety.dart';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import 'world_prayers.dart';
@@ -86,6 +88,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   @override
   void initState() {
     super.initState();
+    safetyRevision.addListener(_safetyChanged);
     WidgetsBinding.instance.addObserver(this);
     _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
     unawaited(_load());
@@ -94,6 +97,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
 
   @override
   void dispose() {
+    safetyRevision.removeListener(_safetyChanged);
     WidgetsBinding.instance.removeObserver(this);
     _clock.cancel();
     super.dispose();
@@ -117,6 +121,14 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       ),
     ),
   );
+
+  void _safetyChanged() {
+    setState(() {
+      _topics = [];
+      _recommendations = [];
+    });
+    unawaited(_refresh());
+  }
 
   Future<void> _refresh() async {
     await Future.wait([
@@ -317,6 +329,17 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       ? '기도바구니에서 빼기'
                       : '기도바구니에 담기',
                 ),
+                if (!topic.mine &&
+                    widget.repository is ApiPrayerTopicRepository) ...[
+                  item(
+                    _TopicMenuAction.hide,
+                    Icons.visibility_off_outlined,
+                    '기도문 숨기기',
+                  ),
+                  item(_TopicMenuAction.report, Icons.flag_outlined, '기도문 신고'),
+                  if (topic.authorId != null)
+                    item(_TopicMenuAction.block, Icons.block, '사용자 차단'),
+                ],
                 if (topic.mine) ...[
                   const Divider(height: 12),
                   item(
@@ -358,6 +381,32 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     ({FeedVisibility visibility, String? groupId, List<String>? recipientIds})?
     audience;
     switch (action) {
+      case _TopicMenuAction.hide:
+      case _TopicMenuAction.block:
+      case _TopicMenuAction.report:
+        final choice = switch (action) {
+          _TopicMenuAction.block => SafetyAction.block,
+          _TopicMenuAction.hide => SafetyAction.hide,
+          _ => SafetyAction.report,
+        };
+        final done = await confirmSafety(
+          context,
+          widget.repository! as ApiPrayerTopicRepository,
+          choice,
+          choice == SafetyAction.block ? topic.authorId! : topic.id,
+        );
+        if (done && mounted && choice != SafetyAction.report) {
+          widget.store.prayerBasket.removeWhere(
+            (id, entry) =>
+                id == topic.id ||
+                (choice == SafetyAction.block && entry.author == topic.author),
+          );
+          await widget.store.save();
+          if (mounted && widget.topicId != null) {
+            Navigator.of(context).maybePop();
+          }
+        }
+        return;
       case _TopicMenuAction.basket:
         if (widget.store.prayerBasket.remove(topic.id) == null) {
           widget.store.prayerBasket[topic.id] = (
@@ -1116,7 +1165,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 ],
               ),
             ),
-            if (isDetail && topics.isNotEmpty && widget.answerId != null)
+            if (isDetail &&
+                topics.isNotEmpty &&
+                !topics.first.reported &&
+                widget.answerId != null)
               answerSection(topics.first, gutter),
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -1124,6 +1176,14 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 itemCount: topics.length,
                 itemBuilder: (context, index) {
                   final topic = topics[index];
+                  if (topic.reported) {
+                    return const Card(
+                      child: ListTile(
+                        leading: Icon(Icons.flag_outlined),
+                        title: UiText('신고 처리된 기도문입니다'),
+                      ),
+                    );
+                  }
                   final authorId = topic.authorId;
                   final interactions = topic.interactions;
                   final disabled =
@@ -1198,7 +1258,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 },
               ),
             ),
-            if (isDetail && topics.isNotEmpty && widget.answerId == null)
+            if (isDetail &&
+                topics.isNotEmpty &&
+                !topics.first.reported &&
+                widget.answerId == null)
               answerSection(topics.first, gutter),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
@@ -1825,6 +1888,9 @@ class _PrayerSummary extends StatelessWidget {
 }
 
 enum _TopicMenuAction {
+  block,
+  hide,
+  report,
   basket,
   save,
   likes,

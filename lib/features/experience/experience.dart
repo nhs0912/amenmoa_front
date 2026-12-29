@@ -12,6 +12,7 @@ import 'feedback_button.dart';
 import '../prayer_feed/world_prayers.dart';
 import '../auth/domain/session_repository.dart';
 import '../auth/presentation/device_page.dart';
+import '../prayer_feed/member_safety.dart';
 import '../../app/localization/app_language.dart';
 import '../../app/app_version_setting.dart';
 import '../../app/theme/app_theme.dart';
@@ -3966,6 +3967,18 @@ class _SettingsPageState extends State<_SettingsPage> {
               _SettingsSection(
                 title: '로그인 및 보안',
                 children: [
+                  if (widget.notificationRepository case final safetyApi?)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.block),
+                      title: const UiText('차단 및 숨기기'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => MemberSafetyPage(api: safetyApi),
+                        ),
+                      ),
+                    ),
                   if (widget.notificationRepository case final api?
                       when widget.onSignOut != null &&
                           widget.onAllDevices != null)

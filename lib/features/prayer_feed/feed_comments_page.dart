@@ -1,3 +1,5 @@
+import 'member_safety.dart';
+
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
@@ -67,16 +69,25 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
   @override
   void initState() {
     super.initState();
+    safetyRevision.addListener(_refreshSafety);
     _body.addListener(_onDraftChanged);
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    safetyRevision.removeListener(_refreshSafety);
     _body.removeListener(_onDraftChanged);
     _body.dispose();
     _bodyFocus.dispose();
     super.dispose();
+  }
+
+  void _refreshSafety() {
+    _comments = [];
+    _replyTo = null;
+    _before = null;
+    unawaited(_load());
   }
 
   void _onDraftChanged() {
@@ -93,6 +104,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
       error is PrayerTopicFailure ? error.message : fallback;
 
   Future<void> _load({bool more = false}) async {
+    final revision = safetyRevision.value;
     setState(() {
       _loading = true;
       _loadError = null;
@@ -103,7 +115,7 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
         answerId: widget.answer?.id,
         before: more ? _before : null,
       );
-      if (!mounted) return;
+      if (!mounted || revision != safetyRevision.value) return;
       final nextComments = more ? [..._comments, ...page.items] : page.items;
       final highlightedId = widget.highlightedCommentId;
       if (highlightedId != null) {
@@ -119,11 +131,13 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
         _before = page.nextBefore;
       });
     } on Object catch (error) {
-      if (mounted) {
+      if (mounted && revision == safetyRevision.value) {
         setState(() => _loadError = _message(error, '댓글을 불러오지 못했어요.'));
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && revision == safetyRevision.value) {
+        setState(() => _loading = false);
+      }
     }
   }
 
