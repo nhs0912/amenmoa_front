@@ -7,6 +7,7 @@ import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/discovery.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../app/theme/theme_toggle_button.dart';
 import '../../../app/web_app_features.dart';
 import '../../prayer_topics/data/prayer_topic_repository.dart';
 import '../data/auth_bootstrap.dart';
@@ -820,9 +821,14 @@ class LoginScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: AppLanguagePicker(compact: true),
+                const Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    AppLanguagePicker(compact: true),
+                    ThemeToggleButton(),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 DecoratedBox(

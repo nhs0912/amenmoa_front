@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/localization/app_language.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../app/theme/theme_toggle_button.dart';
 import '../../../app/web_app_features.dart' show offerSignupPassword;
 import '../../../shared/widgets/content_frame.dart';
 import '../domain/email_availability.dart';
@@ -1386,7 +1387,10 @@ class _AuthPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final gutter = pageGutter(MediaQuery.sizeOf(context).width, wide: 24);
     return Scaffold(
-      appBar: AppBar(title: const UiText('아멘모아')),
+      appBar: AppBar(
+        title: const UiText('아멘모아'),
+        actions: const [ThemeToggleButton()],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

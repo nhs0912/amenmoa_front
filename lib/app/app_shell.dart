@@ -9,7 +9,7 @@ import 'browser_history.dart';
 import 'discovery.dart';
 import '../features/prayer_feed/prayer_rooms.dart';
 import 'web_app_features.dart';
-import 'theme/app_theme.dart';
+import 'theme/theme_toggle_button.dart';
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/auth/presentation/device_page.dart';
 import '../features/experience/experience.dart';
@@ -531,7 +531,6 @@ class _AppShellState extends State<AppShell> {
       ),
     };
 
-    final darkMode = Theme.of(context).brightness == Brightness.dark;
     final header = SizedBox(
       height: kToolbarHeight,
       child: SafeArea(
@@ -589,15 +588,7 @@ class _AppShellState extends State<AppShell> {
                   }
                 },
               ),
-            IconButton(
-              tooltip: AppCopy.text(
-                context,
-                darkMode ? '라이트 모드로 전환' : '다크 모드로 전환',
-              ),
-              icon: Icon(darkMode ? Icons.light_mode : Icons.dark_mode),
-              onPressed: () =>
-                  AppTheme.select(darkMode ? ThemeMode.light : ThemeMode.dark),
-            ),
+            const ThemeToggleButton(),
             IconButton(
               tooltip: AppCopy.text(context, '알림'),
               onPressed: _openNotifications,
