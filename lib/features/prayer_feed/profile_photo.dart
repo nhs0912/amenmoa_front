@@ -51,58 +51,358 @@ Future<Uint8List?> pickProfilePhoto() async {
 Future<void> showProfilePhoto(
   BuildContext context,
   PrayerFeedRepository repository,
-  FeedMember member,
-) async {
+  FeedMember member, {
+  VoidCallback? onChange,
+}) async {
   final version = member.avatarVersion;
   if (version == null) return;
-  final photo = repository.loadMemberAvatar(
-    member.id,
-    version,
-    size: AvatarSize.full,
-  );
-  await showDialog<void>(
+  await showGeneralDialog<void>(
     context: context,
-    builder: (context) => Dialog(
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: const UiText('프로필 사진'),
-              trailing: IconButton(
-                tooltip: AppCopy.text(context, '닫기'),
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
+    barrierLabel: AppCopy.text(context, '닫기'),
+    barrierColor: Colors.black,
+    barrierDismissible: true,
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    transitionBuilder: (_, animation, _, child) => FadeTransition(
+      opacity: animation,
+      child: ScaleTransition(
+        scale: animation.drive(
+          Tween(
+            begin: .96,
+            end: 1.0,
+          ).chain(CurveTween(curve: Curves.easeOutCubic)),
+        ),
+        child: child,
+      ),
+    ),
+    pageBuilder: (_, _, _) => _PhotoViewer(
+      userName: member.userName,
+      load: () => repository.loadMemberAvatar(
+        member.id,
+        version,
+        size: AvatarSize.full,
+      ),
+      onChange: member.mine ? onChange : null,
+    ),
+  );
+}
+
+class _PhotoViewer extends StatefulWidget {
+  const _PhotoViewer({
+    required this.userName,
+    required this.load,
+    this.onChange,
+  });
+  final String userName;
+  final Future<Uint8List> Function() load;
+  final VoidCallback? onChange;
+
+  @override
+  State<_PhotoViewer> createState() => _PhotoViewerState();
+}
+
+class _PhotoViewerState extends State<_PhotoViewer>
+    with SingleTickerProviderStateMixin {
+  late Future<Uint8List> _photo = widget.load();
+  final _transform = TransformationController();
+  late final AnimationController _zoom =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 200),
+      )..addListener(
+        () => _transform.value = _tween.transform(
+          Curves.easeOutCubic.transform(_zoom.value),
+        ),
+      );
+  final _tween = Matrix4Tween();
+  Offset _tap = Offset.zero;
+  double? _drag;
+  bool get _zoomed => _transform.value.getMaxScaleOnAxis() > 1.01;
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    _transform.dispose();
+    super.dispose();
+  }
+
+  void _toggle(Offset focus) {
+    final end = Matrix4.identity();
+    if (!_zoomed) {
+      end
+        ..translateByDouble(-focus.dx, -focus.dy, 0, 1)
+        ..scaleByDouble(2, 2, 1, 1);
+    }
+    _zoom.stop();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _transform.value = end;
+      return;
+    }
+    _tween
+      ..begin = _transform.value
+      ..end = end;
+    _zoom.forward(from: 0);
+  }
+
+  Widget _retry() => Center(
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const UiText('사진을 읽지 못했어요.', style: TextStyle(color: Colors.white70)),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            onPressed: () => setState(() {
+              _zoom.stop();
+              _transform.value = Matrix4.identity();
+              _photo = widget.load();
+            }),
+            icon: const Icon(Icons.refresh_rounded),
+            label: const UiText('다시 시도'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _header(Uint8List? bytes) => Row(
+    children: [
+      if (bytes != null) ...[
+        Container(
+          width: 40,
+          height: 40,
+          padding: const EdgeInsets.all(2),
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: SweepGradient(
+              colors: [Color(0xFF58E2BE), Color(0xFFFADE91), Color(0xFF58E2BE)],
+            ),
+          ),
+          child: CircleAvatar(
+            backgroundColor: const Color(0xFF111817),
+            child: ClipOval(
+              child: Image.memory(
+                bytes,
+                width: 32,
+                height: 32,
+                fit: BoxFit.cover,
+                cacheWidth: 96,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => const Icon(Icons.person_outline),
               ),
             ),
-            Flexible(
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: FutureBuilder<Uint8List>(
-                  future: photo,
-                  builder: (context, snapshot) {
-                    const error = Center(child: UiText('사진을 읽지 못했어요.'));
-                    if (snapshot.hasError) return error;
-                    final bytes = snapshot.data;
-                    if (bytes == null) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    return InteractiveViewer(
-                      child: Image.memory(
-                        bytes,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => error,
-                      ),
-                    );
-                  },
+          ),
+        ),
+        const SizedBox(width: 12),
+      ],
+      Expanded(
+        child: Text(
+          '@${widget.userName}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      IconButton.filled(
+        tooltip: AppCopy.text(context, '닫기'),
+        style: IconButton.styleFrom(
+          backgroundColor: Colors.white12,
+          foregroundColor: Colors.white,
+        ),
+        onPressed: () => Navigator.pop(context),
+        icon: const Icon(Icons.close_rounded),
+      ),
+    ],
+  );
+
+  Widget _image(Uint8List bytes) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onDoubleTapDown: (event) => _tap = event.localPosition,
+    onDoubleTap: () => _toggle(_tap),
+    child: InteractiveViewer(
+      transformationController: _transform,
+      onInteractionStart: (details) {
+        _zoom.stop();
+        _drag = !_zoomed && details.pointerCount == 1 ? 0 : null;
+      },
+      onInteractionUpdate: (details) {
+        if (_zoomed || details.pointerCount != 1 || details.scale != 1) {
+          _drag = null;
+        } else if (_drag != null) {
+          _drag = _drag! + details.focalPointDelta.dy;
+        }
+      },
+      onInteractionEnd: (_) {
+        if ((_drag ?? 0) > 72 && !_zoomed) Navigator.pop(context);
+        _drag = null;
+      },
+      child: Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            semanticLabel: AppCopy.text(context, '프로필 사진'),
+            errorBuilder: (_, _, _) => _retry(),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  void _change() {
+    Navigator.pop(context);
+    widget.onChange!();
+  }
+
+  Widget _controls(Size size, {bool compact = false}) => Flex(
+    direction: compact ? Axis.vertical : Axis.horizontal,
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      if (widget.onChange != null) ...[
+        if (compact)
+          IconButton.filled(
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: const Color(0xFF132822),
+            ),
+            onPressed: _change,
+            tooltip: AppCopy.text(context, '프로필 사진 변경'),
+            icon: const Icon(Icons.photo_camera_outlined),
+          )
+        else
+          Flexible(
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF132822),
+                minimumSize: const Size(156, 44),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: _change,
+              icon: const Icon(Icons.photo_camera_outlined, size: 19),
+              label: const UiText('프로필 사진 변경'),
+            ),
+          ),
+        const SizedBox.square(dimension: 8),
+      ],
+      ValueListenableBuilder(
+        valueListenable: _transform,
+        builder: (context, _, _) => IconButton.filled(
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white12,
+            foregroundColor: Colors.white,
+          ),
+          tooltip: AppCopy.text(context, _zoomed ? '원래 크기로' : '사진 확대'),
+          onPressed: () => _toggle(size.center(Offset.zero)),
+          icon: Icon(_zoomed ? Icons.zoom_out_rounded : Icons.zoom_in_rounded),
+        ),
+      ),
+    ],
+  );
+
+  Widget _content(AsyncSnapshot<Uint8List> snapshot) {
+    final bytes = snapshot.data;
+    if (snapshot.hasError) return _retry();
+    if (bytes == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxHeight < 400 && box.maxWidth > 480;
+        final area = compact
+            ? Size(box.maxWidth - 64, box.maxHeight)
+            : Size(box.maxWidth, box.maxHeight - 64);
+        return Stack(
+          children: [
+            Positioned.fill(
+              right: compact ? 64 : 0,
+              bottom: compact ? 0 : 64,
+              child: _image(bytes),
+            ),
+            if (compact)
+              Align(
+                alignment: Alignment.centerRight,
+                child: _controls(area, compact: true),
+              )
+            else
+              Align(alignment: Alignment.bottomCenter, child: _controls(area)),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFF0B100F),
+    child: FutureBuilder<Uint8List>(
+      future: _photo,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (bytes != null)
+              ExcludeSemantics(
+                child: ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(
+                    sigmaX: 42,
+                    sigmaY: 42,
+                    tileMode: ui.TileMode.clamp,
+                  ),
+                  child: Image.memory(
+                    bytes,
+                    cacheWidth: 96,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xD0080D0C),
+                    Color(0x85080D0C),
+                    Color(0xED080D0C),
+                  ],
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      children: [
+                        _header(bytes),
+                        const SizedBox(height: 8),
+                        Expanded(child: _content(snapshot)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ],
-        ),
-      ),
+        );
+      },
     ),
   );
 }
@@ -163,7 +463,12 @@ class _ProfilePhotoButtonState extends State<ProfilePhotoButton> {
               version: member?.avatarVersion,
               size: widget.size,
               onTap: hasPhoto
-                  ? () => showProfilePhoto(context, widget.repository, member)
+                  ? () => showProfilePhoto(
+                      context,
+                      widget.repository,
+                      member,
+                      onChange: _uploading ? null : _upload,
+                    )
                   : _uploading
                   ? null
                   : _upload,

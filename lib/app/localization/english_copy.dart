@@ -689,6 +689,8 @@ const englishCopy = <String, String>{
   "내 프로필": "My profile",
   "회원 프로필": "Member profile",
   "프로필 수정": "Edit profile",
+  "사진 확대": "Zoom in",
+  "원래 크기로": "Reset zoom",
   "프로필 사진 변경": "Change profile photo",
   "사진 삭제": "Remove photo",
   "프로필 다시 불러오기": "Reload profile",

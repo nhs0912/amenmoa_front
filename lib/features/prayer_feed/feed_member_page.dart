@@ -230,6 +230,7 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                                   context,
                                   repository,
                                   member,
+                                  onChange: _savingPhoto ? null : _changePhoto,
                                 )
                               : member.mine && !_savingPhoto
                               ? _changePhoto
