@@ -22,7 +22,13 @@ with sync_playwright() as pw:
                 assert page.locator('meta['+field+']').get_attribute('content')
             assert page.locator('link[hreflang]').count()==4
             assert page.locator('link[rel=canonical]').get_attribute('href').endswith('/'+lang)
-            assert json.loads(page.locator('script[type="application/ld+json"]').text_content())['@type']=='WebApplication'
+            schema = json.loads(page.locator('script[type="application/ld+json"]').text_content())
+            types = {item['@type'] for item in schema.get('@graph', [schema])}
+            assert 'WebApplication' in types
+            if '/' not in lang:
+                assert {'WebSite', 'Organization'} <= types
+            assert page.locator('.actions[data-nosnippet] a').count() == 2
+            assert page.locator('meta[name=robots]').count() == 0
             assert page.locator('article').count()==3
             for width in (320,390,768,1440):
                 page.set_viewport_size({'width':width,'height':820})

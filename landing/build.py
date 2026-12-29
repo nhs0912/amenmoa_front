@@ -12,20 +12,37 @@ www = os.getenv('AMENMOA_LANDING_ORIGIN', 'https://www.amenmoa.com').rstrip('/')
 app = os.getenv('AMENMOA_APP_ORIGIN', 'https://app.amenmoa.com').rstrip('/')
 copy = {
     'en': ('Pray together, wherever you are.', 'Start praying', 'Create a prayer room',
-           'Gather in a prayer room, set a timer and look back on your prayer records with AmenMoa.',
+           'Start an online prayer room with family, friends or your church. Share prayer requests, use the prayer timer and revisit your daily prayer records.',
            [('Prayer rooms','Invite someone to join you in prayer, even from across the world.'),
             ('Prayer timer','Count up at your own pace or set aside a few minutes with a countdown.'),
             ('Prayer records','Revisit your prayer time by day and see your progress toward your goal.')]),
     'ko': ('어디에 있든, 함께 기도해요.', '기도 시작하기', '기도방 만들기',
-           '아멘모아에서 기도방으로 모이고, 타이머로 기도에 집중하고, 매일의 기도 기록을 돌아보세요.',
+           '아멘모아 온라인 기도방에서 가족, 친구, 교회 소그룹과 기도제목을 나눠 보세요. 기도 타이머로 시간을 재고 매일의 기도 기록과 응답을 돌아볼 수 있어요.',
            [('기도방','멀리 있는 친구에게 초대 링크를 보내 같은 시간에 기도하세요.'),
             ('기도 타이머','시간을 정해 놓고 기도하거나 마음이 닿는 만큼 기도하며 시간을 재 보세요.'),
             ('기도 기록','날짜별로 기도한 시간을 확인하고 매일 세운 목표를 돌아보세요.')]),
     'ja': ('どこにいても、一緒に祈ろう。', '祈りを始める', '祈りのルームを作る',
-           'アーメンモアで仲間と一緒に祈りましょう。タイマーで祈りの時間を計り、毎日の記録を振り返れます。',
+           'アーメンモアで家族や友人、教会の仲間とオンライン祈祷会を開きませんか。祈りの課題を分かち合い、タイマーで祈りの時間を計って、日々の記録を振り返れます。',
            [('祈りのルーム','離れて暮らす家族や友人と、同じ時間に祈れます。'),
             ('祈りのタイマー','時間を決めて祈ることも、時間を気にせず祈ることもできます。'),
             ('祈りの記録','カレンダーで日々の祈りの時間や目標の達成度を確認できます。')]),
+}
+home_titles = {
+    'ko': '아멘모아 | 함께 기도하는 온라인 기도방과 기도 타이머',
+    'en': 'AmenMoa | Online Prayer Rooms &amp; Prayer Timer',
+    'ja': 'アーメンモア | オンライン祈祷会と祈りのタイマー',
+}
+brand = {'ko': '아멘모아', 'en': 'AmenMoa', 'ja': 'アーメンモア'}
+organization = {
+    '@type': 'Organization', '@id': www + '/#organization',
+    'name': 'AmenMoa', 'url': www + '/', 'logo': www + '/icons/amenmoa-512.png',
+    'alternateName': ['아멘모아', 'アーメンモア'],
+    'sameAs': ['https://www.instagram.com/amenmoa_153/'],
+}
+website = {
+    '@type': 'WebSite', '@id': www + '/#website', 'url': www + '/',
+    'name': 'AmenMoa', 'alternateName': organization['alternateName'],
+    'inLanguage': list(copy), 'publisher': {'@id': organization['@id']},
 }
 guides = {
     'ja': {
@@ -66,13 +83,18 @@ for path, lang, suffix in pages:
     heading, start, create, desc, features = copy[lang]
     if suffix:
         heading, desc, features = guides[lang][suffix]
-    title = ('아멘모아 · AmenMoa' if lang == 'ko' else 'アーメンモア · AmenMoa' if lang == 'ja' else 'AmenMoa') + ' | ' + heading
+    title = f'{brand[lang]} | {heading}' if suffix else home_titles[lang]
     url = f'{www}/{path}'
     image = www + '/forest.jpg'
     alternates = ''.join(f'<link rel="alternate" hreflang="{code}" href="{www}/{slug}{suffix}">' for code,slug in [('en','en'),('ko','ko'),('ja','ja'),('x-default','en' if suffix else '')])
     schema = dict(name='AmenMoa', url=url, description=desc, applicationCategory='LifestyleApplication',
                   operatingSystem='Web', inLanguage=lang, **{'@context':'https://schema.org','@type':'WebApplication'})
-    cards = ''.join(f'<article><small>0{i}</small><h2>{name}</h2><p>{body}</p></article>' for i,(name,body) in enumerate(features,1))
+    if not suffix:
+        schema['publisher'] = {'@id': organization['@id']}
+        schema['isPartOf'] = {'@id': website['@id']}
+        schema.pop('@context')
+        schema = {'@context': 'https://schema.org', '@graph': [website, organization, schema]}
+    cards = ' '.join(f'<article><small>0{i}</small><h2>{name}</h2><p>{body}</p></article>' for i,(name,body) in enumerate(features,1))
     if not suffix:
         for guide, (label, _, _) in guides[lang].items():
             feature = features[0 if guide == '/prayer-room' else 1][1]
@@ -80,7 +102,7 @@ for path, lang, suffix in pages:
     actions = [('start', start), ('create', create)]
     if suffix == '/prayer-room':
         actions.reverse()
-    buttons = ''.join(f'<a href="{app}/#{action}">{label}</a>' for action,label in actions)
+    buttons = ' '.join(f'<a href="{app}/#{action}">{label}</a>' for action,label in actions)
     scripts = f'<script src="/continuity.js?v={continuity_version}"></script>' if not path else f'<script defer src="/continuity.js?v={continuity_version}"></script><script defer src="/landing.js"></script>'
     verify = next(line.strip() for line in (source.parent/'web/index.html').read_text().splitlines() if 'naver-site-verification' in line)
     html = f'''<!doctype html>
@@ -94,16 +116,16 @@ for path, lang, suffix in pages:
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{desc}"><meta name="twitter:image" content="{image}">
 <script type="application/ld+json">{json.dumps(schema,ensure_ascii=False)}</script>
-<link rel="icon" href="/icons/amenmoa-512.png"><link rel="stylesheet" href="/landing.css">
+<link rel="icon" type="image/png" sizes="512x512" href="/icons/amenmoa-512.png"><link rel="stylesheet" href="/landing.css">
 {scripts}</head>
 <body><header><a class="brand" href="/{lang}"><img width="40" height="40" src="/icons/amenmoa-512.png" alt="">AmenMoa</a>
-<nav><a lang="ko" href="/ko{suffix}">한국어</a><a lang="en" href="/en{suffix}">English</a><a lang="ja" href="/ja{suffix}">日本語</a></nav></header>
+<div data-nosnippet><nav><a lang="ko" href="/ko{suffix}">한국어</a><a lang="en" href="/en{suffix}">English</a><a lang="ja" href="/ja{suffix}">日本語</a></nav></div></header>
 <main><section><div><h1>{heading.replace(', ', ',<br>')}</h1><p>{desc}</p>
-<div class="actions">{buttons}</div></div>
+<div class="actions" data-nosnippet>{buttons}</div></div>
 <img src="/forest.jpg" alt=""></section><div class="features">{cards}</div>
-<footer><strong>{feedback}</strong>
+<div data-nosnippet><footer><strong>{feedback}</strong>
 <a href="mailto:nhs545@hanafos.com">nhs545@hanafos.com</a>
-<a href="https://www.instagram.com/amenmoa_153/" target="_blank" rel="noopener noreferrer">Instagram · @amenmoa_153</a></footer></main></body></html>'''
+<a href="https://www.instagram.com/amenmoa_153/" target="_blank" rel="noopener noreferrer">Instagram · @amenmoa_153</a></footer></div></main></body></html>'''
     (out / lang).mkdir(exist_ok=True)
     (out / ((path or 'index') + '.html')).write_text(html)
 (out/'robots.txt').write_text(f'User-agent: *\nAllow: /\nDisallow: /invite/\nDisallow: /api/\nSitemap: {www}/sitemap.xml\n')
