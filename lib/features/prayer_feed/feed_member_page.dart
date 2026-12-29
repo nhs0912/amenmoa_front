@@ -99,6 +99,11 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
   });
 
   Future<void> _follow(FeedMember member) async {
+    if (_saving) return;
+    if (member.followed) {
+      final confirmed = await confirmUnfollow(context, '@${member.userName}');
+      if (!mounted || !confirmed) return;
+    }
     setState(() => _saving = true);
     try {
       final updated = await widget.repository.setFollowing(
@@ -171,6 +176,9 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
         if (member == null) {
           return const Center(child: CircularProgressIndicator());
         }
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        final repository = widget.repository;
         return PageBody(
           translateTitle: false,
           title: widget.nameDisplay.format(
@@ -178,44 +186,100 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
             member.name,
             markUserName: true,
           ),
+          titleAction: !member.mine && repository is ApiPrayerTopicRepository
+              ? ProfileSafetyMenu(
+                  api: repository,
+                  memberId: member.id,
+                  userName: member.userName,
+                )
+              : null,
           children: [
-            Paper(
-              child: Row(
-                children: [
-                  FeedAvatar(
-                    repository: widget.repository,
-                    memberId: member.id,
-                    version: member.avatarVersion,
-                    size: 44,
-                    onTap: member.avatarVersion != null
-                        ? () => showProfilePhoto(
-                            context,
-                            widget.repository,
-                            member,
-                          )
-                        : member.mine && !_savingPhoto
-                        ? _changePhoto
-                        : null,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FeedConnectionButton(
-                      list: ConnectionList.followers,
-                      count: member.followers,
-                      onPressed: () =>
-                          _openConnections(member, ConnectionList.followers),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final size = (constraints.maxWidth * .22)
+                    .clamp(56.0, 84.0)
+                    .toDouble();
+                return Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: SweepGradient(
+                          colors: [
+                            Color(0xFF17856E),
+                            Color(0xFF81CC96),
+                            Color(0xFFE1B55F),
+                            Color(0xFF17856E),
+                          ],
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: theme.scaffoldBackgroundColor,
+                        ),
+                        child: FeedAvatar(
+                          repository: repository,
+                          memberId: member.id,
+                          version: member.avatarVersion,
+                          size: size,
+                          onTap: member.avatarVersion != null
+                              ? () => showProfilePhoto(
+                                  context,
+                                  repository,
+                                  member,
+                                )
+                              : member.mine && !_savingPhoto
+                              ? _changePhoto
+                              : null,
+                        ),
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: FeedConnectionButton(
-                      list: ConnectionList.following,
-                      count: member.following,
-                      onPressed: () =>
-                          _openConnections(member, ConnectionList.following),
+                    SizedBox(width: constraints.maxWidth < 340 ? 12 : 20),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (member.topicCount != null)
+                            Expanded(
+                              child: _ProfileStat(
+                                label: '기도문',
+                                count: member.topicCount,
+                                onTap: () => _showProfileTopics(
+                                  context,
+                                  repository,
+                                  member,
+                                  widget.store,
+                                ),
+                              ),
+                            ),
+                          Expanded(
+                            child: _ProfileStat(
+                              label: '팔로워',
+                              count: member.followers,
+                              onTap: () => _openConnections(
+                                member,
+                                ConnectionList.followers,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: _ProfileStat(
+                              label: '팔로잉',
+                              count: member.following,
+                              onTap: () => _openConnections(
+                                member,
+                                ConnectionList.following,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
             if (member.mine)
               Wrap(
@@ -234,25 +298,46 @@ class _FeedMemberPageState extends State<FeedMemberPage> {
                     ),
                 ],
               ),
-            if (widget.repository case final ApiPrayerTopicRepository api
-                when !member.mine)
-              TextButton.icon(
-                icon: const Icon(Icons.block, size: 18),
-                label: const UiText('사용자 차단'),
-                onPressed: () async {
-                  final done = await confirmSafety(
-                    context,
-                    api,
-                    SafetyAction.block,
-                    member.id,
-                  );
-                  if (done && context.mounted) Navigator.of(context).maybePop();
-                },
-              ),
             if (!member.mine)
-              FeedFollowButton(
-                following: member.followed,
+              FilledButton(
                 onPressed: _saving ? null : () => _follow(member),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  backgroundColor: member.followed
+                      ? colors.surfaceContainerHighest
+                      : colors.primary,
+                  foregroundColor: member.followed
+                      ? colors.onSurface
+                      : colors.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                child: _saving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: UiText(
+                              member.followed ? '팔로잉' : '팔로우',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (member.followed) ...[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                            ),
+                          ],
+                        ],
+                      ),
               ),
             if (widget.repository case final ApiPrayerTopicRepository api
                 when member.calendarAvailable)
@@ -500,23 +585,7 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
   }
 
   Future<void> _openMyTopics(FeedMember member) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => DetailScaffold(
-          title: '내 기도문',
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-            children: [
-              _MemberTopics(
-                repository: widget.repository,
-                memberId: member.id,
-                store: widget.store,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    await _showProfileTopics(context, widget.repository, member, widget.store);
     if (!mounted) return;
     setState(() {
       _postsRevision++;
@@ -654,6 +723,29 @@ class _OwnFeedProfileState extends State<OwnFeedProfile> {
   );
 }
 
+Future<void> _showProfileTopics(
+  BuildContext context,
+  PrayerFeedRepository repository,
+  FeedMember member,
+  PrayerStore? store,
+) => Navigator.of(context).push<void>(
+  MaterialPageRoute(
+    builder: (_) => DetailScaffold(
+      title: member.mine ? '내 기도문' : '팔로워 공개 기도제목',
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        children: [
+          _MemberTopics(
+            repository: repository,
+            memberId: member.id,
+            store: store,
+          ),
+        ],
+      ),
+    ),
+  ),
+);
+
 class _ProfileStat extends StatelessWidget {
   const _ProfileStat({required this.label, required this.count, this.onTap});
   final String label;
@@ -667,13 +759,18 @@ class _ProfileStat extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
             count?.toString() ?? '–',
-            style: const TextStyle(fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
-          UiText(label, style: Theme.of(context).textTheme.labelMedium),
+          UiText(
+            label,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
         ],
       ),
     ),
@@ -755,6 +852,7 @@ class _MemberTopicsState extends State<_MemberTopics> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final colors = Theme.of(context).colorScheme;
       final scaledBody = MediaQuery.textScalerOf(context).scale(14);
       final compact = constraints.maxWidth < 360;
       final largeText = scaledBody >= 18 || constraints.maxWidth < 340;
@@ -821,8 +919,8 @@ class _MemberTopicsState extends State<_MemberTopics> {
                                       _contextIcon(post),
                                       size: 13.5,
                                       color: post.groupName != null
-                                          ? const Color(0xFF285746)
-                                          : const Color(0xFF6B7D73),
+                                          ? colors.primary
+                                          : colors.onSurfaceVariant,
                                     ),
                                     const SizedBox(width: 4),
                                     Flexible(
@@ -836,8 +934,8 @@ class _MemberTopicsState extends State<_MemberTopics> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           color: post.groupName != null
-                                              ? const Color(0xFF285746)
-                                              : const Color(0xFF64766C),
+                                              ? colors.primary
+                                              : colors.onSurfaceVariant,
                                           fontSize: 12.5,
                                           fontWeight: post.groupName != null
                                               ? FontWeight.w700

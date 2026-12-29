@@ -276,6 +276,14 @@ class ApiPrayerTopicRepository
   Future<Map<String, dynamic>> safetyList() async =>
       await _request('GET', '$_feed/safety') as Map<String, dynamic>;
 
+  Future<void> reportMember(String id, String reason) async {
+    await _request(
+      'PUT',
+      '$_feed/members/$id/report',
+      body: {'reason': reason},
+    );
+  }
+
   Future<void> setSafety(String path, String id, {bool remove = false}) async {
     await _request(
       remove ? 'DELETE' : 'PUT',

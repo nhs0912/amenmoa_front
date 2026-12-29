@@ -2064,29 +2064,8 @@ class _TopicCard extends StatelessWidget {
               ? null
               : () async {
                   if (topic.authorFollowed) {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (dialog) => AlertDialog(
-                        scrollable: true,
-                        title: const UiText('팔로우 취소'),
-                        content: Text(
-                          AppCopy.text(dialog, '{name}님의 팔로우를 취소할까요?', {
-                            'name': name,
-                          }),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(dialog, false),
-                            child: const UiText('닫기'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(dialog, true),
-                            child: const UiText('팔로우 취소'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (!context.mounted || confirmed != true) return;
+                    final confirmed = await confirmUnfollow(context, name);
+                    if (!context.mounted || !confirmed) return;
                   }
                   onFollow?.call();
                 },

@@ -593,8 +593,9 @@ void main() {
     expect(find.text('프로필에서 연 상세 내용'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('팔로잉 3'), findsOneWidget);
-    await tester.tap(find.text('팔로워 1'));
+    expect(find.text('팔로잉'), findsWidgets);
+    expect(find.text('3'), findsWidgets);
+    await tester.tap(find.text('팔로워'));
     await tester.pumpAndSettle();
     expect(find.text('@signed-in'), findsOneWidget);
   });

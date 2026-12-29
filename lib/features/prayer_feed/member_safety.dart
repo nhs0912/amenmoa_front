@@ -156,3 +156,195 @@ class _MemberSafetyPageState extends State<MemberSafetyPage> {
     ),
   );
 }
+
+enum _ProfileAction { block, report }
+
+class ProfileSafetyMenu extends StatelessWidget {
+  const ProfileSafetyMenu({
+    super.key,
+    required this.api,
+    required this.memberId,
+    required this.userName,
+  });
+
+  final ApiPrayerTopicRepository api;
+  final String memberId, userName;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return PopupMenuButton<_ProfileAction>(
+      tooltip: AppCopy.text(context, '프로필 옵션'),
+      icon: const Icon(Icons.more_horiz, size: 26),
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      color: colors.surfaceContainerHigh,
+      elevation: 6,
+      constraints: const BoxConstraints(minWidth: 196, maxWidth: 280),
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: _ProfileAction.block,
+          child: Row(
+            children: [
+              Icon(Icons.block_outlined, size: 22),
+              SizedBox(width: 14),
+              Flexible(child: UiText('사용자 차단')),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: _ProfileAction.report,
+          child: Row(
+            children: [
+              Icon(
+                Icons.report_gmailerrorred_outlined,
+                color: colors.error,
+                size: 24,
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: UiText('사용자 신고', style: TextStyle(color: colors.error)),
+              ),
+            ],
+          ),
+        ),
+      ],
+      onSelected: (action) async {
+        if (action == _ProfileAction.block) {
+          final done = await confirmSafety(
+            context,
+            api,
+            SafetyAction.block,
+            memberId,
+          );
+          if (done && context.mounted) Navigator.of(context).maybePop();
+          return;
+        }
+        final reason = await showModalBottomSheet<String>(
+          context: context,
+          useSafeArea: true,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (_) => _ReportSheet(userName: userName),
+        );
+        if (reason == null || !context.mounted) return;
+        try {
+          await api.reportMember(memberId, reason);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: UiText('신고가 접수됐어요.')));
+          }
+        } on Object {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: UiText('처리하지 못했어요. 다시 시도해 주세요.')),
+            );
+          }
+        }
+      },
+    );
+  }
+}
+
+class _ReportSheet extends StatefulWidget {
+  const _ReportSheet({required this.userName});
+  final String userName;
+
+  @override
+  State<_ReportSheet> createState() => _ReportSheetState();
+}
+
+class _ReportSheetState extends State<_ReportSheet> {
+  static const reasons = {
+    'SPAM': '스팸 또는 광고',
+    'HARASSMENT': '괴롭힘 또는 혐오 표현',
+    'IMPERSONATION': '다른 사람 사칭',
+    'INAPPROPRIATE': '부적절한 콘텐츠',
+    'OTHER': '기타',
+  };
+  String? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: UiText(
+                    '사용자 신고',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: AppCopy.text(context, '닫기'),
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            Text(
+              '@${widget.userName}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: colors.primary,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 12),
+            const UiText('신고 사유를 선택해 주세요.'),
+            const SizedBox(height: 8),
+            RadioGroup<String>(
+              groupValue: selected,
+              onChanged: (value) => setState(() => selected = value),
+              child: Column(
+                children: [
+                  for (final reason in reasons.entries)
+                    RadioListTile<String>(
+                      value: reason.key,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      selected: selected == reason.key,
+                      selectedTileColor: colors.secondaryContainer,
+                      controlAffinity: ListTileControlAffinity.trailing,
+                      title: UiText(reason.value),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            UiText(
+              '신고한 사람의 정보는 상대방에게 공개되지 않아요.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: selected == null
+                  ? null
+                  : () => Navigator.pop(context, selected),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                backgroundColor: colors.error,
+                foregroundColor: colors.onError,
+              ),
+              child: const UiText('신고 보내기'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

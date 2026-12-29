@@ -6,6 +6,27 @@ import '../../app/localization/app_language.dart';
 
 import 'prayer_feed.dart';
 
+Future<bool> confirmUnfollow(BuildContext context, String name) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        title: const UiText('팔로우 취소'),
+        content: UiText('{name}님의 팔로우를 취소할까요?', values: {'name': name}),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const UiText('닫기'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const UiText('팔로우 취소'),
+          ),
+        ],
+      ),
+    ) ==
+    true;
+
 class FeedFollowButton extends StatelessWidget {
   const FeedFollowButton({
     super.key,
@@ -167,8 +188,9 @@ class _FeedTimestampState extends State<FeedTimestamp> {
         minimumSize: const Size(0, 28),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        foregroundColor: const Color(0xFF66786F),
-        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        textStyle: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w500),
       ),
       child: Text(
         _expanded
