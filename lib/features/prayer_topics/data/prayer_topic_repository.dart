@@ -83,7 +83,7 @@ class ApiPrayerTopicRepository
   final Future<String?> Function() accessToken;
   final bool Function() isSignedIn;
   final http.Client _client;
-  final _avatars = <(String, String), Future<Uint8List>>{};
+  final _avatars = <(String, String, AvatarSize), Future<Uint8List>>{};
 
   @override
   bool get isAvailable => isSignedIn();
@@ -152,13 +152,16 @@ class ApiPrayerTopicRepository
           request.headers['X-Installation'] = installation;
         }
       }
-      if (body != null) {
+      if (body is Uint8List) {
+        request.headers['Content-Type'] = 'image/png';
+        request.bodyBytes = body;
+      } else if (body != null) {
         request.headers['Content-Type'] = 'application/json';
         request.body = jsonEncode(body);
       }
       final streamed = await _client
           .send(request)
-          .timeout(const Duration(seconds: 20));
+          .timeout(Duration(seconds: body is Uint8List ? 100 : 20));
       final response = await http.Response.fromStream(streamed)
           .timeout(const Duration(seconds: 20));
       if (image && response.statusCode == 200) return response.bodyBytes;
@@ -677,26 +680,37 @@ class ApiPrayerTopicRepository
       );
 
   @override
-  Future<Uint8List> loadMemberAvatar(String id, String version) {
-    final key = (id, version);
+  Future<Uint8List> loadMemberAvatar(
+    String id,
+    String version, {
+    AvatarSize size = AvatarSize.small,
+  }) {
+    final key = (id, version, size);
+    Future<Uint8List> fetch() async => await _request(
+      'GET',
+      '$_feed/members/${Uri.encodeComponent(id)}/avatar',
+      query: {'version': version, 'size': size.name.toUpperCase()},
+      image: true,
+    ) as Uint8List;
+    if (size == AvatarSize.full) return fetch();
     final cached = _avatars.remove(key);
     if (_avatars.length >= 96) _avatars.remove(_avatars.keys.first);
     return _avatars[key] =
         cached ??
-        _request(
-          'GET',
-          '$_feed/members/${Uri.encodeComponent(id)}/avatar',
-          query: {'version': version},
-          image: true,
-        ).then((bytes) => bytes as Uint8List);
+        fetch().catchError((Object error) {
+          _avatars.remove(key);
+          throw error;
+        });
   }
 
   @override
   Future<FeedMember> setMyAvatar(Uint8List? png) async => FeedMember.fromJson(
     await _request(
       png == null ? 'DELETE' : 'PUT',
-      '$_feed/members/me/avatar',
-      body: png == null ? null : {'png': base64Encode(png)},
+      png == null
+          ? '$_feed/members/me/avatar'
+          : '$_feed/members/me/avatar/photo',
+      body: png,
     ) as Map<String, dynamic>,
   );
 

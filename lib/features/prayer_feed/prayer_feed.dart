@@ -382,6 +382,8 @@ typedef PrayerCalendarData = ({
   int longestStreak,
 });
 
+enum AvatarSize { small, profile, full }
+
 enum ConnectionList {
   followers('팔로워'),
   following('팔로잉');
@@ -404,7 +406,11 @@ abstract interface class PrayerFeedRepository {
   Future<FeedMember> loadMember(String? id);
   Future<List<FeedMember>> searchFeedMembers(String query);
   Future<FeedPage> loadMemberTopics(String id, {String? before});
-  Future<Uint8List> loadMemberAvatar(String id, String version);
+  Future<Uint8List> loadMemberAvatar(
+    String id,
+    String version, {
+    AvatarSize size = AvatarSize.small,
+  });
   Future<FeedMember> setMyAvatar(Uint8List? png);
   Future<FeedMember> setFollowing(String id, bool enabled);
   Future<FeedConnectionPage> loadConnections(

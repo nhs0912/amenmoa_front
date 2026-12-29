@@ -898,7 +898,7 @@ const englishCopy = <String, String>{
       "Separate tags with commas or spaces. Use @userName to mention someone.",
   "모임을 선택해 주세요.": "Choose a group.",
   "이미지": "Image",
-  "8MB 이하의 사진을 선택해 주세요.": "Choose an image under 8 MB.",
+  "10MB 이하의 사진을 선택해 주세요.": "Choose an image up to 10 MB.",
   "사진을 읽지 못했어요.": "We couldn’t open that photo.",
   "프로필 사진을 저장하지 못했어요.": "We couldn’t save your profile photo.",
   "프로필 사진 저장 중": "Saving profile photo",

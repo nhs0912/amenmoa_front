@@ -22,8 +22,8 @@ Future<Uint8List?> pickProfilePhoto() async {
     ],
   );
   if (image == null) return null;
-  if (await image.length() > 8 * 1024 * 1024) {
-    throw const PrayerTopicFailure('8MB 이하의 사진을 선택해 주세요.');
+  if (await image.length() > 10 * 1024 * 1024) {
+    throw const PrayerTopicFailure('10MB 이하의 사진을 선택해 주세요.');
   }
   final buffer = await ui.ImmutableBuffer.fromUint8List(
     await image.readAsBytes(),
@@ -31,8 +31,8 @@ Future<Uint8List?> pickProfilePhoto() async {
   final codec = await ui.instantiateImageCodecWithSize(
     buffer,
     getTargetSize: (width, height) => width >= height
-        ? ui.TargetImageSize(width: width > 192 ? 192 : width)
-        : ui.TargetImageSize(height: height > 192 ? 192 : height),
+        ? ui.TargetImageSize(width: width > 2048 ? 2048 : width)
+        : ui.TargetImageSize(height: height > 2048 ? 2048 : height),
   );
   try {
     final frame = await codec.getNextFrame();
@@ -55,7 +55,11 @@ Future<void> showProfilePhoto(
 ) async {
   final version = member.avatarVersion;
   if (version == null) return;
-  final photo = repository.loadMemberAvatar(member.id, version);
+  final photo = repository.loadMemberAvatar(
+    member.id,
+    version,
+    size: AvatarSize.full,
+  );
   await showDialog<void>(
     context: context,
     builder: (context) => Dialog(

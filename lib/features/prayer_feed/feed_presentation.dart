@@ -234,7 +234,11 @@ class FeedAvatar extends StatelessWidget {
     final photo = id == null || revision == null
         ? fallback
         : FutureBuilder<Uint8List>(
-            future: repository.loadMemberAvatar(id, revision),
+            future: repository.loadMemberAvatar(
+              id,
+              revision,
+              size: size >= 56 ? AvatarSize.profile : AvatarSize.small,
+            ),
             builder: (context, snapshot) =>
                 snapshot.connectionState == ConnectionState.done &&
                     snapshot.hasData
