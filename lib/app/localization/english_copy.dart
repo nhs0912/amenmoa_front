@@ -695,6 +695,10 @@ const englishCopy = <String, String>{
   "사진을 저장하지 못했어요.": "Unable to save the photo.",
   "사진은 최대 10장까지 선택할 수 있어요.": "Select up to 10 photos.",
   "사진을 길게 눌러 순서를 바꿀 수 있어요.": "Touch and hold a photo to reorder.",
+  "대표 사진": "Cover",
+  "사진 순서 변경": "Reorder photos",
+  "길게 눌러 옮기거나 탭해서 순서를 선택하세요.":
+      "Hold and drag, or tap a photo to choose its position.",
   "사진 확대": "Zoom in",
   "원래 크기로": "Reset zoom",
   "프로필 사진 변경": "Change profile photo",

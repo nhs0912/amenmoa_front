@@ -1,3 +1,5 @@
+import 'feed_presentation.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +41,7 @@ class _CommunityPicker extends StatefulWidget {
 
 class _CommunityPickerState extends State<_CommunityPicker> {
   late final _selected = Map<String, String>.of(widget.selected);
+  final _versions = <String, String?>{};
   CommunitySelection _matches = {};
   Timer? _debounce;
   int _generation = 0;
@@ -71,6 +74,11 @@ class _CommunityPickerState extends State<_CommunityPicker> {
     );
   }
 
+  String remember(String id, String name, String? version) {
+    _versions[id] = version;
+    return name;
+  }
+
   Future<void> _load(String query, int generation) async {
     try {
       final term = query.toLowerCase().replaceFirst('@', '');
@@ -78,13 +86,21 @@ class _CommunityPickerState extends State<_CommunityPicker> {
           ? {
               for (final member in await widget.repository.loadFollowing())
                 if (member.nickname.toLowerCase().contains(term))
-                  member.id: member.nickname,
+                  member.id: remember(
+                    member.id,
+                    member.nickname,
+                    member.avatarVersion,
+                  ),
             }
           : {
               for (final member in await widget.repository.searchFeedMembers(
                 query,
               ))
-                member.id: member.userName,
+                member.id: remember(
+                  member.id,
+                  member.userName,
+                  member.avatarVersion,
+                ),
             };
       if (mounted && generation == _generation) {
         setState(() => _matches = members);
@@ -130,6 +146,11 @@ class _CommunityPickerState extends State<_CommunityPicker> {
                 ),
               for (final member in {..._selected, ..._matches}.entries)
                 CheckboxListTile(
+                  secondary: FeedAvatar(
+                    repository: widget.repository,
+                    memberId: member.key,
+                    version: _versions[member.key],
+                  ),
                   title: Text('@${member.value}'),
                   value: _selected.containsKey(member.key),
                   onChanged: (checked) => setState(() {

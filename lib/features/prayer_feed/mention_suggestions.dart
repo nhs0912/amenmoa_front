@@ -1,3 +1,5 @@
+import 'feed_presentation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/localization/app_language.dart';
@@ -59,6 +61,12 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
             children: [
               for (final person in results)
                 ActionChip(
+                  avatar: FeedAvatar(
+                    repository: widget.repository,
+                    memberId: person.id,
+                    version: person.avatarVersion,
+                    size: 24,
+                  ),
                   label: Text('@${person.nickname}'),
                   onPressed: () {
                     final mention = '@${person.nickname} ';

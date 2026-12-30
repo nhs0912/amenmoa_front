@@ -117,103 +117,203 @@ class PhotoStrip extends StatelessWidget {
     }
   }
 
+  Future<void> position(BuildContext context, int index) async {
+    final result = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                AppCopy.text(context, '사진 순서 변경'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (int i = 0; i < draft._items.length; i++)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      selected: i == index,
+                      label: Text('${i + 1}'),
+                      onSelected: (_) => Navigator.pop(context, i),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (result != null && context.mounted && result != index) {
+      draft.move(index, result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: draft,
     builder: (context, _) {
       final items = draft._items;
+      final c = Theme.of(context).colorScheme;
+      final add = AppCopy.text(context, '사진 추가');
       return Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: 16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: busy || items.length >= 10
-                      ? null
-                      : () => pick(context),
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: Text(AppCopy.text(context, '사진 추가')),
-                ),
-                const Spacer(),
-                Text(
-                  draft.active >= 0
-                      ? '${draft.active + 1} / ${items.length}'
-                      : '${items.length} / 10',
-                ),
-              ],
-            ),
-            if (items.length > 1 && !busy)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    AppCopy.text(context, '사진을 길게 눌러 순서를 바꿀 수 있어요.'),
-                    style: Theme.of(context).textTheme.bodySmall,
+            Material(
+              color: c.secondaryContainer.withValues(alpha: .45),
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: busy || items.length == 10 ? null : () => pick(context),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [c.primary, c.tertiary],
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.add_photo_alternate_outlined,
+                          color: c.onPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          add,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        '${items.length} / 10',
+                        style: TextStyle(
+                          color: c.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (items.length < 10)
+                        const Icon(Icons.chevron_right_rounded),
+                    ],
                   ),
                 ),
               ),
-            if (draft.active >= 0)
-              LinearProgressIndicator(value: draft.active / items.length),
-            if (items.isNotEmpty)
-              SizedBox(
-                height: 106,
-                child: ReorderableListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  buildDefaultDragHandles: false,
-                  itemCount: items.length,
-                  onReorderItem: (a, b) {
-                    if (!busy) draft.move(a, b);
-                  },
-                  itemBuilder: (context, i) {
+            ),
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              if (draft.active >= 0)
+                LinearProgressIndicator(
+                  value: (draft.active + 1) / items.length,
+                ),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final cols = (box.maxWidth / 100).floor().clamp(2, 5);
+                  final width = (box.maxWidth - (cols - 1) * 6) / cols;
+                  Widget image(_Item item) => _ImageTile(
+                    load: () =>
+                        item.file?.readAsBytes() ??
+                        repository.topicPhoto(
+                          draft.topic!.id,
+                          item.id!,
+                          'THUMB',
+                        ),
+                    thumb: true,
+                  );
+                  Widget tile(int i) {
                     final item = items[i];
-                    return ReorderableDelayedDragStartListener(
+                    return DragTarget<_Item>(
                       key: ObjectKey(item),
-                      enabled: !busy,
-                      index: i,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: SizedBox(
-                            width: 100,
+                      onWillAcceptWithDetails: (d) =>
+                          !busy && items.contains(d.data) && item != d.data,
+                      onAcceptWithDetails: (d) =>
+                          draft.move(items.indexOf(d.data), i),
+                      builder: (context, over, _) {
+                        final radius = BorderRadius.circular(15);
+                        return LongPressDraggable<_Item>(
+                          data: item,
+                          maxSimultaneousDrags: busy ? 0 : 1,
+                          feedback: Material(
+                            elevation: 10,
+                            borderRadius: radius,
+                            clipBehavior: Clip.antiAlias,
+                            child: SizedBox.square(
+                              dimension: width,
+                              child: image(item),
+                            ),
+                          ),
+                          childWhenDragging: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: c.secondaryContainer,
+                              borderRadius: radius,
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: radius,
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                _ImageTile(
-                                  load: () =>
-                                      item.file?.readAsBytes() ??
-                                      repository.topicPhoto(
-                                        draft.topic!.id,
-                                        item.id!,
-                                        'THUMB',
-                                      ),
-                                  thumb: true,
+                                GestureDetector(
+                                  onTap: busy || items.length < 2
+                                      ? null
+                                      : () => position(context, i),
+                                  child: image(item),
                                 ),
                                 Positioned(
                                   left: 6,
-                                  top: 6,
-                                  child: _Badge('${i + 1}'),
+                                  top: 7,
+                                  child: IgnorePointer(
+                                    child: _Badge('${i + 1}'),
+                                  ),
                                 ),
                                 Positioned(
                                   right: 0,
                                   top: 0,
-                                  child: IconButton.filled(
+                                  child: IconButton(
                                     tooltip: AppCopy.text(context, '사진 삭제'),
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: Colors.black54,
-                                      foregroundColor: Colors.white,
-                                    ),
                                     onPressed: busy
                                         ? null
                                         : () => draft.remove(i),
-                                    icon: const Icon(Icons.close, size: 18),
+                                    icon: const CircleAvatar(
+                                      radius: 13,
+                                      backgroundColor: Colors.black54,
+                                      child: Icon(
+                                        Icons.close,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
                                 ),
+                                if (i == 0)
+                                  Positioned(
+                                    left: 6,
+                                    bottom: 6,
+                                    child: IgnorePointer(
+                                      child: _Badge(
+                                        AppCopy.text(context, '대표 사진'),
+                                      ),
+                                    ),
+                                  ),
                                 if (item.failed)
-                                  const Align(
-                                    alignment: Alignment.bottomCenter,
+                                  const Center(
                                     child: Icon(Icons.error, color: Colors.red),
                                   ),
                                 if (draft.active == i)
@@ -222,15 +322,64 @@ class PhotoStrip extends StatelessWidget {
                                       color: Colors.white,
                                     ),
                                   ),
+                                if (over.isNotEmpty)
+                                  IgnorePointer(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: radius,
+                                        border: Border.all(
+                                          width: 4,
+                                          color: c.primary,
+                                        ),
+                                        color: c.primary.withValues(alpha: .25),
+                                      ),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     );
-                  },
-                ),
+                  }
+
+                  return Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (int i = 0; i < items.length; i++)
+                        SizedBox.square(
+                          key: ObjectKey(items[i]),
+                          dimension: width,
+                          child: tile(i),
+                        ),
+                      if (items.length < 10)
+                        SizedBox.square(
+                          dimension: width,
+                          child: IconButton.filledTonal(
+                            style: IconButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                            ),
+                            tooltip: add,
+                            onPressed: busy ? null : () => pick(context),
+                            icon: const Icon(Icons.add_rounded, size: 30),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
+              if (items.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    AppCopy.text(context, '길게 눌러 옮기거나 탭해서 순서를 선택하세요.'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+            ],
           ],
         ),
       );

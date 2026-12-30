@@ -1,3 +1,5 @@
+import 'feed_presentation.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +38,22 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   final _bodyFocus = FocusNode();
   static final _separator = RegExp(r'[,，、\s]');
   late final _photos = PhotoDraft(widget.editing);
+  late final _people = widget.repository.loadFollowing();
+  Widget _tagPhoto(String tag) => FutureBuilder(
+    future: _people,
+    builder: (context, snapshot) {
+      final member = snapshot.data
+          ?.where((p) => '@${p.nickname}'.toLowerCase() == tag.toLowerCase())
+          .firstOrNull;
+      final known = widget.editing?.tagMembers[tag];
+      return FeedAvatar(
+        repository: widget.repository,
+        memberId: member?.id ?? known?.id,
+        version: member?.avatarVersion ?? known?.version,
+        size: 24,
+      );
+    },
+  );
   final _tags = MentionEditingController();
   final _confirmedTags = <String>[];
   final _tagsFocus = FocusNode();
@@ -321,6 +339,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
                       for (final tag in _confirmedTags)
                         InputChip(
                           key: ValueKey(tag),
+                          avatar: tag.startsWith("@") ? _tagPhoto(tag) : null,
                           label: Text(feedTagLabel(tag)),
                           onDeleted: _saving
                               ? null

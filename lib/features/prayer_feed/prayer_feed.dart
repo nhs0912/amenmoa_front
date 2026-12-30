@@ -69,6 +69,13 @@ class FeedTopic {
       groupName = json['groupName'] as String?,
       groupId = json['groupId'] as String?,
       createdAt = DateTime.parse(json['createdAt'] as String),
+      tagMembers = {
+        for (final e in (json['tagMembers'] as Map? ?? {}).entries)
+          e.key as String: (
+            id: e.value['id'] as String,
+            version: e.value['avatarVersion'] as String?,
+          ),
+      },
       photoIds = List<String>.from(json['photoIds'] as List? ?? const []),
       tags = List<String>.from(json['tags'] as List? ?? const []),
       recipients = {
@@ -106,6 +113,7 @@ class FeedTopic {
        groupName = topic.groupName,
        groupId = topic.groupId,
        createdAt = topic.createdAt,
+       tagMembers = topic.tagMembers,
        photoIds = topic.photoIds,
        tags = topic.tags,
        recipients = topic.recipients,
@@ -125,6 +133,7 @@ class FeedTopic {
   final FeedVisibility visibility;
   final String? groupName, groupId, repostedBy;
   final DateTime createdAt;
+  final Map<String, ({String id, String? version})> tagMembers;
   final List<String> photoIds;
   final List<String> tags;
   final Map<String, String> recipients;
@@ -233,7 +242,8 @@ class FeedComment {
 
 class GroupMember {
   GroupMember.fromJson(Map<String, dynamic> json)
-    : id = json['id'] as String,
+    : avatarVersion = json['avatarVersion'] as String?,
+      id = json['id'] as String,
       nickname = json['nickname'] as String?,
       name = json['name'] as String?,
       owner = json['owner'] == true,
@@ -242,6 +252,7 @@ class GroupMember {
   final String id;
   final String? nickname, name;
   final bool owner, mine;
+  final String? avatarVersion;
 }
 
 class FeedGroup {
@@ -331,10 +342,12 @@ typedef RoomAudience = ({Map<String, String> guests, List<String> groupIds});
 
 class FollowedPerson {
   FollowedPerson.fromJson(Map<String, dynamic> json)
-    : id = json['id'] as String,
+    : avatarVersion = json['avatarVersion'] as String?,
+      id = json['id'] as String,
       nickname = json['nickname'] as String;
 
   final String id, nickname;
+  final String? avatarVersion;
 }
 
 typedef FeedPage = ({List<FeedTopic> items, String? nextBefore});

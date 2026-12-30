@@ -817,7 +817,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       if (!mounted) return;
       final choice = await showDialog<({GroupMember member, bool remove})>(
         context: context,
-        builder: (_) => _GroupMembersDialog(group: group, members: members),
+        builder: (_) => _GroupMembersDialog(
+          repository: repository,
+          group: group,
+          members: members,
+        ),
       );
       if (!mounted || choice == null) return;
       final successor = choice.member;
@@ -1357,7 +1361,12 @@ class _LandscapePainter extends CustomPainter {
 }
 
 class _GroupMembersDialog extends StatelessWidget {
-  const _GroupMembersDialog({required this.group, required this.members});
+  final PrayerFeedRepository repository;
+  const _GroupMembersDialog({
+    required this.repository,
+    required this.group,
+    required this.members,
+  });
 
   final FeedGroup group;
   final List<GroupMember> members;
@@ -1478,18 +1487,25 @@ class _GroupMembersDialog extends StatelessWidget {
       child: Row(
         children: [
           ExcludeSemantics(
-            child: CircleAvatar(
-              radius: 21,
-              backgroundColor: member.owner
-                  ? colors.primary
-                  : colors.secondaryContainer,
-              foregroundColor: member.owner
-                  ? colors.onPrimary
-                  : colors.onSecondaryContainer,
-              child: initial.isEmpty
-                  ? const Icon(Icons.person_outline)
-                  : Text(initial.characters.first),
-            ),
+            child: member.avatarVersion != null
+                ? FeedAvatar(
+                    repository: repository,
+                    memberId: member.id,
+                    version: member.avatarVersion,
+                    size: 42,
+                  )
+                : CircleAvatar(
+                    radius: 21,
+                    backgroundColor: member.owner
+                        ? colors.primary
+                        : colors.secondaryContainer,
+                    foregroundColor: member.owner
+                        ? colors.onPrimary
+                        : colors.onSecondaryContainer,
+                    child: initial.isEmpty
+                        ? const Icon(Icons.person_outline)
+                        : Text(initial.characters.first),
+                  ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -2479,25 +2495,7 @@ class _TopicCard extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         for (final tag in topic.tags)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF2F6EE),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              feedTagLabel(tag),
-                              style: const TextStyle(
-                                color: Color(0xFF2D5B4B),
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                height: 1.25,
-                              ),
-                            ),
-                          ),
+                          FeedTag(repository, topic, tag),
                       ],
                     ),
                   ],

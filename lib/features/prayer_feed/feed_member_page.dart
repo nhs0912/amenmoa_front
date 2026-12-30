@@ -1014,27 +1014,7 @@ class _MemberTopicsState extends State<_MemberTopics> {
                                 runSpacing: 6,
                                 children: [
                                   for (final tag in post.tags)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF2F6EE),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        feedTagLabel(tag),
-                                        style: const TextStyle(
-                                          color: Color(0xFF2D5B4B),
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          height: 1.25,
-                                        ),
-                                      ),
-                                    ),
+                                    FeedTag(widget.repository, post, tag),
                                 ],
                               ),
                             ],

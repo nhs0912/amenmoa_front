@@ -263,3 +263,49 @@ class FeedAvatar extends StatelessWidget {
     );
   }
 }
+
+class FeedTag extends StatelessWidget {
+  const FeedTag(this.repository, this.topic, this.tag, {super.key});
+  final PrayerFeedRepository repository;
+  final FeedTopic topic;
+  final String tag;
+  @override
+  Widget build(BuildContext context) {
+    final member = topic.tagMembers[tag];
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        color: colors.secondaryContainer.withValues(alpha: .55),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(member == null ? 10 : 4, 4, 10, 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (member != null) ...[
+              FeedAvatar(
+                repository: repository,
+                memberId: member.id,
+                version: member.version,
+                size: 22,
+              ),
+              const SizedBox(width: 5),
+            ],
+            Flexible(
+              child: Text(
+                feedTagLabel(tag),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colors.onSecondaryContainer,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

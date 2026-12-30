@@ -1,3 +1,6 @@
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -34,6 +37,19 @@ class _PreviewState extends State<Preview> {
     isSignedIn: () => true,
     httpClient: MockClient((req) async {
       final path = req.url.pathSegments;
+      if (path.last == 'following') {
+        return http.Response(
+          '[{"nickname":"grace","id":"77","avatarVersion":"demo"}]',
+          200,
+        );
+      }
+      if (path.last == 'avatar') {
+        return http.Response.bytes(
+          (await rootBundle.load('assets/design/prayer-forest.jpg')).buffer
+              .asUint8List(),
+          200,
+        );
+      }
       if (path.last == 'photos' && req.method == 'POST') {
         final id = '${photos.length + 1}';
         photos[id] = req.bodyBytes;
@@ -49,6 +65,9 @@ class _PreviewState extends State<Preview> {
           utf8.encode(
             jsonEncode({
               ...data,
+              'tagMembers': {
+                '@grace': {'id': '77', 'avatarVersion': 'demo'},
+              },
               'id': '1',
               'mine': true,
               'author': 'preview',
@@ -69,7 +88,9 @@ class _PreviewState extends State<Preview> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('이 화면에서 작성한 글과 사진은 서버로 전송되지 않아요. 새로고침하면 사라져요.'),
+          const Text(
+            '이 화면에서 작성한 글과 사진은 서버로 전송되지 않아요. 새로고침하면 사라져요. 태그에 @grace 를 입력해 보세요.',
+          ),
           const SizedBox(height: 20),
           if (result case final topic?) ...[
             Card(
@@ -83,6 +104,11 @@ class _PreviewState extends State<Preview> {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     Text(topic.body),
+                    Wrap(
+                      children: [
+                        for (final tag in topic.tags) FeedTag(api, topic, tag),
+                      ],
+                    ),
                     if (topic.photoIds.isNotEmpty)
                       TopicGallery(api, topic, key: ObjectKey(topic)),
                   ],
