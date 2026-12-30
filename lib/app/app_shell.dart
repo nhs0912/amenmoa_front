@@ -79,6 +79,27 @@ class _AppShellState extends State<AppShell> {
   int selected = 0;
   int _gatheringGeneration = 0;
   int _recordsVisit = 0;
+  int _feedVisit = 0;
+  bool _composing = false;
+  Future<void> _writeTopic() async {
+    final repository = widget.feedRepository;
+    if (_composing || repository == null) return;
+    _composing = true;
+    try {
+      final posted = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => TopicComposerPage(repository: repository),
+        ),
+      );
+      if (mounted && posted == true) {
+        _feedVisit++;
+        _select(0);
+      }
+    } finally {
+      _composing = false;
+    }
+  }
+
   int _unreadNotifications = 0;
   Timer? _notificationPoll;
   int _notificationRefresh = 0;
@@ -481,6 +502,7 @@ class _AppShellState extends State<AppShell> {
         size.width > size.height && size.width >= 600 && size.height < 500;
     final page = switch (selected) {
       0 => HomeFeedPage(
+        key: ValueKey(_feedVisit),
         store: store,
         repository: widget.feedRepository,
         nickname: widget.accountNickname,
@@ -500,17 +522,7 @@ class _AppShellState extends State<AppShell> {
       2 => PrayerScreen(
         store: store,
         repository: widget.feedRepository,
-        onShareTopic: widget.feedRepository == null
-            ? null
-            : () async {
-                final posted = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        TopicComposerPage(repository: widget.feedRepository!),
-                  ),
-                );
-                if (mounted && posted == true) _select(0);
-              },
+        onShareTopic: widget.feedRepository == null ? null : _writeTopic,
       ),
       3 => RecordsScreen(key: ValueKey(_recordsVisit), store: store),
       _ => ProfileScreen(
@@ -538,6 +550,7 @@ class _AppShellState extends State<AppShell> {
         bottom: false,
         child: AppBar(
           primary: false,
+          titleSpacing: _tabHistory.isEmpty ? 12 : 0,
           automaticallyImplyLeading: false,
           leading: _tabHistory.isEmpty
               ? null
@@ -571,6 +584,13 @@ class _AppShellState extends State<AppShell> {
             ),
           ),
           actions: [
+            if (widget.feedRepository != null)
+              IconButton.filledTonal(
+                key: const ValueKey('quick-compose'),
+                tooltip: AppCopy.text(context, '기도제목 쓰기'),
+                onPressed: _writeTopic,
+                icon: const Icon(Icons.edit_square, size: 21),
+              ),
             if (widget.feedRepository case final repository?)
               IconButton(
                 tooltip: AppCopy.text(context, '검색'),

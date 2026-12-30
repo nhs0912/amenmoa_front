@@ -19,6 +19,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets(
+    'quick compose opens from every main tab and cancel preserves the tab',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 760);
+      addTearDown(tester.view.reset);
+      final repository = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://example.org'),
+        accessToken: () async => 'token',
+        isSignedIn: () => true,
+        httpClient: MockClient((req) async => http.Response('{}', 503)),
+      );
+      addTearDown(repository.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AppShell(userId: 'member', feedRepository: repository),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 5; i++) {
+        await tester.tap(find.byType(NavigationDestination).at(i));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('quick-compose')));
+        await tester.pumpAndSettle();
+        expect(find.byType(TopicComposerPage), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .selectedIndex,
+          i,
+        );
+      }
+    },
+  );
+
+  testWidgets(
     'the prayer feed suggests public accounts and follows from a card',
     (tester) async {
       final store = PrayerStore();

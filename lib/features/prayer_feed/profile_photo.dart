@@ -97,33 +97,70 @@ Future<void> openGallery(
   PrayerFeedRepository repository,
   FeedTopic topic,
   int index,
-) => showDialog<void>(
-  context: context,
-  barrierColor: Colors.black,
-  builder: (_) => StatefulBuilder(
-    builder: (context, refresh) {
-      final id = topic.photoIds[index];
-      return _PhotoViewer(
-        key: ValueKey(id),
-        userName: '${index + 1} / ${topic.photoIds.length}',
-        page: index,
-        count: topic.photoIds.length,
-        onSlide: (delta) {
-          if (index + delta >= 0 && index + delta < topic.photoIds.length) {
-            refresh(() => index += delta);
-          }
-        },
-        load: () => repository.topicPhoto(topic.id, id, 'FULL'),
-      );
-    },
-  ),
-);
+) {
+  // Keep originals scoped to this dialog, not the account or the feed.
+  final cache = <int, Future<Uint8List>>{};
+  Future<Uint8List> fetch(int i) => cache.putIfAbsent(
+    i,
+    () => repository.topicPhoto(topic.id, topic.photoIds[i], 'FULL'),
+  );
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black,
+    builder: (_) => StatefulBuilder(
+      builder: (context, refresh) {
+        final page = index;
+        return _PhotoViewer(
+          userName: '${page + 1} / ${topic.photoIds.length}',
+          page: page,
+          count: topic.photoIds.length,
+          onSlide: (delta) {
+            final next = page + delta;
+            if (next >= 0 && next < topic.photoIds.length) {
+              refresh(() => index = next);
+            }
+          },
+          load: () async {
+            cache.removeWhere((i, _) => (i - page).abs() > 1);
+            final request = fetch(page);
+            try {
+              final bytes = await request;
+              if (context.mounted && index == page) {
+                for (final i in [page + 1, page - 1]) {
+                  if (i < 0 || i >= topic.photoIds.length) continue;
+                  final adjacent = fetch(i);
+                  adjacent.then<void>(
+                    (data) {
+                      if (context.mounted && cache[i] == adjacent) {
+                        precacheImage(
+                          MemoryImage(data),
+                          context,
+                          onError: (_, _) {},
+                        );
+                      }
+                    },
+                    onError: (Object error) {
+                      if (cache[i] == adjacent) cache.remove(i);
+                    },
+                  );
+                }
+              }
+              return bytes;
+            } catch (_) {
+              if (cache[page] == request) cache.remove(page);
+              rethrow;
+            }
+          },
+        );
+      },
+    ),
+  );
+}
 
 class _PhotoViewer extends StatefulWidget {
   final int page, count;
   final ValueChanged<int>? onSlide;
   const _PhotoViewer({
-    super.key,
     this.onSlide,
     this.page = 0,
     this.count = 1,
@@ -157,6 +194,17 @@ class _PhotoViewerState extends State<_PhotoViewer>
   double? _drag;
   double _dx = 0;
   bool get _zoomed => _transform.value.getMaxScaleOnAxis() > 1.01;
+
+  double direction = 1;
+  @override
+  void didUpdateWidget(_PhotoViewer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.page == oldWidget.page) return;
+    direction = widget.page > oldWidget.page ? 1 : -1;
+    _zoom.stop();
+    _transform.value = Matrix4.identity();
+    _photo = widget.load();
+  }
 
   @override
   void dispose() {
@@ -226,6 +274,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
                 height: 32,
                 fit: BoxFit.cover,
                 cacheWidth: 96,
+                gaplessPlayback: true,
                 excludeFromSemantics: true,
                 errorBuilder: (_, _, _) => const Icon(Icons.person_outline),
               ),
@@ -287,18 +336,41 @@ class _PhotoViewerState extends State<_PhotoViewer>
         }
         _drag = null;
       },
-      child: Center(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Image.memory(
-            bytes,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.medium,
-            semanticLabel: AppCopy.text(
-              context,
-              widget.onSlide == null ? '프로필 사진' : '기도 사진',
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(
+                child.key == ObjectKey(bytes)
+                    ? direction * .22
+                    : -direction * .22,
+                0,
+              ),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: Center(
+          key: ObjectKey(bytes),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.memory(
+              bytes,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              semanticLabel: AppCopy.text(
+                context,
+                widget.onSlide == null ? '프로필 사진' : '기도 사진',
+              ),
+              errorBuilder: (_, _, _) => _retry(),
             ),
-            errorBuilder: (_, _, _) => _retry(),
           ),
         ),
       ),
@@ -423,6 +495,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
                   child: Image.memory(
                     bytes,
                     cacheWidth: 96,
+                    gaplessPlayback: true,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),

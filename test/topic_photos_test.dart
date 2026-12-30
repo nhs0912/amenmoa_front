@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
@@ -75,6 +76,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 / 2'), findsOneWidget);
   });
+  testWidgets(
+    'adjacent originals are fetched once and slow swipes keep the viewer visible',
+    (tester) async {
+      final pending = Completer<http.Response>();
+      final calls = <String>[];
+      final api = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://example.org'),
+        accessToken: () async => 'token',
+        isSignedIn: () => true,
+        httpClient: MockClient((req) async {
+          if (req.url.queryParameters['size'] == 'FULL') {
+            final id = req.url.pathSegments.last;
+            calls.add(id);
+            if (id == 'b') return pending.future;
+          }
+          return http.Response.bytes(bytes, 200);
+        }),
+      );
+      addTearDown(api.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: TopicGallery(api, topic))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PageView));
+      await tester.pumpAndSettle();
+      expect(calls, ['a', 'b']);
+      await tester.drag(find.byType(InteractiveViewer), const Offset(-200, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(find.text('2 / 2'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      pending.complete(http.Response.bytes(bytes, 200));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(InteractiveViewer), const Offset(200, 0));
+      await tester.pumpAndSettle();
+      expect(calls, ['a', 'b']);
+      expect(find.text('1 / 2'), findsNWidgets(2));
+    },
+  );
   testWidgets('retry uploads only the failed file', (tester) async {
     var calls = 0;
     final api = ApiPrayerTopicRepository(
