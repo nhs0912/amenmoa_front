@@ -404,7 +404,7 @@ class _ImageTileState extends State<_ImageTile> {
         return Image.memory(
           snapshot.data!,
           cacheWidth: widget.thumb ? 240 : null,
-          fit: widget.thumb ? BoxFit.cover : BoxFit.contain,
+          fit: BoxFit.cover,
           errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
         );
       },
@@ -422,24 +422,46 @@ class TopicGallery extends StatefulWidget {
 
 class _TopicGalleryState extends State<TopicGallery> {
   int current = 0;
+  final pages = PageController(keepPage: false);
+  @override
+  void dispose() {
+    pages.dispose();
+    super.dispose();
+  }
+
+  void step(int delta) {
+    final target = current + delta;
+    if (target < 0 || target >= widget.topic.photoIds.length) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      pages.jumpToPage(target);
+    } else {
+      pages.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final topic = widget.topic;
     final ids = topic.photoIds;
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 440),
             child: AspectRatio(
-              aspectRatio: 1.18,
+              aspectRatio: 1,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(18),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     PageView.builder(
+                      controller: pages,
                       itemCount: ids.length,
                       onPageChanged: (i) => setState(() => current = i),
                       itemBuilder: (context, i) => Semantics(
@@ -460,6 +482,7 @@ class _TopicGalleryState extends State<TopicGallery> {
                         ),
                       ),
                     ),
+                    ...photoArrows(context, current, ids.length, step),
                     if (ids.length > 1)
                       Positioned(
                         right: 12,

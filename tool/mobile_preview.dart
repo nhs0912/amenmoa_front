@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
+import 'package:amenmoa_front/features/prayer_feed/home_feed_page.dart';
 
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
 import 'package:amenmoa_front/features/prayer_feed/topic_composer_page.dart';
-import 'package:amenmoa_front/features/prayer_feed/topic_photos.dart';
+import 'package:amenmoa_front/features/experience/experience.dart';
 import 'package:amenmoa_front/features/prayer_topics/data/prayer_topic_repository.dart';
 import 'package:amenmoa_front/app/theme/app_theme.dart';
 import 'package:http/http.dart' as http;
@@ -30,6 +30,7 @@ class Preview extends StatefulWidget {
 
 class _PreviewState extends State<Preview> {
   final photos = <String, Uint8List>{};
+  final store = PrayerStore();
   FeedTopic? result;
   late final api = ApiPrayerTopicRepository(
     baseUri: Uri.parse('https://preview.invalid'),
@@ -70,7 +71,9 @@ class _PreviewState extends State<Preview> {
               },
               'id': '1',
               'mine': true,
-              'author': 'preview',
+              'author': 'AmenMoa',
+              'authorAvatarVersion': 'demo',
+              'authorId': '77',
               'createdAt': DateTime.now().toIso8601String(),
             }),
           ),
@@ -86,34 +89,29 @@ class _PreviewState extends State<Preview> {
     appBar: AppBar(title: const Text('아멘모아 · 사진 테스트')),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(result == null ? 20 : 12),
         children: [
-          const Text(
-            '이 화면에서 작성한 글과 사진은 서버로 전송되지 않아요. 새로고침하면 사라져요. 태그에 @grace 를 입력해 보세요.',
-          ),
+          if (result == null)
+            const Text(
+              '이 화면에서 작성한 글과 사진은 서버로 전송되지 않아요. 새로고침하면 사라져요. 태그에 @grace 를 입력해 보세요.',
+            ),
           const SizedBox(height: 20),
           if (result case final topic?) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      topic.title,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text(topic.body),
-                    Wrap(
-                      children: [
-                        for (final tag in topic.tags) FeedTag(api, topic, tag),
-                      ],
-                    ),
-                    if (topic.photoIds.isNotEmpty)
-                      TopicGallery(api, topic, key: ObjectKey(topic)),
-                  ],
-                ),
-              ),
+            FeedTopicCard(
+              topic: topic,
+              store: store,
+              repository: api,
+              onAuthor: null,
+              onOpen: null,
+              onFollow: null,
+              onPray: null,
+              onParticipants: () {},
+              onHearts: () {},
+              onReaction: null,
+              onComments: null,
+              onRepost: null,
+              onSave: null,
+              onMenu: null,
             ),
             const SizedBox(height: 16),
           ],

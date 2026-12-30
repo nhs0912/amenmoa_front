@@ -57,6 +57,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1 / 2'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text("2 / 2"), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text("1 / 2"), findsOneWidget);
     await tester.drag(find.byType(PageView), const Offset(-550, 0));
     await tester.pumpAndSettle();
     expect(find.text('2 / 2'), findsOneWidget);

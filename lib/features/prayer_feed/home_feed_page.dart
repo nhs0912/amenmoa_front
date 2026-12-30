@@ -1201,7 +1201,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                   return Padding(
                     key: ValueKey(topic.id),
                     padding: const EdgeInsets.only(bottom: 14),
-                    child: _TopicCard(
+                    child: FeedTopicCard(
                       topic: topic,
                       store: widget.store,
                       onOpen: isDetail ? null : () => _openTopic(topic),
@@ -2015,8 +2015,9 @@ class _HeartTapState extends State<_HeartTap>
   );
 }
 
-class _TopicCard extends StatelessWidget {
-  const _TopicCard({
+class FeedTopicCard extends StatelessWidget {
+  const FeedTopicCard({
+    super.key,
     required this.topic,
     required this.store,
     required this.repository,
@@ -2372,6 +2373,13 @@ class _TopicCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (topic.photoIds.isNotEmpty)
+                    TopicGallery(
+                      repository,
+                      topic,
+                      key: ValueKey((topic.id, topic.photoIds.join())),
+                    ),
+                  if (topic.photoIds.isNotEmpty) const SizedBox(height: 6),
                   if (isFeedList)
                     _HeartTap(
                       liked: liked,
@@ -2445,8 +2453,10 @@ class _TopicCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Divider(height: 1),
-                          const SizedBox(height: 16),
+                          if (topic.photoIds.isEmpty) ...[
+                            const Divider(height: 1),
+                            const SizedBox(height: 16),
+                          ],
                           MentionText(
                             topic.title,
                             style: const TextStyle(
@@ -2481,12 +2491,6 @@ class _TopicCard extends StatelessWidget {
                           ],
                         ],
                       ),
-                    ),
-                  if (topic.photoIds.isNotEmpty)
-                    TopicGallery(
-                      repository,
-                      topic,
-                      key: ValueKey((topic.id, topic.photoIds.join())),
                     ),
                   if (topic.tags.isNotEmpty) ...[
                     const SizedBox(height: 12),

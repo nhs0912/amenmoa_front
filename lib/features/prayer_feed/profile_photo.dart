@@ -106,6 +106,8 @@ Future<void> openGallery(
       return _PhotoViewer(
         key: ValueKey(id),
         userName: '${index + 1} / ${topic.photoIds.length}',
+        page: index,
+        count: topic.photoIds.length,
         onSlide: (delta) {
           if (index + delta >= 0 && index + delta < topic.photoIds.length) {
             refresh(() => index += delta);
@@ -118,10 +120,13 @@ Future<void> openGallery(
 );
 
 class _PhotoViewer extends StatefulWidget {
+  final int page, count;
   final ValueChanged<int>? onSlide;
   const _PhotoViewer({
     super.key,
     this.onSlide,
+    this.page = 0,
+    this.count = 1,
     required this.userName,
     required this.load,
     this.onChange,
@@ -370,7 +375,19 @@ class _PhotoViewerState extends State<_PhotoViewer>
             Positioned.fill(
               right: compact ? 64 : 0,
               bottom: compact ? 0 : 64,
-              child: _image(bytes),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _image(bytes),
+                  if (widget.onSlide != null && !_zoomed)
+                    ...photoArrows(
+                      context,
+                      widget.page,
+                      widget.count,
+                      widget.onSlide!,
+                    ),
+                ],
+              ),
             ),
             if (compact)
               Align(
@@ -544,3 +561,46 @@ class _ProfilePhotoButtonState extends State<ProfilePhotoButton> {
     },
   );
 }
+
+List<Widget> photoArrows(
+  BuildContext context,
+  int index,
+  int count,
+  ValueChanged<int> navigate,
+) => [
+  for (final delta in [-1, 1])
+    if (index + delta >= 0 && index + delta < count)
+      Align(
+        alignment: delta < 0 ? Alignment.centerLeft : Alignment.centerRight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: IconButton(
+            tooltip: AppCopy.text(context, delta < 0 ? '이전 사진' : '다음 사진'),
+            onPressed: () => navigate(delta),
+            icon: DecoratedBox(
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(0xEDFFFFFF),
+                boxShadow: [
+                  BoxShadow(
+                    blurRadius: 9,
+                    color: Colors.black26,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: Icon(
+                  delta < 0
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
+                  color: Color(0xFF173F35),
+                  size: 24,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+];

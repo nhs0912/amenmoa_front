@@ -698,6 +698,8 @@ const englishCopy = <String, String>{
   "대표 사진": "Cover",
   "사진 순서 변경": "Reorder photos",
   "사진을 끌어 원하는 위치에 놓으세요.": "Drag photos to reorder them.",
+  "이전 사진": "Previous photo",
+  "다음 사진": "Next photo",
   "사진 확대": "Zoom in",
   "원래 크기로": "Reset zoom",
   "프로필 사진 변경": "Change profile photo",
