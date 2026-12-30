@@ -16,9 +16,10 @@ class _Item {
 }
 
 class PhotoDraft extends ChangeNotifier {
-  PhotoDraft(this.topic)
+  PhotoDraft(this.topic, {List<String>? photoIds})
     : _items = [
-        for (final id in topic?.photoIds ?? const <String>[]) _Item(id, null),
+        for (final id in photoIds ?? topic?.photoIds ?? const <String>[])
+          _Item(id, null),
       ];
   final FeedTopic? topic;
   final List<_Item> _items;
@@ -413,7 +414,9 @@ class _ImageTileState extends State<_ImageTile> {
 }
 
 class TopicGallery extends StatefulWidget {
-  const TopicGallery(this.repository, this.topic, {super.key});
+  const TopicGallery(this.repository, this.topic, {super.key, this.photoIds});
+  final List<String>? photoIds;
+  List<String> get ids => photoIds ?? topic.photoIds;
   final PrayerFeedRepository repository;
   final FeedTopic topic;
   @override
@@ -431,7 +434,7 @@ class _TopicGalleryState extends State<TopicGallery> {
 
   void step(int delta) {
     final target = current + delta;
-    if (target < 0 || target >= widget.topic.photoIds.length) return;
+    if (target < 0 || target >= widget.ids.length) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       pages.jumpToPage(target);
     } else {
@@ -446,7 +449,7 @@ class _TopicGalleryState extends State<TopicGallery> {
   @override
   Widget build(BuildContext context) {
     final topic = widget.topic;
-    final ids = topic.photoIds;
+    final ids = widget.ids;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -469,8 +472,13 @@ class _TopicGalleryState extends State<TopicGallery> {
                         label:
                             '${AppCopy.text(context, "기도 사진")} ${i + 1} / ${ids.length}',
                         child: GestureDetector(
-                          onTap: () =>
-                              openGallery(context, widget.repository, topic, i),
+                          onTap: () => openGallery(
+                            context,
+                            widget.repository,
+                            topic,
+                            i,
+                            photoIds: ids,
+                          ),
                           child: _ImageTile(
                             key: ValueKey(ids[i]),
                             load: () => widget.repository.topicPhoto(

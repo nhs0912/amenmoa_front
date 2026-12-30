@@ -96,13 +96,15 @@ Future<void> openGallery(
   BuildContext context,
   PrayerFeedRepository repository,
   FeedTopic topic,
-  int index,
-) {
+  int index, {
+  List<String>? photoIds,
+}) {
+  final ids = photoIds ?? topic.photoIds;
   // Keep originals scoped to this dialog, not the account or the feed.
   final cache = <int, Future<Uint8List>>{};
   Future<Uint8List> fetch(int i) => cache.putIfAbsent(
     i,
-    () => repository.topicPhoto(topic.id, topic.photoIds[i], 'FULL'),
+    () => repository.topicPhoto(topic.id, ids[i], 'FULL'),
   );
   return showDialog<void>(
     context: context,
@@ -111,12 +113,12 @@ Future<void> openGallery(
       builder: (context, refresh) {
         final page = index;
         return _PhotoViewer(
-          userName: '${page + 1} / ${topic.photoIds.length}',
+          userName: '${page + 1} / ${ids.length}',
           page: page,
-          count: topic.photoIds.length,
+          count: ids.length,
           onSlide: (delta) {
             final next = page + delta;
-            if (next >= 0 && next < topic.photoIds.length) {
+            if (next >= 0 && next < ids.length) {
               refresh(() => index = next);
             }
           },
@@ -127,7 +129,7 @@ Future<void> openGallery(
               final bytes = await request;
               if (context.mounted && index == page) {
                 for (final i in [page + 1, page - 1]) {
-                  if (i < 0 || i >= topic.photoIds.length) continue;
+                  if (i < 0 || i >= ids.length) continue;
                   final adjacent = fetch(i);
                   adjacent.then<void>(
                     (data) {

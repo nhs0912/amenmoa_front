@@ -1,3 +1,5 @@
+import 'topic_photos.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/localization/app_language.dart';
@@ -26,7 +28,19 @@ class PrayerAnswersSection extends StatefulWidget {
 
 class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
   final _draft = TextEditingController();
+  PhotoDraft _photos = PhotoDraft(null);
   String? _editingAnswerId;
+
+  void _finish() {
+    _draft.clear();
+    _photos.dispose();
+    _photos = PhotoDraft(null);
+    _editingAnswerId = null;
+    _editing = false;
+    _error = null;
+    _request = newFeedRequestId();
+  }
+
   final _items = <PrayerAnswer>[];
   final _pending = <String>{};
   final _counts = <String, int>{};
@@ -115,6 +129,7 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
 
   @override
   void dispose() {
+    _photos.dispose();
     _draft.dispose();
     super.dispose();
   }
@@ -145,65 +160,14 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
     }
   }
 
-  Future<void> _edit(PrayerAnswer answer) async {
-    final controller = TextEditingController(text: answer.body);
-    final body = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const UiText('기도 응답 수정'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          minLines: 3,
-          maxLines: 8,
-          maxLength: 2000,
-          decoration: InputDecoration(
-            hintText: AppCopy.text(context, '기도 후 어떤 변화가 있었나요?'),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const UiText('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const UiText('저장'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (body == null || body.trim().isEmpty || body.length > 2000) {
-      return;
-    }
+  void _edit(PrayerAnswer answer) {
     setState(() {
-      _busy = true;
+      _editing = true;
       _editingAnswerId = answer.id;
+      _draft.text = answer.body;
+      _photos.dispose();
+      _photos = PhotoDraft(widget.topic, photoIds: answer.photoIds);
     });
-    try {
-      final updated = await widget.repository.updateAnswer(
-        widget.topic.id,
-        answer.id,
-        body.trim(),
-      );
-      if (!mounted) return;
-      final index = _items.indexWhere((item) => item.id == answer.id);
-      if (index >= 0) _items[index] = updated;
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: UiText('기도 응답을 수정하지 못했어요. 다시 시도해 주세요.')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _editingAnswerId = null;
-        });
-      }
-    }
   }
 
   Future<void> _publish() async {
@@ -214,23 +178,78 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
       _error = null;
     });
     try {
-      final answer = await widget.repository.publishAnswer(
-        widget.topic.id,
-        _request,
-        body,
-      );
+      final ids = await _photos.upload(widget.repository);
       if (!mounted) return;
-      _items.removeWhere((item) => item.id == answer.id);
-      _items.insert(0, answer);
-      _editing = false;
-      _draft.clear();
-      _request = newFeedRequestId();
+      final editingId = _editingAnswerId;
+      final answer = editingId == null
+          ? await widget.repository.publishAnswer(
+              widget.topic.id,
+              _request,
+              body,
+              photoIds: ids,
+            )
+          : await widget.repository.updateAnswer(
+              widget.topic.id,
+              editingId,
+              body,
+              photoIds: ids,
+            );
+      if (!mounted) return;
+      final index = _items.indexWhere((item) => item.id == answer.id);
+      if (index < 0) {
+        _items.insert(0, answer);
+      } else {
+        _items[index] = answer;
+      }
+      _finish();
     } catch (_) {
       _error = '응답을 저장하지 못했어요. 다시 시도해 주세요.';
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  List<Widget> _editor(BuildContext context) => [
+    if (_editingAnswerId != null)
+      const UiText('기도 응답 수정')
+    else
+      const UiText('이 기도제목을 볼 수 있는 사람에게 공개되며, 함께 기도한 분들에게 알림이 가요.'),
+    TextField(
+      controller: _draft,
+      autofocus: true,
+      readOnly: _busy,
+      minLines: 3,
+      maxLines: 8,
+      maxLength: 2000,
+      onChanged: (_) => setState(() => _request = newFeedRequestId()),
+      decoration: InputDecoration(
+        hintText: AppCopy.text(context, '기도 후 어떤 변화가 있었나요?'),
+        border: const OutlineInputBorder(),
+      ),
+    ),
+    PhotoStrip(_photos, widget.repository, _busy),
+    Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 8,
+      children: [
+        TextButton(
+          onPressed: _busy ? null : () => setState(_finish),
+          child: const UiText('취소'),
+        ),
+        FilledButton(
+          onPressed: _busy || _draft.text.trim().isEmpty ? null : _publish,
+          child: UiText(_editingAnswerId == null ? '응답 나누기' : '저장'),
+        ),
+      ],
+    ),
+
+    if (_busy) const LinearProgressIndicator(),
+    if (_error case final message?)
+      UiText(
+        message,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -270,48 +289,11 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
                 icon: const Icon(Icons.edit_outlined),
                 label: const UiText('기도 응답 쓰기'),
               ),
-            if (_editing) ...[
-              const UiText('이 기도제목을 볼 수 있는 사람에게 공개되며, 함께 기도한 분들에게 알림이 가요.'),
-              TextField(
-                controller: _draft,
-                autofocus: true,
-                readOnly: _busy,
-                minLines: 3,
-                maxLines: 8,
-                maxLength: 2000,
-                onChanged: (_) => setState(() => _request = newFeedRequestId()),
-                decoration: InputDecoration(
-                  hintText: AppCopy.text(context, '기도 후 어떤 변화가 있었나요?'),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() {
-                            _editing = false;
-                            _error = null;
-                          }),
-                    child: const UiText('취소'),
-                  ),
-                  FilledButton(
-                    onPressed: _busy || _draft.text.trim().isEmpty
-                        ? null
-                        : _publish,
-                    child: const UiText('응답 나누기'),
-                  ),
-                ],
-              ),
-            ],
-            if (_busy) const LinearProgressIndicator(),
-            if (_error case final message?) ...[
-              UiText(message, style: TextStyle(color: theme.colorScheme.error)),
-              if (!_editing)
-                TextButton(onPressed: _load, child: const UiText('다시 시도')),
+            if (_editing && _editingAnswerId == null) ..._editor(context),
+            if (!_editing && _busy) const LinearProgressIndicator(),
+            if (!_editing && _error != null) ...[
+              UiText(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              TextButton(onPressed: _load, child: const UiText('다시 시도')),
             ],
             for (final answer in _items) ...[
               const Divider(height: 1),
@@ -319,31 +301,42 @@ class _PrayerAnswersSectionState extends State<PrayerAnswersSection> {
                 localizedFeedTime(context, answer.createdAt),
                 style: theme.textTheme.labelMedium,
               ),
-              Text(answer.body, style: theme.textTheme.bodyLarge),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(child: _actions(answer)),
-                  if (widget.topic.mine)
-                    PopupMenuButton<String>(
-                      tooltip: AppCopy.text(context, '기도 응답 메뉴'),
-                      enabled: !_busy,
-                      onSelected: (value) {
-                        if (value == 'edit') _edit(answer);
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: UiText(
-                            _editingAnswerId == answer.id ? '수정 중' : '수정',
+              if (_editingAnswerId == answer.id)
+                ..._editor(context)
+              else ...[
+                Text(answer.body, style: theme.textTheme.bodyLarge),
+                if (answer.photoIds.isNotEmpty)
+                  TopicGallery(
+                    widget.repository,
+                    widget.topic,
+                    photoIds: answer.photoIds,
+                    key: ValueKey((answer.id, answer.photoIds.join())),
+                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(child: _actions(answer)),
+                    if (widget.topic.mine)
+                      PopupMenuButton<String>(
+                        tooltip: AppCopy.text(context, '기도 응답 메뉴'),
+                        enabled: !_busy && !_editing,
+                        onSelected: (value) {
+                          if (value == 'edit') _edit(answer);
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: UiText(
+                              _editingAnswerId == answer.id ? '수정 중' : '수정',
+                            ),
                           ),
-                        ),
-                      ],
-                      icon: const Icon(Icons.more_horiz),
-                    ),
-                ],
-              ),
+                        ],
+                        icon: const Icon(Icons.more_horiz),
+                      ),
+                  ],
+                ),
+              ],
             ],
             if (!_busy && !_editing && _error == null && _more)
               TextButton(

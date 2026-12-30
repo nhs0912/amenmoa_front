@@ -194,6 +194,7 @@ class PrayerAnswer {
   PrayerAnswer.fromJson(Map<String, dynamic> data)
     : id = data['id'] as String,
       body = data['body'] as String,
+      photoIds = List<String>.from(data['photoIds'] as List? ?? const []),
       myReaction = data['myReaction'] as String?,
       reactionCounts = Map<String, int>.from(
         data['reactionCounts'] as Map? ?? const {},
@@ -201,6 +202,7 @@ class PrayerAnswer {
       commentCount = data['commentCount'] as int? ?? 0,
       createdAt = DateTime.parse(data['createdAt'] as String).toLocal();
 
+  final List<String> photoIds;
   final String? myReaction;
   final Map<String, int> reactionCounts;
   final int commentCount;
@@ -494,13 +496,15 @@ abstract interface class PrayerFeedRepository {
   Future<PrayerAnswer> updateAnswer(
     String topicId,
     String answerId,
-    String body,
-  );
+    String body, {
+    List<String>? photoIds,
+  });
   Future<PrayerAnswer> publishAnswer(
     String topicId,
     String requestId,
-    String body,
-  );
+    String body, {
+    List<String>? photoIds,
+  });
   Future<PrayerAnswer> reactToAnswer(
     String topicId,
     String answerId,

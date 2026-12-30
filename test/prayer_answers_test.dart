@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:amenmoa_front/features/prayer_feed/topic_photos.dart';
 
 import 'package:amenmoa_front/features/prayer_feed/prayer_answers.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart';
@@ -9,15 +12,53 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  test(
+    'answer photo order and deletion are independent of topic photos',
+    () async {
+      final sent = <Object?>[];
+      final repository = ApiPrayerTopicRepository(
+        baseUri: Uri.parse('https://amenmoa.example'),
+        accessToken: () async => 'test-token',
+        isSignedIn: () => true,
+        httpClient: MockClient((request) async {
+          final data = jsonDecode(request.body) as Map<String, dynamic>;
+          sent.add(data['photoIds']);
+          return http.Response(
+            jsonEncode({...data, 'id': '8', 'createdAt': '2026-01-01'}),
+            request.method == 'POST' ? 201 : 200,
+          );
+        }),
+      );
+      final created = await repository.publishAnswer(
+        '31',
+        'request',
+        'Answer',
+        photoIds: ['b', 'a'],
+      );
+      expect(created.photoIds, ['b', 'a']);
+      await repository.updateAnswer('31', '8', 'Answer', photoIds: []);
+      expect(sent, [
+        ['b', 'a'],
+        [],
+      ]);
+    },
+  );
   for (final mine in [true, false]) {
     testWidgets('prayer answers, author = $mine', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       const date = '2026-01-01T00:00:00Z';
+      final photo = File('assets/design/prayer-forest.jpg').readAsBytesSync();
       final keys = <String>{};
       final repository = ApiPrayerTopicRepository(
         baseUri: Uri.parse('https://amenmoa.example'),
         accessToken: () async => 'test-token',
         isSignedIn: () => true,
         httpClient: MockClient((request) async {
+          if (request.url.path.contains('/photos/')) {
+            return http.Response.bytes(photo, 200);
+          }
           if (request.method == 'PUT' || request.method == 'DELETE') {
             final active = request.method == 'PUT';
             expect(
@@ -40,7 +81,12 @@ void main() {
             expect(request.url.queryParameters['focus'], mine ? null : '8');
             return http.Response(
               jsonEncode([
-                {'id': '8', 'body': 'Earlier answer', 'createdAt': date},
+                {
+                  'id': '8',
+                  'body': 'Earlier answer',
+                  'createdAt': date,
+                  if (mine) 'photoIds': ['c', 'd'],
+                },
               ]),
               200,
             );
@@ -66,6 +112,7 @@ void main() {
                   topic: FeedTopic.fromJson({
                     'id': '31',
                     'title': 'Prayer',
+                    'photoIds': ['parent'],
                     'body': '',
                     'mine': mine,
                     'createdAt': date,
@@ -99,9 +146,24 @@ void main() {
         expect(find.text('댓글 1'), findsOneWidget);
         return;
       }
+      expect(tester.widget<TopicGallery>(find.byType(TopicGallery)).ids, [
+        'c',
+        'd',
+      ]);
+      await tester.ensureVisible(find.byIcon(Icons.more_horiz));
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('수정'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 / 10'), findsOneWidget);
+      await tester.ensureVisible(find.text('취소'));
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
       for (final text in ['First', 'Second']) {
+        await tester.ensureVisible(find.text('기도 응답 쓰기'));
         await tester.tap(find.text('기도 응답 쓰기'));
         await tester.pumpAndSettle();
+        expect(find.text("0 / 10"), findsOneWidget);
         await tester.enterText(find.byType(TextField), text);
         await tester.pump();
         await tester.ensureVisible(find.text('응답 나누기'));

@@ -901,12 +901,13 @@ class ApiPrayerTopicRepository
   Future<PrayerAnswer> updateAnswer(
     String topicId,
     String answerId,
-    String body,
-  ) async => PrayerAnswer.fromJson(
+    String body, {
+    List<String>? photoIds,
+  }) async => PrayerAnswer.fromJson(
     await _request(
       'PUT',
       '$_feed/${Uri.encodeComponent(topicId)}/answers/${Uri.encodeComponent(answerId)}',
-      body: {'body': body},
+      body: {'body': body, 'photoIds': ?photoIds},
     ) as Map<String, dynamic>,
   );
 
@@ -914,12 +915,13 @@ class ApiPrayerTopicRepository
   Future<PrayerAnswer> publishAnswer(
     String topicId,
     String requestId,
-    String body,
-  ) async => PrayerAnswer.fromJson(
+    String body, {
+    List<String>? photoIds,
+  }) async => PrayerAnswer.fromJson(
     await _request(
       'POST',
       '$_feed/${Uri.encodeComponent(topicId)}/answers',
-      body: {'requestId': requestId, 'body': body},
+      body: {'requestId': requestId, 'body': body, 'photoIds': ?photoIds},
     ) as Map<String, dynamic>,
   );
 
