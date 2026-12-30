@@ -22,6 +22,10 @@ Future<Uint8List?> pickProfilePhoto() async {
     ],
   );
   if (image == null) return null;
+  return preparePhoto(image);
+}
+
+Future<Uint8List> preparePhoto(XFile image) async {
   if (await image.length() > 10 * 1024 * 1024) {
     throw const PrayerTopicFailure('10MB 이하의 사진을 선택해 주세요.');
   }
@@ -88,8 +92,36 @@ Future<void> showProfilePhoto(
   );
 }
 
+Future<void> openGallery(
+  BuildContext context,
+  PrayerFeedRepository repository,
+  FeedTopic topic,
+  int index,
+) => showDialog<void>(
+  context: context,
+  barrierColor: Colors.black,
+  builder: (_) => StatefulBuilder(
+    builder: (context, refresh) {
+      final id = topic.photoIds[index];
+      return _PhotoViewer(
+        key: ValueKey(id),
+        userName: '${index + 1} / ${topic.photoIds.length}',
+        onSlide: (delta) {
+          if (index + delta >= 0 && index + delta < topic.photoIds.length) {
+            refresh(() => index += delta);
+          }
+        },
+        load: () => repository.topicPhoto(topic.id, id, 'FULL'),
+      );
+    },
+  ),
+);
+
 class _PhotoViewer extends StatefulWidget {
+  final ValueChanged<int>? onSlide;
   const _PhotoViewer({
+    super.key,
+    this.onSlide,
     required this.userName,
     required this.load,
     this.onChange,
@@ -118,6 +150,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
   final _tween = Matrix4Tween();
   Offset _tap = Offset.zero;
   double? _drag;
+  double _dx = 0;
   bool get _zoomed => _transform.value.getMaxScaleOnAxis() > 1.01;
 
   @override
@@ -198,7 +231,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
       ],
       Expanded(
         child: Text(
-          '@${widget.userName}',
+          widget.onSlide == null ? '@${widget.userName}' : widget.userName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -228,17 +261,25 @@ class _PhotoViewerState extends State<_PhotoViewer>
       transformationController: _transform,
       onInteractionStart: (details) {
         _zoom.stop();
+        _dx = 0;
         _drag = !_zoomed && details.pointerCount == 1 ? 0 : null;
       },
       onInteractionUpdate: (details) {
         if (_zoomed || details.pointerCount != 1 || details.scale != 1) {
           _drag = null;
         } else if (_drag != null) {
+          _dx += details.focalPointDelta.dx;
           _drag = _drag! + details.focalPointDelta.dy;
         }
       },
       onInteractionEnd: (_) {
-        if ((_drag ?? 0) > 72 && !_zoomed) Navigator.pop(context);
+        if (_drag != null && !_zoomed) {
+          if (_dx.abs() > 60 && _dx.abs() > _drag!.abs()) {
+            widget.onSlide?.call(_dx < 0 ? 1 : -1);
+          } else if (_drag! > 72) {
+            Navigator.pop(context);
+          }
+        }
         _drag = null;
       },
       child: Center(
@@ -248,7 +289,10 @@ class _PhotoViewerState extends State<_PhotoViewer>
             bytes,
             fit: BoxFit.contain,
             filterQuality: FilterQuality.medium,
-            semanticLabel: AppCopy.text(context, '프로필 사진'),
+            semanticLabel: AppCopy.text(
+              context,
+              widget.onSlide == null ? '프로필 사진' : '기도 사진',
+            ),
             errorBuilder: (_, _, _) => _retry(),
           ),
         ),

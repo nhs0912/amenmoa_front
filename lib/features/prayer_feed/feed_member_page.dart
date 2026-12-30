@@ -9,6 +9,7 @@ import 'member_safety.dart';
 import 'feed_presentation.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
+import 'topic_photos.dart';
 import 'prayer_activity_page.dart';
 import 'prayer_participants_page.dart';
 import 'profile_photo.dart';
@@ -1000,6 +1001,12 @@ class _MemberTopicsState extends State<_MemberTopics> {
                                 ),
                               ),
                             ],
+                            if (post.photoIds.isNotEmpty)
+                              TopicGallery(
+                                widget.repository,
+                                post,
+                                key: ValueKey((post.id, post.photoIds.join())),
+                              ),
                             if (post.tags.isNotEmpty) ...[
                               const SizedBox(height: 12),
                               Wrap(

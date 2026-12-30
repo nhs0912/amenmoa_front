@@ -1282,6 +1282,8 @@ void main() {
       await tester.tap(find.text('지정한 친구만 보기').last);
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('기도제목 올리기', skipOffstage: false));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('기도제목 올리기'));
       await tester.pump();
       expect(find.text('공개할 친구를 1명 이상 선택해 주세요.'), findsOneWidget);
@@ -1297,7 +1299,7 @@ void main() {
       expect(find.text('선택한 친구 1명'), findsOneWidget);
       expect(find.text('@grace'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('기도제목 올리기'));
+      await tester.ensureVisible(find.text('기도제목 올리기', skipOffstage: false));
       await tester.pumpAndSettle();
       await tester.tap(find.text('기도제목 올리기'));
       await tester.pumpAndSettle();

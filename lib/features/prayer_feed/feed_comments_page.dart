@@ -14,6 +14,7 @@ import 'feed_presentation.dart';
 import 'feed_text_input.dart';
 import 'mention_suggestions.dart';
 import 'prayer_feed.dart';
+import 'topic_photos.dart';
 import 'prayer_participants_page.dart';
 
 const _igTextSecondary = Color(0xFF737373);
@@ -785,6 +786,12 @@ class _FeedCommentsPageState extends State<FeedCommentsPage> {
                                         ),
                                   ),
                                 ],
+                                if (widget.topic.photoIds.isNotEmpty)
+                                  TopicGallery(
+                                    widget.repository,
+                                    widget.topic,
+                                    key: ValueKey(widget.topic.photoIds.join()),
+                                  ),
                                 const SizedBox(height: 8),
                                 const Divider(height: 1, color: _igDivider),
                                 const SizedBox(height: 2),

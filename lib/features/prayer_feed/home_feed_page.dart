@@ -22,6 +22,7 @@ import 'group_announcements.dart';
 import 'prayer_participants_page.dart';
 import 'prayer_answers.dart';
 import 'prayer_feed.dart';
+import 'topic_photos.dart';
 import 'reaction_buttons.dart';
 import 'topic_composer_page.dart';
 
@@ -2464,6 +2465,12 @@ class _TopicCard extends StatelessWidget {
                           ],
                         ],
                       ),
+                    ),
+                  if (topic.photoIds.isNotEmpty)
+                    TopicGallery(
+                      repository,
+                      topic,
+                      key: ValueKey((topic.id, topic.photoIds.join())),
                     ),
                   if (topic.tags.isNotEmpty) ...[
                     const SizedBox(height: 12),

@@ -144,7 +144,7 @@ class ApiPrayerTopicRepository
       final request = http.Request(method, uri)
         ..headers['Authorization'] = 'Bearer $token'
         ..headers['Accept'] = image
-            ? 'image/png, application/json'
+            ? 'image/png, image/jpeg, application/json'
             : 'application/json';
       if (path == 'v1/me/devices/watch') {
         final installation = await _installation;
@@ -295,6 +295,19 @@ class ApiPrayerTopicRepository
     if (path == 'blocks') _avatars.clear();
   }
 
+  @override
+  Future<String> uploadTopicPhoto(Uint8List bytes) async =>
+      (await _request('POST', '$_feed/photos', body: bytes) as Map)['id']
+          as String;
+  @override
+  Future<Uint8List> topicPhoto(String topic, String id, String size) async =>
+      await _request(
+        'GET',
+        '$_feed/$topic/photos/$id',
+        query: {'size': size},
+        image: true,
+      ) as Uint8List;
+
   static const _feed = 'v1/prayer-feed';
 
   @override
@@ -334,6 +347,7 @@ class ApiPrayerTopicRepository
     String? groupId,
     List<String>? recipientIds,
     List<String> tags = const [],
+    List<String>? photoIds,
   }) async {
     final data = await _request(
       'POST',
@@ -347,6 +361,7 @@ class ApiPrayerTopicRepository
         if (recipientIds != null)
           'recipientIds': recipientIds.map(int.parse).toList(),
         'tags': tags,
+        'photoIds': ?photoIds,
       },
     );
     return FeedTopic.fromJson(data as Map<String, dynamic>);
@@ -366,6 +381,7 @@ class ApiPrayerTopicRepository
     required String title,
     required String body,
     required List<String> tags,
+    List<String>? photoIds,
     FeedVisibility? visibility,
     String? groupId,
     List<String>? recipientIds,
@@ -377,6 +393,7 @@ class ApiPrayerTopicRepository
         'title': title,
         'body': body,
         'tags': tags,
+        'photoIds': ?photoIds,
         'visibility': ?visibility?.apiValue,
         'groupId': ?groupId,
         if (recipientIds != null)

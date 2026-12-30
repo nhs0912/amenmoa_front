@@ -9,6 +9,7 @@ import 'community_picker.dart';
 import 'mention_suggestions.dart';
 import 'feed_text_input.dart';
 import 'prayer_feed.dart';
+import 'topic_photos.dart';
 
 class TopicComposerPage extends StatefulWidget {
   const TopicComposerPage({
@@ -34,6 +35,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
   final _body = MentionEditingController();
   final _bodyFocus = FocusNode();
   static final _separator = RegExp(r'[,，、\s]');
+  late final _photos = PhotoDraft(widget.editing);
   final _tags = MentionEditingController();
   final _confirmedTags = <String>[];
   final _tagsFocus = FocusNode();
@@ -94,6 +96,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
     _titleFocus.dispose();
     _body.dispose();
     _bodyFocus.dispose();
+    _photos.dispose();
     _tags.dispose();
     _tagsFocus.dispose();
     super.dispose();
@@ -186,17 +189,21 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
       setState(() => _error = '공개할 친구를 1명 이상 선택해 주세요.');
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
+      final ids = await _photos.upload(widget.repository);
+      if (!mounted) return;
       if (widget.editing case final topic?) {
         await widget.repository.editTopic(
           topic.id,
           title: _title.text.trim(),
           body: _body.text.trim(),
           tags: _tagValues,
+          photoIds: ids,
           visibility: _audienceChanged ? _visibility : null,
           groupId: _audienceChanged ? _selectedGroupId : null,
           recipientIds: _audienceChanged ? _selectedRecipientIds : null,
@@ -210,6 +217,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           groupId: _selectedGroupId,
           recipientIds: _selectedRecipientIds,
           tags: _tagValues,
+          photoIds: ids,
         );
         widget.onPublished?.call(topic);
       }
@@ -232,7 +240,8 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
     child: Form(
       key: _form,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 40),
         children: [
           TextFormField(
             controller: _title,
@@ -260,6 +269,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
           ),
           TextFormField(
             controller: _body,
+            scrollPadding: const EdgeInsets.all(32),
             focusNode: _bodyFocus,
             selectAllOnFocus: false,
             magnifierConfiguration: TextMagnifierConfiguration.disabled,
@@ -281,6 +291,7 @@ class _TopicComposerPageState extends State<TopicComposerPage> {
             focusNode: _bodyFocus,
             repository: widget.repository,
           ),
+          PhotoStrip(_photos, widget.repository, _saving),
           FormField<String>(
             validator: _validateTags,
             builder: (field) => ListenableBuilder(

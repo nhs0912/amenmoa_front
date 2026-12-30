@@ -69,6 +69,7 @@ class FeedTopic {
       groupName = json['groupName'] as String?,
       groupId = json['groupId'] as String?,
       createdAt = DateTime.parse(json['createdAt'] as String),
+      photoIds = List<String>.from(json['photoIds'] as List? ?? const []),
       tags = List<String>.from(json['tags'] as List? ?? const []),
       recipients = {
         for (final entry in (json['recipients'] as Map? ?? const {}).entries)
@@ -105,6 +106,7 @@ class FeedTopic {
        groupName = topic.groupName,
        groupId = topic.groupId,
        createdAt = topic.createdAt,
+       photoIds = topic.photoIds,
        tags = topic.tags,
        recipients = topic.recipients,
        hideLikeCount = topic.hideLikeCount,
@@ -123,6 +125,7 @@ class FeedTopic {
   final FeedVisibility visibility;
   final String? groupName, groupId, repostedBy;
   final DateTime createdAt;
+  final List<String> photoIds;
   final List<String> tags;
   final Map<String, String> recipients;
   final FeedInteractions interactions;
@@ -399,6 +402,9 @@ typedef PrayerParticipantPage = ({
 typedef FeedConnectionPage = ({List<FeedMember> items, String? nextBefore});
 
 abstract interface class PrayerFeedRepository {
+  Future<String> uploadTopicPhoto(Uint8List bytes);
+  Future<Uint8List> topicPhoto(String topic, String id, String size);
+
   Future<void> startTopicTimer(String topicId, String sessionId);
 
   Future<FeedPage> loadFeed(FeedSource source, {String? before});
@@ -441,12 +447,14 @@ abstract interface class PrayerFeedRepository {
     String? groupId,
     List<String>? recipientIds,
     List<String> tags = const [],
+    List<String>? photoIds,
   });
   Future<void> editTopic(
     String topicId, {
     required String title,
     required String body,
     required List<String> tags,
+    List<String>? photoIds,
     FeedVisibility? visibility,
     String? groupId,
     List<String>? recipientIds,
