@@ -117,46 +117,6 @@ class PhotoStrip extends StatelessWidget {
     }
   }
 
-  Future<void> position(BuildContext context, int index) async {
-    final result = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                AppCopy.text(context, '사진 순서 변경'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (int i = 0; i < draft._items.length; i++)
-                    ChoiceChip(
-                      showCheckmark: false,
-                      selected: i == index,
-                      label: Text('${i + 1}'),
-                      onSelected: (_) => Navigator.pop(context, i),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (result != null && context.mounted && result != index) {
-      draft.move(index, result);
-    }
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: draft,
@@ -247,16 +207,24 @@ class PhotoStrip extends StatelessWidget {
                           draft.move(items.indexOf(d.data), i),
                       builder: (context, over, _) {
                         final radius = BorderRadius.circular(15);
-                        return LongPressDraggable<_Item>(
+                        return Draggable<_Item>(
                           data: item,
-                          maxSimultaneousDrags: busy ? 0 : 1,
-                          feedback: Material(
-                            elevation: 10,
-                            borderRadius: radius,
-                            clipBehavior: Clip.antiAlias,
-                            child: SizedBox.square(
-                              dimension: width,
-                              child: image(item),
+                          maxSimultaneousDrags: busy || items.length < 2
+                              ? 0
+                              : 1,
+                          feedback: Opacity(
+                            opacity: .84,
+                            child: Transform.scale(
+                              scale: .86,
+                              child: Material(
+                                elevation: 10,
+                                borderRadius: radius,
+                                clipBehavior: Clip.antiAlias,
+                                child: SizedBox.square(
+                                  dimension: width,
+                                  child: image(item),
+                                ),
+                              ),
                             ),
                           ),
                           childWhenDragging: DecoratedBox(
@@ -270,12 +238,7 @@ class PhotoStrip extends StatelessWidget {
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                GestureDetector(
-                                  onTap: busy || items.length < 2
-                                      ? null
-                                      : () => position(context, i),
-                                  child: image(item),
-                                ),
+                                image(item),
                                 Positioned(
                                   left: 6,
                                   top: 7,
@@ -375,7 +338,7 @@ class PhotoStrip extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    AppCopy.text(context, '길게 눌러 옮기거나 탭해서 순서를 선택하세요.'),
+                    AppCopy.text(context, '사진을 끌어 원하는 위치에 놓으세요.'),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

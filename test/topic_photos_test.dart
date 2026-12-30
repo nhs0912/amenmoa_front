@@ -93,7 +93,7 @@ void main() {
     });
   });
 
-  testWidgets('photo grid can change cover by tap and drag on narrow phone', (
+  testWidgets('photo grid can change cover by immediate drag on narrow phone', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -105,27 +105,27 @@ void main() {
       MaterialApp(home: Scaffold(body: PhotoStrip(draft, repository, false))),
     );
     await tester.pumpAndSettle();
-    final tiles = find
-        .byWidgetPredicate((w) => w is LongPressDraggable)
-        .evaluate();
-    expect(tiles.length, 2);
-    await tester.tapAt(
-      tester.getCenter(
-        find.byWidgetPredicate((w) => w is LongPressDraggable).last,
-      ),
-    );
+    final grid = find.byWidgetPredicate((w) => w is Draggable);
+    expect(grid, findsNWidgets(2));
+    await tester.tap(grid.last);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, '1'));
-    await tester.pumpAndSettle();
-    expect(await draft.upload(repository), ['b', 'a']);
-    final grid = find.byWidgetPredicate((w) => w is LongPressDraggable);
-    final drag = await tester.startGesture(tester.getCenter(grid.first));
-    await tester.pump(const Duration(milliseconds: 650));
-    await drag.moveTo(tester.getCenter(grid.last));
-    await tester.pump();
-    await drag.up();
+    expect(find.byType(ChoiceChip), findsNothing);
     expect(await draft.upload(repository), ['a', 'b']);
-    await tester.pumpAndSettle();
+    for (final from in [1, 0]) {
+      final start = tester.getCenter(grid.at(from));
+      final end = tester.getCenter(grid.at(1 - from));
+      final drag = await tester.startGesture(start);
+      await drag.moveTo(Offset.lerp(start, end, .3)!);
+      await tester.pump(const Duration(milliseconds: 16));
+      await drag.moveTo(end);
+      await tester.pump();
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(
+        await draft.upload(repository),
+        from == 1 ? ['b', 'a'] : ['a', 'b'],
+      );
+    }
   });
   testWidgets('only known mentions have a profile avatar', (tester) async {
     await tester.pumpWidget(
