@@ -493,9 +493,9 @@ class _TopicGalleryState extends State<TopicGallery> with GalleryControls {
                         ),
                       ),
                     ),
-                    if (arrows)
+                    if (controlsVisible)
                       ...photoArrows(context, current, ids.length, step),
-                    if (arrows && ids.length > 1)
+                    if (controlsVisible && ids.length > 1)
                       Positioned(
                         right: 12,
                         top: 12,

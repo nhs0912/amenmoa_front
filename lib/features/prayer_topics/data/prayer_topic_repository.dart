@@ -1154,6 +1154,7 @@ class ApiPrayerTopicRepository
             id: member['id'] as String,
             userName: member['userName'] as String,
             name: member['name'] as String?,
+            avatarVersion: member['avatarVersion'] as String?,
             mine: member['mine'] == true,
           ),
       ],

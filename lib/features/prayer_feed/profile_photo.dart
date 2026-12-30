@@ -62,6 +62,24 @@ Future<void> showProfilePhoto(
 }) async {
   final version = member.avatarVersion;
   if (version == null) return;
+  await showMemberPhoto(
+    context,
+    repository,
+    member.id,
+    member.userName,
+    version,
+    onChange: member.mine ? onChange : null,
+  );
+}
+
+Future<void> showMemberPhoto(
+  BuildContext context,
+  PrayerFeedRepository repository,
+  String memberId,
+  String userName,
+  String version, {
+  VoidCallback? onChange,
+}) async {
   await showGeneralDialog<void>(
     context: context,
     barrierLabel: AppCopy.text(context, '닫기'),
@@ -83,13 +101,10 @@ Future<void> showProfilePhoto(
       ),
     ),
     pageBuilder: (_, _, _) => _PhotoViewer(
-      userName: member.userName,
-      load: () => repository.loadMemberAvatar(
-        member.id,
-        version,
-        size: AvatarSize.full,
-      ),
-      onChange: member.mine ? onChange : null,
+      userName: userName,
+      load: () =>
+          repository.loadMemberAvatar(memberId, version, size: AvatarSize.full),
+      onChange: onChange,
     ),
   );
 }
@@ -182,13 +197,13 @@ class _PhotoViewer extends StatefulWidget {
 
 mixin GalleryControls<T extends StatefulWidget> on State<T> {
   Timer? _hide;
-  bool arrows = true;
+  bool controlsVisible = true;
   void reveal() {
     _hide?.cancel();
-    if (!arrows) setState(() => arrows = true);
+    if (!controlsVisible) setState(() => controlsVisible = true);
     _hide = Timer(const Duration(seconds: 2), () {
       if (mounted && !MediaQuery.accessibleNavigationOf(context)) {
-        setState(() => arrows = false);
+        setState(() => controlsVisible = false);
       }
     });
   }
@@ -460,6 +475,40 @@ class _PhotoViewerState extends State<_PhotoViewer>
     ],
   );
 
+  Widget _pageDots() => Align(
+    alignment: Alignment.bottomCenter,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Material(
+        color: Colors.black54,
+        borderRadius: BorderRadius.circular(24),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < widget.count; i++)
+              Semantics(
+                selected: i == widget.page,
+                label: '${i + 1} / ${widget.count}',
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => widget.onSlide!(i - widget.page),
+                  child: SizedBox(
+                    width: 36,
+                    height: 44,
+                    child: Icon(
+                      Icons.circle,
+                      size: i == widget.page ? 12 : 8,
+                      color: i == widget.page ? Colors.white : Colors.white54,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   Widget _content(AsyncSnapshot<Uint8List> snapshot) {
     final bytes = snapshot.data;
     if (snapshot.hasError) return _retry();
@@ -483,13 +532,8 @@ class _PhotoViewerState extends State<_PhotoViewer>
                 fit: StackFit.expand,
                 children: [
                   _image(bytes),
-                  if (widget.onSlide != null && arrows && !_zoomed)
-                    ...photoArrows(
-                      context,
-                      widget.page,
-                      widget.count,
-                      widget.onSlide!,
-                    ),
+                  if (widget.count > 1 && controlsVisible && !_zoomed)
+                    _pageDots(),
                 ],
               ),
             ),

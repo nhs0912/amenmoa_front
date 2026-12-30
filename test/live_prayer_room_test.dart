@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:amenmoa_front/features/prayer_feed/feed_presentation.dart';
 
 import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart'
     show PrayerRoom;
@@ -134,13 +137,20 @@ void main() {
     };
     final people = <Map<String, Object>>[
       {'id': '8', 'userName': 'grace', 'name': '은혜', 'mine': true},
-      {'id': '9', 'userName': 'hope'},
+      {'id': '9', 'userName': 'hope', 'avatarVersion': 'v1'},
     ];
+    final sizes = <String?>[];
+    final image = File('assets/design/prayer-forest.jpg').readAsBytesSync();
     final repository = ApiPrayerTopicRepository(
       baseUri: Uri.parse('https://amenmoa.example'),
       accessToken: () async => 'test-token',
       isSignedIn: () => true,
       httpClient: MockClient((request) async {
+        if (request.url.path == '$base/members/9/avatar') {
+          expect(request.url.queryParameters['version'], 'v1');
+          sizes.add(request.url.queryParameters['size']);
+          return http.Response.bytes(image, 200);
+        }
         if (request.url.path.startsWith('$base/rooms/7/presence/')) {
           return http.Response('', 204);
         }
@@ -176,6 +186,14 @@ void main() {
     await tester.tap(find.text('참여자 2명'));
     await tester.pumpAndSettle();
     expect(find.text('@grace'), findsOneWidget);
+    final avatars = find.byType(FeedAvatar);
+    expect(tester.widget<FeedAvatar>(avatars.first).onTap, isNull);
+    expect(sizes, ['SMALL']);
+    await tester.tap(avatars.last);
+    await tester.pumpAndSettle();
+    expect(sizes, ['SMALL', 'FULL']);
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('닫기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('같이 기도하기'));

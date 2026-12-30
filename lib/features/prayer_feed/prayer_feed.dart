@@ -328,6 +328,7 @@ class PrayerRoom {
 }
 
 typedef LiveRoomMember = ({
+  String? avatarVersion,
   String id,
   String userName,
   String? name,

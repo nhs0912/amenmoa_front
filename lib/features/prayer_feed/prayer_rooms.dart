@@ -13,7 +13,9 @@ import '../experience/experience.dart';
 import '../experience/prayer_timer_journal.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'community_picker.dart';
+import 'feed_presentation.dart';
 import 'prayer_feed.dart';
+import 'profile_photo.dart';
 
 class PrayerRoomDirectory extends StatefulWidget {
   const PrayerRoomDirectory({
@@ -1299,8 +1301,22 @@ class _LiveParticipantsSheetState extends State<_LiveParticipantsSheet> {
                   itemCount: data.people.length,
                   itemBuilder: (context, index) {
                     final person = data.people[index];
+                    final version = person.avatarVersion;
                     return ListTile(
-                      leading: const Icon(Icons.person_outline),
+                      leading: FeedAvatar(
+                        repository: widget.repository,
+                        memberId: person.id,
+                        version: version,
+                        onTap: version == null
+                            ? null
+                            : () => showMemberPhoto(
+                                context,
+                                widget.repository,
+                                person.id,
+                                person.userName,
+                                version,
+                              ),
+                      ),
                       title: Text('@${person.userName}'),
                       subtitle: person.name == null ? null : Text(person.name!),
                     );
