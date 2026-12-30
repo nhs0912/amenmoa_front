@@ -1,5 +1,9 @@
 import 'dart:convert';
 
+import 'package:amenmoa_front/features/prayer_feed/prayer_feed.dart'
+    show PrayerRoom;
+import 'package:amenmoa_front/features/experience/prayer_timer_journal.dart';
+
 import 'package:amenmoa_front/features/experience/experience.dart';
 import 'package:amenmoa_front/features/experience/prayer_timer.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_rooms.dart';
@@ -11,6 +15,52 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('room session survives a browser journal round trip', () {
+    final start = DateTime.utc(2026, 12, 11);
+    final draft = PrayerTimerDraft(
+      roomId: '7',
+      session: 'room-session',
+      runningSince: start,
+      accumulatedMilliseconds: 0,
+      entry: PrayerEntry('id', 'title', 0, start, '', '기도방'),
+    );
+    final saved = PrayerTimerDraft.fromJson(
+      jsonDecode(jsonEncode(draft.toJson())) as Map<String, dynamic>,
+    );
+    expect(saved.roomId, '7');
+    expect(saved.session, 'room-session');
+    expect(saved.canResumeAt(start.add(const Duration(minutes: 6))), isTrue);
+    expect(saved.runningSince, start);
+  });
+  testWidgets('countdown returns ready at zero', (tester) async {
+    final room = PrayerRoom.fromJson({
+      'id': '1',
+      'title': 'test',
+      'activeCount': 0,
+      'open': false,
+      'startsAt': DateTime.now().toIso8601String(),
+    });
+    bool? ready;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              ready = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(builder: (_) => RoomCountdown(room)),
+              );
+            },
+            child: const Text('enter'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('enter'));
+    await tester.pumpAndSettle();
+    expect(ready, true);
+  });
+
   testWidgets('shows the live roster before joining and while the timer runs', (
     tester,
   ) async {
@@ -234,6 +284,11 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('라이브 기도방'));
+    await tester.pumpAndSettle();
+    expect(find.text('15분 목표 기도방'), findsNothing);
+    await tester.tap(find.text('목표기도방'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('같이 기도하기'));
     await tester.pumpAndSettle();

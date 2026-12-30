@@ -1340,6 +1340,8 @@ class TimerPage extends StatefulWidget {
     this.onViewRecords,
     this.roomActions,
     this.roomGoalMinutes,
+    this.roomId,
+    this.roomSession,
     this.isLiveRoom = false,
     this.liveRoomStartedAt,
     this.timerOptions,
@@ -1355,6 +1357,7 @@ class TimerPage extends StatefulWidget {
   final VoidCallback? onSaved, onViewRecords;
   final List<Widget>? roomActions;
   final int? roomGoalMinutes;
+  final String? roomId, roomSession;
   final bool isLiveRoom;
   final DateTime? liveRoomStartedAt;
   final ({PrayerTimerMode mode, int minutes})? timerOptions;
@@ -1456,7 +1459,9 @@ class _TimerPageState extends State<TimerPage>
   }
 
   bool get _canResumeInBrowser =>
-      !_inBasket && kIsWeb && widget.roomActions == null;
+      !_inBasket &&
+      kIsWeb &&
+      (widget.roomActions == null || widget.roomId != null);
 
   PrayerEntry _entry(DateTime date) => PrayerEntry(
     id,
@@ -1483,6 +1488,8 @@ class _TimerPageState extends State<TimerPage>
     final stored = await widget.store.checkpointTimer(
       PrayerTimerDraft(
         entry: _entry(now),
+        roomId: widget.roomId,
+        session: widget.roomSession,
         goalAt: end,
         goalSeconds: clock.goal?.inSeconds,
         accumulatedMilliseconds: _canResumeInBrowser
@@ -2051,7 +2058,7 @@ class _TimerPageState extends State<TimerPage>
                             Expanded(
                               child: _buildTimerToggle(
                                 label: '화면 유지',
-                                emoji: '☀️',
+                                icon: Icons.wb_sunny_outlined,
                                 selected: _keepScreenOn,
                                 changing: _changingScreenOption,
                                 foreground: foreground,
@@ -2064,7 +2071,7 @@ class _TimerPageState extends State<TimerPage>
                             Expanded(
                               child: _buildTimerToggle(
                                 label: '어두운 모드',
-                                emoji: '🌙',
+                                icon: Icons.dark_mode_outlined,
                                 selected: _dimScreen,
                                 foreground: foreground,
                                 accent: accent,
@@ -2273,7 +2280,7 @@ class _TimerPageState extends State<TimerPage>
 
   Widget _buildTimerToggle({
     required String label,
-    required String emoji,
+    required IconData icon,
     required bool selected,
     required Color foreground,
     required Color accent,
@@ -2303,9 +2310,7 @@ class _TimerPageState extends State<TimerPage>
         onPressed: changing ? null : () => onSelected(!selected),
         child: Row(
           children: [
-            ExcludeSemantics(
-              child: Text(emoji, style: const TextStyle(fontSize: 17)),
-            ),
+            ExcludeSemantics(child: Icon(icon, size: 20)),
             const SizedBox(width: 6),
             Expanded(
               child: Column(
@@ -2393,17 +2398,26 @@ class _TimerPageState extends State<TimerPage>
                             ? '목표 시간 완료'
                             : clock.running
                             ? '기도 중'
+                            : widget.roomId != null
+                            ? '일시정지'
                             : '잠시 쉬는 중',
-                        style: TextStyle(color: accent),
+                        style: TextStyle(
+                          color: !clock.running && !clock.goalReached
+                              ? const Color(0xffffcc80)
+                              : accent,
+                          fontSize: !clock.running ? 22 : 16,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                      if (_isSyncedLiveRoom) ...[
+                      if (_isSyncedLiveRoom ||
+                          widget.roomGoalMinutes != null) ...[
                         const SizedBox(height: 6),
                         UiText(
                           '내 참여 시간 {time}',
                           values: {'time': clockLabel(clock.elapsed.inSeconds)},
                           style: TextStyle(
-                            color: foreground.withValues(alpha: 0.85),
-                            fontSize: 12.5,
+                            color: foreground,
+                            fontSize: 21,
                             fontWeight: FontWeight.w600,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),

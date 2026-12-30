@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../app/localization/app_language.dart';
 
 import 'dart:typed_data';
@@ -178,8 +180,34 @@ class _PhotoViewer extends StatefulWidget {
   State<_PhotoViewer> createState() => _PhotoViewerState();
 }
 
+mixin GalleryControls<T extends StatefulWidget> on State<T> {
+  Timer? _hide;
+  bool arrows = true;
+  void reveal() {
+    _hide?.cancel();
+    if (!arrows) setState(() => arrows = true);
+    _hide = Timer(const Duration(seconds: 2), () {
+      if (mounted && !MediaQuery.accessibleNavigationOf(context)) {
+        setState(() => arrows = false);
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    reveal();
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    super.dispose();
+  }
+}
+
 class _PhotoViewerState extends State<_PhotoViewer>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, GalleryControls {
   late Future<Uint8List> _photo = widget.load();
   final _transform = TransformationController();
   late final AnimationController _zoom =
@@ -202,6 +230,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
   void didUpdateWidget(_PhotoViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.page == oldWidget.page) return;
+    reveal();
     direction = widget.page > oldWidget.page ? 1 : -1;
     _zoom.stop();
     _transform.value = Matrix4.identity();
@@ -311,6 +340,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
 
   Widget _image(Uint8List bytes) => GestureDetector(
     behavior: HitTestBehavior.opaque,
+    onTap: widget.onSlide == null ? null : reveal,
     onDoubleTapDown: (event) => _tap = event.localPosition,
     onDoubleTap: () => _toggle(_tap),
     child: InteractiveViewer(
@@ -453,7 +483,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
                 fit: StackFit.expand,
                 children: [
                   _image(bytes),
-                  if (widget.onSlide != null && !_zoomed)
+                  if (widget.onSlide != null && arrows && !_zoomed)
                     ...photoArrows(
                       context,
                       widget.page,

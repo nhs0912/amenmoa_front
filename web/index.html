@@ -431,6 +431,7 @@
     <span id="amenmoa-startup-label" role="status"></span>
     <div id="world-prayers" hidden style="white-space:pre-line;line-height:1.7;font-size:14px;margin-bottom:16px"></div>
     <progress max="4" aria-labelledby="amenmoa-startup-label"></progress>
+    <strong id="startup-percent" style="font-size:15px;font-variant-numeric:tabular-nums">0%</strong>
     <button id="amenmoa-startup-retry" type="button" hidden>다시 불러오기</button>
   </div>
   <script>
@@ -457,13 +458,17 @@
         if (Object.hasOwn(messages, language)) document.documentElement.lang = language;
       } catch (_) { /* Keep the default language. */ }
       const copy = () => messages[document.documentElement.lang] ?? messages.ko;
+      function stage(value) {
+        progress.value = Math.max(progress.value, value);
+        document.getElementById('startup-percent').textContent = Math.round(progress.value * 100 / progress.max) + '%';
+      }
       let delay;
       window.amenmoaStartupPending = () => !startup.hidden;
       window.amenmoaShowStartup = (updating) => {
         clearTimeout(delay);
         document.getElementById('amenmoa-startup-name').textContent =
           names[document.documentElement.lang] ?? names.ko;
-        if (updating) progress.value = 1;
+        stage(1);
         label.textContent = copy()[updating ? 1 : 0];
         retry.textContent = copy()[3];
         retry.hidden = true;
@@ -477,7 +482,7 @@
       retry.onclick = () => location.reload();
       window.amenmoaFinishStartup = () => {
         clearTimeout(delay);
-        progress.value = progress.max;
+        stage(4);
         startup.hidden = true;
         if (release !== 'local') {
           try { localStorage.setItem(lastOpenedKey, release); } catch (_) {}
@@ -509,8 +514,7 @@
             return label+' '+n.toLocaleString(lang)+unit+' · '+time;
           };
           const target = document.getElementById('world-prayers');
-          const note = {ko:'비공개 기도 포함',en:'Includes private prayers',ja:'非公開の祈りを含む'};
-          target.textContent = line(all,data.people,data.seconds)+'\n'+line(day,data.yesterdayPeople,data.yesterdaySeconds)+'\n'+(note[lang] || note.ko);
+          target.textContent = line(all,data.people,data.seconds)+'\n'+line(day,data.yesterdayPeople,data.yesterdaySeconds);
           target.hidden = false;
         };
         try {
@@ -524,14 +528,14 @@
         localStorage.setItem('amenmoa.world',JSON.stringify({url,at:Date.now(),data}));
       })().catch(()=>{});
 
-      if (updating) {
+      {
         document.addEventListener('load', event => {
           if (event.target.id === 'amenmoa-bootstrap') {
-            progress.value = Math.max(progress.value, 2);
+            stage(2);
           }
         }, true);
         window.addEventListener('flutter-first-frame', () => {
-          progress.value = Math.max(progress.value, 3);
+          stage(3);
         }, {once: true});
       }
     })();

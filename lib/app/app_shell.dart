@@ -171,6 +171,12 @@ class _AppShellState extends State<AppShell> {
               }
               final entry = draft.entry;
               store.beginTimer(entry.id);
+              if (draft.roomId != null &&
+                  draft.session != null &&
+                  feed is ApiPrayerTopicRepository) {
+                openPage(context, restoreRoomTimer(store, feed, draft));
+                return;
+              }
               openPage(
                 context,
                 TimerPage(

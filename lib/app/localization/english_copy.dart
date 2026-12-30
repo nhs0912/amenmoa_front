@@ -1,4 +1,7 @@
 const englishCopy = <String, String>{
+  '시간이 되면 자동으로 기도가 시작돼요.': 'Prayer will begin automatically.',
+  '기도 시작까지': 'Prayer starts in',
+  '미리 입장하기': 'Enter early',
   "프로필 옵션": "Profile options",
   "사용자 신고": "Report user",
   "신고 사유를 선택해 주세요.": "Choose a reason for reporting this account.",

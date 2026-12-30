@@ -423,7 +423,7 @@ class TopicGallery extends StatefulWidget {
   State<TopicGallery> createState() => _TopicGalleryState();
 }
 
-class _TopicGalleryState extends State<TopicGallery> {
+class _TopicGalleryState extends State<TopicGallery> with GalleryControls {
   int current = 0;
   final pages = PageController(keepPage: false);
   @override
@@ -466,7 +466,10 @@ class _TopicGalleryState extends State<TopicGallery> {
                     PageView.builder(
                       controller: pages,
                       itemCount: ids.length,
-                      onPageChanged: (i) => setState(() => current = i),
+                      onPageChanged: (i) {
+                        reveal();
+                        setState(() => current = i);
+                      },
                       itemBuilder: (context, i) => Semantics(
                         button: true,
                         label:
@@ -490,8 +493,9 @@ class _TopicGalleryState extends State<TopicGallery> {
                         ),
                       ),
                     ),
-                    ...photoArrows(context, current, ids.length, step),
-                    if (ids.length > 1)
+                    if (arrows)
+                      ...photoArrows(context, current, ids.length, step),
+                    if (arrows && ids.length > 1)
                       Positioned(
                         right: 12,
                         top: 12,

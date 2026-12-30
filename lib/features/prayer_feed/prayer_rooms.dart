@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/localization/app_language.dart';
 import '../experience/experience.dart';
+import '../experience/prayer_timer_journal.dart';
 import '../prayer_topics/data/prayer_topic_repository.dart';
 import 'community_picker.dart';
 import 'prayer_feed.dart';
@@ -41,9 +42,8 @@ enum _RoomFilter {
 }
 
 class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
-  late var _filter = widget.focusRoomId == null
-      ? _RoomFilter.live
-      : _RoomFilter.all;
+  var _filter = _RoomFilter.all;
+
   var _rooms = <PrayerRoom>[];
   late final Timer _poll;
   bool _loading = false;
@@ -296,12 +296,19 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
     );
   }
 
+  bool _waiting(PrayerRoom room) =>
+      room.startsAt?.isAfter(DateTime.now()) == true;
   Future<void> _join(PrayerRoom room) async {
     if (_joining != null) return;
     final repository = widget.repository;
     final session = newFeedRequestId();
     setState(() => _joining = room.id);
     try {
+      if (_waiting(room)) {
+        final ready = await Navigator.of(context)
+            .push<bool>(MaterialPageRoute(builder: (_) => RoomCountdown(room)));
+        if (!mounted || ready != true) return;
+      }
       await repository.setRoomPresence(room.id, session, true);
       if (!mounted) {
         await repository.setRoomPresence(room.id, session, false);
@@ -330,20 +337,23 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
     } finally {
       if (mounted) {
         setState(() => _joining = null);
-        await _load();
+        await _load(refresh: true);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final rooms = _rooms.where(
-      (room) => switch (_filter) {
-        _RoomFilter.live => room.live,
-        _RoomFilter.goals => room.goalMinutes != null,
-        _RoomFilter.all => true,
-      },
-    );
+    final now = DateTime.now();
+    final rooms = _rooms
+        .where((r) => r.endsAt == null || r.endsAt!.isAfter(now))
+        .where(
+          (room) => switch (_filter) {
+            _RoomFilter.live => room.goalMinutes == null && room.live,
+            _RoomFilter.goals => room.goalMinutes != null,
+            _RoomFilter.all => true,
+          },
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -390,15 +400,51 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
           ),
         for (final room in rooms)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Paper(
+            padding: const EdgeInsets.only(top: 14),
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant
+                      .withValues(alpha: .55),
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x090f4332),
+                    blurRadius: 18,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: room.goalMinutes == null
+                                ? const [Color(0xffc0f1dc), Color(0xff96dbce)]
+                                : const [Color(0xffffe8c4), Color(0xfff6c2ac)],
+                          ),
+                        ),
+                        child: Icon(
+                          room.goalMinutes == null
+                              ? Icons.graphic_eq_rounded
+                              : Icons.timelapse_rounded,
+                          color: const Color(0xff193e34),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(child: heading(room.title)),
-                      if (room.live) const _LiveBadge(),
+                      if (room.live && room.goalMinutes == null)
+                        const _LiveBadge(),
                       if (widget.repository
                           case final ApiPrayerTopicRepository api
                           when kIsWeb &&
@@ -431,6 +477,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                         ),
                     ],
                   ),
+                  const SizedBox(height: 10),
                   if (room.goalMinutes case final minutes?)
                     UiText('목표 {minutes}분', values: {'minutes': minutes}),
                   if (widget.repository case final ApiPrayerTopicRepository api
@@ -453,7 +500,7 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                           : '시작 예정',
                       values: {'count': room.activeCount},
                     ),
-                  if (room.startsAt case final start?)
+                  if (room.startsAt case final start? when !room.open)
                     UiText(
                       '시작 {time}',
                       values: {'time': _timeLabel(context, start)},
@@ -463,14 +510,26 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                       '종료 {time}',
                       values: {'time': _timeLabel(context, end)},
                     ),
-                  if (room.open) ...[
-                    const SizedBox(height: 10),
+                  if (room.open || _waiting(room)) ...[
+                    const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
+                      height: 48,
                       child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
                         onPressed: _joining == null ? () => _join(room) : null,
                         icon: const Icon(Icons.volunteer_activism_outlined),
-                        label: UiText(_joining == room.id ? '참여 중' : '같이 기도하기'),
+                        label: UiText(
+                          _joining == room.id
+                              ? '참여 중'
+                              : _waiting(room)
+                              ? '미리 입장하기'
+                              : '같이 기도하기',
+                        ),
                       ),
                     ),
                   ],
@@ -483,15 +542,154 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
   }
 }
 
+class RoomCountdown extends StatefulWidget {
+  const RoomCountdown(this.room, {super.key});
+  final PrayerRoom room;
+  @override
+  State<RoomCountdown> createState() => _CountdownState();
+}
+
+class _CountdownState extends State<RoomCountdown> {
+  late final Timer ticker;
+  int get left =>
+      (widget.room.startsAt!.difference(DateTime.now()).inMilliseconds / 1000)
+          .ceil()
+          .clamp(0, 99999999);
+  @override
+  void initState() {
+    super.initState();
+    ticker = Timer.periodic(const Duration(milliseconds: 250), (t) {
+      if (left == 0 && ModalRoute.of(context)?.isCurrent == true) {
+        t.cancel();
+        Navigator.pop(context, true);
+      } else if (left != last) {
+        setState(() => last = left);
+      }
+    });
+  }
+
+  int last = -1;
+  @override
+  void dispose() {
+    ticker.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = left;
+    return Scaffold(
+      backgroundColor: const Color(0xff103c32),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        title: Text(widget.room.title),
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.spa_outlined,
+                color: Color(0xffc6ebae),
+                size: 44,
+              ),
+              const SizedBox(height: 24),
+              const UiText(
+                '기도 시작까지',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox.square(
+                dimension: 226,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      value: (seconds % 60 == 0 ? 60 : seconds % 60) / 60,
+                      strokeCap: StrokeCap.round,
+                      color: const Color(0xffc6ebae),
+                      backgroundColor: Colors.white12,
+                    ),
+                    Center(
+                      child: Text(
+                        clockLabel(seconds),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 54,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 32),
+              const UiText(
+                '시간이 되면 자동으로 기도가 시작돼요.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget restoreRoomTimer(
+  PrayerStore store,
+  ApiPrayerTopicRepository api,
+  PrayerTimerDraft draft,
+) {
+  final future = api.loadRoom(draft.roomId!);
+  return FutureBuilder<PrayerRoom>(
+    future: future,
+    builder: (context, state) {
+      final room = state.data;
+      if (room != null && room.open) {
+        return _RoomTimer(
+          room: room,
+          session: draft.session!,
+          repository: api,
+          store: store,
+          restored: draft,
+        );
+      }
+      if (state.connectionState != ConnectionState.done) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      return TimerPage(
+        store: store,
+        title: draft.entry.title,
+        kind: draft.entry.kind,
+        restoredTimer: draft,
+        roomId: draft.roomId,
+        roomSession: draft.session,
+      );
+    },
+  );
+}
+
 class _RoomTimer extends StatefulWidget {
   const _RoomTimer({
     required this.room,
     required this.session,
+    this.restored,
     required this.repository,
     required this.store,
   });
   final PrayerRoom room;
   final String session;
+  final PrayerTimerDraft? restored;
   final PrayerFeedRepository repository;
   final PrayerStore store;
 
@@ -499,7 +697,15 @@ class _RoomTimer extends StatefulWidget {
   State<_RoomTimer> createState() => _RoomTimerState();
 }
 
-class _RoomTimerState extends State<_RoomTimer> {
+class _RoomTimerState extends State<_RoomTimer> with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _send(true);
+      unawaited(_loadRoster());
+    }
+  }
+
   late final Timer _heartbeat;
   late final Timer _rosterPoll;
   Timer? _noticeTimer;
@@ -517,6 +723,8 @@ class _RoomTimerState extends State<_RoomTimer> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.restored != null) _send(true);
     if (_isLiveRoom) {
       final scheduled = widget.room.startsAt;
       _liveRoomStartedAt =
@@ -645,6 +853,7 @@ class _RoomTimerState extends State<_RoomTimer> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _disposed = true;
     _heartbeat.cancel();
     _rosterPoll.cancel();
@@ -660,7 +869,14 @@ class _RoomTimerState extends State<_RoomTimer> {
       store: widget.store,
       title: widget.room.title,
       kind: '기도방',
+      onSaved: () {
+        _heartbeat.cancel();
+        _send(false);
+      },
       roomGoalMinutes: widget.room.goalMinutes,
+      restoredTimer: widget.restored,
+      roomId: widget.room.id,
+      roomSession: widget.session,
       isLiveRoom: _isLiveRoom,
       liveRoomStartedAt: _isLiveRoom ? _liveRoomStartedAt : null,
       roomActions: [

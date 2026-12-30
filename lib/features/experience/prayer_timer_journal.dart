@@ -10,6 +10,8 @@ class PrayerTimerDraft {
     this.goalAt,
     this.goalSeconds,
     this.finished = false,
+    this.roomId,
+    this.session,
     this.accumulatedMilliseconds,
     this.runningSince,
     this.body = '',
@@ -20,6 +22,8 @@ class PrayerTimerDraft {
         entry: PrayerEntry.fromJson(json['entry'] as Map<String, dynamic>),
         goalAt: DateTime.tryParse(json['goalAt'] as String? ?? ''),
         goalSeconds: json['goalSeconds'] as int?,
+        roomId: json["roomId"] as String?,
+        session: json["session"] as String?,
         finished: json['finished'] as bool? ?? false,
         accumulatedMilliseconds: json['accumulatedMilliseconds'] as int?,
         runningSince: DateTime.tryParse(json['runningSince'] as String? ?? ''),
@@ -30,6 +34,7 @@ class PrayerTimerDraft {
   final DateTime? goalAt;
   final int? goalSeconds;
   final bool finished;
+  final String? roomId, session;
   final int? accumulatedMilliseconds;
   final DateTime? runningSince;
   final String body;
@@ -72,6 +77,8 @@ class PrayerTimerDraft {
     if (goalAt case final end?) 'goalAt': end.toUtc().toIso8601String(),
     'goalSeconds': ?goalSeconds,
     'finished': finished,
+    'roomId': ?roomId,
+    'session': ?session,
     'accumulatedMilliseconds': ?accumulatedMilliseconds,
     if (runningSince case final start?)
       'runningSince': start.toUtc().toIso8601String(),
