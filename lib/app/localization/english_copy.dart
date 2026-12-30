@@ -1,4 +1,6 @@
 const englishCopy = <String, String>{
+  '반갑게 인사해 보세요': 'Say hello',
+  '함께 기다리는 사람': 'Waiting together',
   '시간이 되면 자동으로 기도가 시작돼요.': 'Prayer will begin automatically.',
   '기도 시작까지': 'Prayer starts in',
   '미리 입장하기': 'Enter early',

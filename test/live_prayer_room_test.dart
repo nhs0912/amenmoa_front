@@ -15,6 +15,63 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('waiting room exchanges greetings without joining prayer', (
+    tester,
+  ) async {
+    final methods = <String>[];
+    final api = ApiPrayerTopicRepository(
+      baseUri: Uri.parse('https://amenmoa.example'),
+      accessToken: () async => 'token',
+      isSignedIn: () => true,
+      httpClient: MockClient((request) async {
+        expect(
+          request.url.path,
+          startsWith('/api/v1/prayer-feed/rooms/7/waiting/'),
+        );
+        methods.add(request.method);
+        if (request.method == 'DELETE') return http.Response('', 204);
+        return http.Response(
+          jsonEncode([
+            {
+              'id': '1',
+              'userName': 'me',
+              'mine': true,
+              'greeting': jsonDecode(request.body)['greeting'],
+            },
+            {'id': '2', 'userName': 'hope', 'mine': false, 'greeting': 'SMILE'},
+          ]),
+          200,
+        );
+      }),
+    );
+    final room = PrayerRoom.fromJson({
+      'id': '7',
+      'title': 'test',
+      'activeCount': 0,
+      'open': false,
+      'startsAt': DateTime.now()
+          .add(const Duration(minutes: 5))
+          .toIso8601String(),
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: RoomCountdown(room, repository: api)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('@hope'), findsOneWidget);
+    expect(find.text('😊'), findsNWidgets(2));
+    await tester.ensureVisible(find.text('👋'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('👋'));
+    await tester.pumpAndSettle();
+    expect(find.text('👋'), findsNWidgets(2));
+    await tester.tap(find.text('👋').last);
+    await tester.pumpAndSettle();
+    expect(find.text('👋'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(methods, ['PUT', 'PUT', 'PUT', 'DELETE']);
+  });
+
   test('room session survives a browser journal round trip', () {
     final start = DateTime.utc(2026, 12, 11);
     final draft = PrayerTimerDraft(

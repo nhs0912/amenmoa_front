@@ -65,6 +65,13 @@ class UnavailablePrayerTopicRepository implements PrayerTopicRepository {
 }
 
 /// Domain data goes through amenmoa-back. Supabase only supplies the login token.
+typedef WaitingMember = ({
+  String id,
+  String userName,
+  bool mine,
+  String? greeting,
+});
+
 class ApiPrayerTopicRepository
     implements
         PrayerTopicRepository,
@@ -1104,6 +1111,34 @@ class ApiPrayerTopicRepository
       (await _request('GET', '$_feed/rooms') as List)
           .map((row) => PrayerRoom.fromJson(row as Map<String, dynamic>))
           .toList();
+
+  Future<List<WaitingMember>> waitingRoom(
+    String id,
+    String session,
+    String? greeting,
+  ) async {
+    final rows = await _request(
+      'PUT',
+      '$_feed/rooms/${Uri.encodeComponent(id)}/waiting/$session',
+      body: {'greeting': greeting},
+    ) as List;
+    return [
+      for (final row in rows.cast<Map<String, dynamic>>())
+        (
+          id: row['id'] as String,
+          userName: row['userName'] as String,
+          mine: row['mine'] == true,
+          greeting: row['greeting'] as String?,
+        ),
+    ];
+  }
+
+  Future<void> leaveWaiting(String id, String session) async {
+    await _request(
+      'DELETE',
+      '$_feed/rooms/${Uri.encodeComponent(id)}/waiting/$session',
+    );
+  }
 
   Future<LiveRoomParticipants> loadLiveRoomParticipants(String roomId) async {
     final data = await _request(

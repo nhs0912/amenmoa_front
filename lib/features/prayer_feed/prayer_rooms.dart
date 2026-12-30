@@ -305,8 +305,11 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
     setState(() => _joining = room.id);
     try {
       if (_waiting(room)) {
-        final ready = await Navigator.of(context)
-            .push<bool>(MaterialPageRoute(builder: (_) => RoomCountdown(room)));
+        final ready = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => RoomCountdown(room, repository: repository),
+          ),
+        );
         if (!mounted || ready != true) return;
       }
       await repository.setRoomPresence(room.id, session, true);
@@ -543,7 +546,8 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
 }
 
 class RoomCountdown extends StatefulWidget {
-  const RoomCountdown(this.room, {super.key});
+  const RoomCountdown(this.room, {super.key, this.repository});
+  final PrayerFeedRepository? repository;
   final PrayerRoom room;
   @override
   State<RoomCountdown> createState() => _CountdownState();
@@ -607,7 +611,7 @@ class _CountdownState extends State<RoomCountdown> {
               ),
               const SizedBox(height: 24),
               SizedBox.square(
-                dimension: 226,
+                dimension: 188,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -637,9 +641,200 @@ class _CountdownState extends State<RoomCountdown> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white70, fontSize: 16),
               ),
+              if (widget.repository case final ApiPrayerTopicRepository api)
+                _WaitingList(api, widget.room.id),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _WaitingList extends StatefulWidget {
+  const _WaitingList(this.api, this.roomId);
+  final ApiPrayerTopicRepository api;
+  final String roomId;
+  @override
+  State<_WaitingList> createState() => _WaitingListState();
+}
+
+class _WaitingListState extends State<_WaitingList>
+    with WidgetsBindingObserver {
+  static const greetings = {'WAVE': '👋', 'SMILE': '😊', 'HEART': '💛'};
+  final session = newFeedRequestId();
+  late final Timer poll;
+  List<WaitingMember>? members;
+  String? greeting;
+  bool loading = false, failed = false, closed = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    poll = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
+    unawaited(refresh());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(refresh());
+  }
+
+  Future<void> refresh() async {
+    if (loading || closed) return;
+    loading = true;
+    final sent = greeting;
+    try {
+      final data = await widget.api.waitingRoom(widget.roomId, session, sent);
+      if (!closed) {
+        setState(() {
+          members = data;
+          failed = false;
+        });
+      }
+    } catch (_) {
+      if (!closed) {
+        setState(() {
+          failed = true;
+          members = null;
+        });
+      }
+    } finally {
+      loading = false;
+      if (closed) {
+        await leave();
+      } else if (sent != greeting) {
+        unawaited(refresh());
+      }
+    }
+  }
+
+  Future<void> leave() async {
+    try {
+      await widget.api.leaveWaiting(widget.roomId, session);
+    } catch (_) {
+      // Server leases expire when a browser loses connectivity.
+    }
+  }
+
+  @override
+  void dispose() {
+    closed = true;
+    poll.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    if (!loading) unawaited(leave());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final people = members;
+    return Container(
+      margin: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.all(16),
+      constraints: const BoxConstraints(maxWidth: 460),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.people_outline, color: Colors.white70, size: 21),
+              const SizedBox(width: 8),
+              Expanded(
+                child: UiText(
+                  '함께 기다리는 사람',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (people != null)
+                Text(
+                  '${people.length}',
+                  style: const TextStyle(
+                    color: Color(0xffc6ebae),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (failed)
+            TextButton(
+              onPressed: refresh,
+              child: const UiText(
+                '다시 시도',
+                style: TextStyle(color: Colors.white),
+              ),
+            )
+          else if (people == null)
+            const LinearProgressIndicator()
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 165),
+              child: ListView.builder(
+                shrinkWrap: true,
+                primary: false,
+                itemCount: people.length,
+                itemBuilder: (context, i) {
+                  final person = people[i];
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      radius: 15,
+                      backgroundColor: const Color(0xffc1e9d6),
+                      child: Text(
+                        person.userName.characters.firstOrNull?.toUpperCase() ??
+                            '•',
+                        style: const TextStyle(color: Color(0xff103c32)),
+                      ),
+                    ),
+                    title: Text(
+                      '@${person.userName}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: person.mine
+                            ? const Color(0xffc6ebae)
+                            : Colors.white,
+                        fontSize: 15,
+                      ),
+                    ),
+                    trailing: Text(
+                      greetings[person.greeting] ?? '',
+                      style: const TextStyle(fontSize: 22),
+                    ),
+                  );
+                },
+              ),
+            ),
+          const Divider(color: Colors.white12),
+          const UiText('반갑게 인사해 보세요', style: TextStyle(color: Colors.white70)),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final g in greetings.entries)
+                IconButton(
+                  isSelected: greeting == g.key,
+                  style: IconButton.styleFrom(
+                    backgroundColor: greeting == g.key
+                        ? Colors.white24
+                        : Colors.transparent,
+                  ),
+                  onPressed: () {
+                    setState(() => greeting = greeting == g.key ? null : g.key);
+                    unawaited(refresh());
+                  },
+                  icon: Text(g.value, style: const TextStyle(fontSize: 26)),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
