@@ -142,6 +142,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
 
   void _toggleRecommendations() {
     setState(() => _showRecommendations = !_showRecommendations);
+    unawaited(
+      widget.store.rememberCollapsedMembers(
+        _showRecommendations ? null : _recommendations.map((m) => m.id).toSet(),
+      ),
+    );
   }
 
   Future<void> _loadRecommendations() async {
@@ -155,14 +160,23 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     try {
       final members = await repository.loadRecommendedMembers();
       if (!mounted || generation != _recommendationGeneration) return;
-      setState(
-        () => _recommendations = members
-            .where(
-              (member) =>
-                  !member.mine && !member.followed && !member.privateProfile,
-            )
-            .toList(),
-      );
+      final visible = members
+          .where(
+            (member) =>
+                !member.mine && !member.followed && !member.privateProfile,
+          )
+          .toList();
+      final collapsed = await widget.store.collapsedMemberIds();
+      if (!mounted || generation != _recommendationGeneration) return;
+      final hasNewMember =
+          collapsed != null && visible.any((m) => !collapsed.contains(m.id));
+      if (hasNewMember) {
+        unawaited(widget.store.rememberCollapsedMembers(null));
+      }
+      setState(() {
+        _recommendations = visible;
+        _showRecommendations = collapsed == null || hasNewMember;
+      });
     } on Object {
       // Recommendations are optional and should not block the prayer feed.
     }

@@ -59,6 +59,8 @@ void main() {
   testWidgets(
     'the prayer feed suggests public accounts and follows from a card',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var memberId = '2';
       final store = PrayerStore();
       addTearDown(store.dispose);
       const feed = '/api/v1/prayer-feed';
@@ -84,7 +86,7 @@ void main() {
           final result = switch ((request.method, request.url.path)) {
             ('GET', feed) => {'items': []},
             ('GET', '$feed/members/recommended') => [
-              profile('2', 'grace'),
+              profile(memberId, memberId == '2' ? 'grace' : 'hope'),
               profile('3', 'private-user', privateProfile: true),
             ],
             ('PUT', '$feed/members/2/follow') => () {
@@ -100,14 +102,18 @@ void main() {
           );
         }),
       );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: HomeFeedPage(store: store, repository: repository),
+      Future<void> openFeed(PrayerStore account) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: HomeFeedPage(store: account, repository: repository),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await openFeed(store);
       expect(find.text('함께 기도할 사람'), findsOneWidget);
       expect(find.text('@grace'), findsOneWidget);
       expect(find.text('@private-user'), findsNothing);
@@ -121,6 +127,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('@grace'), findsNothing);
       expect(count, findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      final reopened = PrayerStore();
+      addTearDown(reopened.dispose);
+      await openFeed(reopened);
+      expect(count, findsOneWidget);
+      expect(find.text('@grace'), findsNothing);
+
+      memberId = '4';
+      await tester.pumpWidget(const SizedBox.shrink());
+      await openFeed(reopened);
+      expect(find.text('@hope'), findsOneWidget);
+
+      memberId = '2';
+      await tester.pumpWidget(const SizedBox.shrink());
+      await openFeed(reopened);
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      expect(find.text('@grace'), findsNothing);
       await tester.tap(header);
       await tester.pumpAndSettle();
       expect(find.text('@grace'), findsOneWidget);

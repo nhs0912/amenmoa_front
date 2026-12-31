@@ -258,6 +258,42 @@ class PrayerStore extends ChangeNotifier {
   String name;
   double textScale = 1;
   bool reminders = true;
+  Set<String>? _collapsedMemberIds;
+  bool _loadedCollapse = false;
+
+  Future<Set<String>?> collapsedMemberIds() async {
+    if (!_loadedCollapse) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (!_loadedCollapse) {
+          _collapsedMemberIds = prefs
+              .getStringList(_key('collapsedMemberIds'))
+              ?.toSet();
+          _loadedCollapse = true;
+        }
+      } on Object {
+        // The feed also works without device storage.
+      }
+    }
+    return _collapsedMemberIds;
+  }
+
+  Future<void> rememberCollapsedMembers(Set<String>? ids) async {
+    _loadedCollapse = true;
+    _collapsedMemberIds = ids;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = _key('collapsedMemberIds');
+      if (ids == null) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setStringList(key, ids.toList());
+      }
+    } on Object {
+      // Keep the in-memory preference for this session.
+    }
+  }
+
   FeedNameDisplay feedNameDisplay = FeedNameDisplay.userName;
   PrayerTimerMode prayerTimerMode = PrayerTimerMode.countUp;
   int prayerTimerGoalMinutes = defaultPrayerTimerGoal;
