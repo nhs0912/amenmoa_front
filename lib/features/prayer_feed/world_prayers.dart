@@ -111,7 +111,7 @@ class _WorldPrayersState extends State<WorldPrayers>
     final colors = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: colors.primaryContainer.withValues(alpha: .38),
         borderRadius: BorderRadius.circular(18),
@@ -121,30 +121,18 @@ class _WorldPrayersState extends State<WorldPrayers>
           Icon(Icons.public, color: colors.primary, size: 22),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  line(
-                    '어제까지 전 세계 {count}명 · 총 {time}',
-                    data['people']!,
-                    data['seconds']!,
-                  ),
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  line(
-                    '어제 하루 {count}명 · {time}',
-                    data['yesterdayPeople']!,
-                    data['yesterdaySeconds']!,
-                  ),
-                  style: TextStyle(color: colors.onSurfaceVariant),
-                ),
-              ],
+            child: Text(
+              line(
+                '어제까지 전 세계 {count}명 · 총 {time}',
+                data['people']!,
+                data['seconds']!,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

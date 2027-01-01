@@ -17,6 +17,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+http.Response? _archiveProfile(String path) => switch (path) {
+  '/api/v1/prayer-feed/members/me' => http.Response(
+    '{"id":"15","userName":"me","mine":true,"followed":false,"followers":0,"following":0}',
+    200,
+  ),
+  '/api/v1/prayer-feed/members/15/topics' => http.Response('{"items":[]}', 200),
+  _ => null,
+};
+
 void main() {
   testWidgets(
     'quick compose opens from every main tab and cancel preserves the tab',
@@ -301,17 +310,15 @@ void main() {
       expect(find.text('17'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tap(find.byIcon(Icons.home_outlined).hitTestable().last);
-
-      await tap(find.byType(DropdownButton<FeedSource>));
-      await tap(find.text('하트한 글').last);
+      await tap(find.text('하트 누른 기도'));
       expect(find.text(title), findsOneWidget);
       await tester.longPress(find.byTooltip('반응 선택'));
       await tester.pumpAndSettle();
       await tap(find.textContaining('❤️').last);
       expect(find.text(title), findsNothing);
-      await tap(find.byType(DropdownButton<FeedSource>));
-      await tap(find.text('전체').last);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap(find.byIcon(Icons.home_outlined).hitTestable().last);
       await tap(find.byTooltip('기도제목 메뉴'));
       await tap(find.text('댓글 끄기'));
       await tap(find.byTooltip('댓글 꺼짐'));
@@ -425,7 +432,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(NavigationDestination, '모임'));
+      await tester.tap(find.widgetWithText(NavigationDestination, '함께'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('모임 가입 요청'));
       await tester.pumpAndSettle();
@@ -679,6 +686,9 @@ void main() {
         accessToken: () async => 'test-token',
         isSignedIn: () => true,
         httpClient: MockClient((request) async {
+          if (_archiveProfile(request.url.path) case final profile?) {
+            return profile;
+          }
           if (request.url.path == '/api/v1/prayer-feed/following') {
             return http.Response(
               '[{"id":"42","nickname":"기도친구"}]',
@@ -741,16 +751,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('목표 20분 · 0%'), findsOneWidget);
+      expect(find.byType(DropdownButton<FeedSource>), findsNothing);
       expect(find.text('오늘의 기도제목'), findsOneWidget);
 
-      await tester.tap(find.byType(DropdownButton<FeedSource>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('팔로잉').last);
+      await tester.tap(find.widgetWithText(ChoiceChip, '팔로잉'));
       await tester.pumpAndSettle();
       expect(find.text('친구의 기도'), findsOneWidget);
 
-      await tester.tap(find.text('기도제목 쓰기'));
+      await tester.tap(find.byKey(const ValueKey('quick-compose')));
       await tester.pumpAndSettle();
       expect(
         find.widgetWithText(DropdownButton<FeedVisibility>, '나만 보기'),
@@ -812,7 +820,7 @@ void main() {
       expect(posts.single['tags'], ['감사', '이웃', 'Grace']);
       expect(posts.single.containsKey('groupId'), isFalse);
       expect(sources, ['ALL', 'FOLLOWING', 'ALL']);
-      await tester.tap(find.widgetWithText(FilledButton, '기도 시작'));
+      await tester.tap(find.text('지금 기도하기'));
       await tester.pumpAndSettle();
       expect(find.text('기도바구니'), findsOneWidget);
       await tester.tap(find.text('기도제목 추가'));
@@ -836,6 +844,14 @@ void main() {
       expect(find.text('바구니 기도 시작'), findsOneWidget);
 
       Navigator.of(tester.element(find.byType(SetupPage))).pop();
+      await tester.pumpAndSettle();
+      expect(sources.last, 'ALL');
+      await tester.tap(find.widgetWithText(NavigationDestination, '기도'));
+      await tester.pumpAndSettle();
+      expect(find.text('목표 20분 · 0%'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.person_outline).hitTestable().last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('내 기도'));
       await tester.pumpAndSettle();
       expect(sources.last, 'MINE');
       await tester.scrollUntilVisible(
@@ -876,6 +892,9 @@ void main() {
         final path = request.url.path;
         const feed = '/api/v1/prayer-feed';
         Object response = topic;
+        if (_archiveProfile(request.url.path) case final profile?) {
+          return profile;
+        }
         switch ((request.method, path)) {
           case ('GET', feed):
             final source = request.url.queryParameters['source'];
@@ -976,7 +995,7 @@ void main() {
     expect(heartRequests, ['PUT']);
     expect(find.text('기도제목 상세'), findsNothing);
     final prayerButton = find.ancestor(
-      of: find.text('이 제목으로 기도하기'),
+      of: find.text('함께 기도하기'),
       matching: find.byWidgetPredicate((widget) => widget is FilledButton),
     );
     expect(tester.widget<FilledButton>(prayerButton).onPressed, isNotNull);
@@ -1033,9 +1052,9 @@ void main() {
       await tester.tap(find.byTooltip(label));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.byType(DropdownButton<FeedSource>));
+    await tester.tap(find.byIcon(Icons.person_outline).hitTestable().last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('저장한 글').last);
+    await tester.tap(find.text('저장한 기도'));
     await tester.pumpAndSettle();
     expect(find.text('기도제목 예시'), findsOneWidget);
     expect(find.byTooltip('반응 선택'), findsOneWidget);
@@ -1177,7 +1196,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('이 제목으로 기도하기'));
+    await tester.tap(find.text('함께 기도하기'));
     await tester.pumpAndSettle();
     expect(find.text('기도 타이머 설정'), findsOneWidget);
     await tester.tap(find.text('기도 시작').hitTestable());
@@ -1282,13 +1301,13 @@ void main() {
       expect(find.text('지은희석'), findsOneWidget);
       expect(find.widgetWithText(FeedFollowButton, '팔로우 취소'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('이 제목으로 기도하기'),
+        find.text('함께 기도하기'),
         160,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
       expect(find.text('기도 참여자 총 1명'), findsOneWidget);
-      expect(find.text('이 제목으로 기도하기'), findsOneWidget);
+      expect(find.text('함께 기도하기'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

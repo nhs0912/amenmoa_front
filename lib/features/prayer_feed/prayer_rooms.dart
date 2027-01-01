@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:qr_flutter/qr_flutter.dart';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../app/discovery.dart';
 
@@ -16,6 +16,50 @@ import 'community_picker.dart';
 import 'feed_presentation.dart';
 import 'prayer_feed.dart';
 import 'profile_photo.dart';
+
+Future<void> enterPrayerRoom(
+  BuildContext context,
+  PrayerRoom room,
+  PrayerFeedRepository repository,
+  PrayerStore store,
+) async {
+  final session = newFeedRequestId();
+  try {
+    if (room.startsAt?.isAfter(DateTime.now()) == true) {
+      final ready = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => RoomCountdown(room, repository: repository),
+        ),
+      );
+      if (!context.mounted || ready != true) return;
+    }
+    await repository.setRoomPresence(room.id, session, true);
+    if (!context.mounted) {
+      await repository.setRoomPresence(room.id, session, false);
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => _RoomTimer(
+          room: room,
+          session: session,
+          repository: repository,
+          store: store,
+        ),
+      ),
+    );
+  } on Object catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: UiErrorText(
+            error is PrayerTopicFailure ? error.message : '기도방에 참여하지 못했어요.',
+          ),
+        ),
+      );
+    }
+  }
+}
 
 class PrayerRoomDirectory extends StatefulWidget {
   const PrayerRoomDirectory({
@@ -35,9 +79,9 @@ class PrayerRoomDirectory extends StatefulWidget {
 }
 
 enum _RoomFilter {
+  all('전체'),
   live('라이브 기도방'),
-  goals('목표기도방'),
-  all('전체');
+  goals('목표기도방');
 
   const _RoomFilter(this.label);
   final String label;
@@ -140,7 +184,10 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
         context: context,
         builder: (ctx) {
           Future<void> send(String channel) async {
-            final ok = await shareLink(url, channel);
+            final ok = channel == 'copy'
+                ? await Clipboard.setData(ClipboardData(text: url))
+                      .then((_) => true, onError: (Object _) => false)
+                : await shareLink(url, channel);
             if (!ctx.mounted) return;
             if (ok) Navigator.pop(ctx);
             if (mounted && (!ok || channel == 'copy')) {
@@ -162,12 +209,14 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
               children: [
                 Text(room.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 12),
-                QrImageView(
-                  data: url,
-                  size: 208,
-                  padding: const EdgeInsets.all(20),
-                  backgroundColor: Colors.white,
-                  semanticsLabel: AppCopy.text(context, '기도방 초대 링크'),
+                SizedBox.square(
+                  dimension: 208,
+                  child: QrImageView(
+                    data: url,
+                    padding: const EdgeInsets.all(20),
+                    backgroundColor: Colors.white,
+                    semanticsLabel: AppCopy.text(context, '기도방 초대 링크'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 const UiText('공유 메뉴에서 카카오톡을 선택하거나 링크를 복사해 보내세요.'),
@@ -303,42 +352,9 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
   Future<void> _join(PrayerRoom room) async {
     if (_joining != null) return;
     final repository = widget.repository;
-    final session = newFeedRequestId();
     setState(() => _joining = room.id);
     try {
-      if (_waiting(room)) {
-        final ready = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => RoomCountdown(room, repository: repository),
-          ),
-        );
-        if (!mounted || ready != true) return;
-      }
-      await repository.setRoomPresence(room.id, session, true);
-      if (!mounted) {
-        await repository.setRoomPresence(room.id, session, false);
-        return;
-      }
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => _RoomTimer(
-            room: room,
-            session: session,
-            repository: repository,
-            store: widget.store,
-          ),
-        ),
-      );
-    } on Object catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: UiErrorText(
-              error is PrayerTopicFailure ? error.message : '기도방에 참여하지 못했어요.',
-            ),
-          ),
-        );
-      }
+      await enterPrayerRoom(context, room, repository, widget.store);
     } finally {
       if (mounted) {
         setState(() => _joining = null);
@@ -450,19 +466,6 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                       Expanded(child: heading(room.title)),
                       if (room.live && room.goalMinutes == null)
                         const _LiveBadge(),
-                      if (widget.repository
-                          case final ApiPrayerTopicRepository api
-                          when kIsWeb &&
-                              const bool.fromEnvironment('INVITES_ENABLED') &&
-                              room.mine &&
-                              !room.restricted)
-                        IconButton(
-                          tooltip: AppCopy.text(context, '기도방 초대 링크'),
-                          onPressed: _managing == null
-                              ? () => _link(room, api)
-                              : null,
-                          icon: const Icon(Icons.share_outlined),
-                        ),
                       if (room.mine)
                         PopupMenuButton<String>(
                           tooltip: AppCopy.text(context, '기도방 관리'),
@@ -515,29 +518,41 @@ class _PrayerRoomDirectoryState extends State<PrayerRoomDirectory> {
                       '종료 {time}',
                       values: {'time': _timeLabel(context, end)},
                     ),
-                  if (room.open || _waiting(room)) ...[
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (room.open || _waiting(room))
+                        FilledButton(
+                          onPressed: _joining == null
+                              ? () => _join(room)
+                              : null,
+                          child: UiText(
+                            _joining == room.id
+                                ? '참여 중'
+                                : _waiting(room)
+                                ? '미리 입장하기'
+                                : '지금 입장하기',
                           ),
                         ),
-                        onPressed: _joining == null ? () => _join(room) : null,
-                        icon: const Icon(Icons.volunteer_activism_outlined),
-                        label: UiText(
-                          _joining == room.id
-                              ? '참여 중'
-                              : _waiting(room)
-                              ? '미리 입장하기'
-                              : '같이 기도하기',
+                      if (widget.repository
+                          case final ApiPrayerTopicRepository api
+                          when room.mine &&
+                              !room.restricted &&
+                              const bool.fromEnvironment(
+                                'INVITES_ENABLED',
+                                defaultValue: true,
+                              ))
+                        OutlinedButton.icon(
+                          onPressed: _managing == null
+                              ? () => _link(room, api)
+                              : null,
+                          icon: const Icon(Icons.qr_code),
+                          label: const UiText('QR 초대'),
                         ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ],
               ),
             ),

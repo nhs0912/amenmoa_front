@@ -5,6 +5,7 @@ import 'member_safety.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import 'world_prayers.dart';
+import 'prayer_rooms.dart';
 import '../../app/discovery.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +52,9 @@ class HomeFeedPage extends StatefulWidget {
     super.key,
     required this.store,
     required this.repository,
-    this.nickname,
+    this.archive,
+    this.showQuickPrayer = true,
+    this.onLiveChanged,
     this.onOpenConnections,
     this.onViewRecords,
     this.group,
@@ -61,7 +64,9 @@ class HomeFeedPage extends StatefulWidget {
 
   final PrayerStore store;
   final PrayerFeedRepository? repository;
-  final String? nickname;
+  final FeedSource? archive;
+  final bool showQuickPrayer;
+  final ValueChanged<bool>? onLiveChanged;
   final VoidCallback? onOpenConnections;
   final VoidCallback? onViewRecords;
   final FeedGroup? group;
@@ -73,7 +78,7 @@ class HomeFeedPage extends StatefulWidget {
 
 class _HomeFeedPageState extends State<HomeFeedPage>
     with WidgetsBindingObserver {
-  FeedSource _source = FeedSource.all;
+  late FeedSource _source = widget.archive ?? FeedSource.all;
   List<FeedTopic> _topics = [];
   List<FeedMember> _recommendations = [];
   bool _showRecommendations = true;
@@ -85,13 +90,117 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   bool _loading = false;
   int _loadGeneration = 0;
   late final Timer _clock;
+  bool get _home =>
+      widget.archive == null && widget.group == null && widget.topicId == null;
+  PrayerRoom? _live;
+  bool _joining = false, _needsConnections = false;
+  int _roomGeneration = 0;
+  Future<void> _loadLive() async {
+    final repository = widget.repository;
+    if (!_home || repository == null) return;
+    final generation = ++_roomGeneration;
+    PrayerRoom? live;
+    try {
+      final rooms = await repository.loadRooms();
+      live = rooms
+          .where(
+            (room) =>
+                room.live &&
+                room.goalMinutes == null &&
+                (room.endsAt?.isAfter(DateTime.now()) ?? true),
+          )
+          .firstOrNull;
+    } on Object {
+      // A failed room lookup must not prevent browsing the feed.
+    }
+    if (mounted && generation == _roomGeneration) {
+      setState(() => _live = live);
+      widget.onLiveChanged?.call(live != null);
+    }
+  }
+
+  Future<void> _checkConnections() async {
+    final repository = widget.repository;
+    if (!_home || repository == null || widget.onOpenConnections == null) {
+      return;
+    }
+    try {
+      final empty =
+          (await repository.loadGroups()).isEmpty &&
+          (await repository.loadFollowing()).isEmpty;
+      if (mounted) setState(() => _needsConnections = empty);
+    } on Object {
+      // Only suggest connecting when both lists are known to be empty.
+    }
+  }
+
+  Future<void> _enter(PrayerRoom room) async {
+    if (_joining) return;
+    setState(() => _joining = true);
+    try {
+      await enterPrayerRoom(context, room, widget.repository!, widget.store);
+    } finally {
+      if (mounted) {
+        setState(() => _joining = false);
+        unawaited(_loadLive());
+      }
+    }
+  }
+
+  Widget _banner(PrayerRoom room) => Material(
+    color: forest,
+    borderRadius: BorderRadius.circular(12),
+    child: Padding(
+      padding: const EdgeInsetsDirectional.only(start: 12),
+      child: Row(
+        spacing: 8,
+        children: [
+          const Text(
+            'LIVE',
+            style: TextStyle(
+              color: Color(0xFFD9E8AF),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              room.title,
+              style: const TextStyle(color: Colors.white),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Flexible(
+            child: UiText(
+              '{count}명',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              values: {'count': room.activeCount},
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+          TextButton(
+            onPressed: _joining ? null : () => _enter(room),
+            style: TextButton.styleFrom(foregroundColor: sage),
+            child: const UiText('입장'),
+          ),
+        ],
+      ),
+    ),
+  );
 
   @override
   void initState() {
     super.initState();
     safetyRevision.addListener(_safetyChanged);
     WidgetsBinding.instance.addObserver(this);
-    _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) {
+      setState(() {});
+      unawaited(_loadLive());
+    });
+    unawaited(_loadLive());
+    unawaited(_checkConnections());
     unawaited(_load());
     unawaited(_loadRecommendations());
   }
@@ -135,8 +244,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
     await Future.wait([
       _load(),
       _loadRecommendations(),
-      if (widget.topicId == null && widget.group == null)
-        widget.store.refreshGoal(),
+      _loadLive(),
+      _checkConnections(),
     ]);
   }
 
@@ -151,7 +260,8 @@ class _HomeFeedPageState extends State<HomeFeedPage>
 
   Future<void> _loadRecommendations() async {
     final repository = widget.repository;
-    if (widget.group != null ||
+    if (widget.archive != null ||
+        widget.group != null ||
         widget.topicId != null ||
         repository is! ApiPrayerTopicRepository) {
       return;
@@ -253,7 +363,9 @@ class _HomeFeedPageState extends State<HomeFeedPage>
       ),
     );
     if (!mounted || posted != true) return;
-    if (editing != null || _source == FeedSource.all) {
+    if (widget.archive != null ||
+        editing != null ||
+        _source == FeedSource.all) {
       await _load();
     } else {
       _select(FeedSource.all);
@@ -796,11 +908,10 @@ class _HomeFeedPageState extends State<HomeFeedPage>
 
   void _basketTopicPublished(FeedTopic topic) {
     if (!mounted || widget.topicId != null) return;
-    final source = topic.visibility == FeedVisibility.private
-        ? FeedSource.mine
-        : FeedSource.all;
-    if (widget.group == null && _source != source) {
-      _select(source);
+    if (widget.archive == null &&
+        widget.group == null &&
+        _source != FeedSource.all) {
+      _select(FeedSource.all);
     } else {
       unawaited(_load());
     }
@@ -922,14 +1033,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final gutter = pageGutter(constraints.maxWidth);
-      final compactHeader =
-          constraints.maxWidth < 500 &&
-          MediaQuery.textScalerOf(context).scale(14) >= 19;
       final topics = _topics;
       final hasFeed = widget.repository != null;
       final isGroup = widget.group != null;
       final isDetail = widget.topicId != null;
-      return RefreshIndicator(
+      final feed = RefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -938,22 +1046,61 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 12),
               sliver: SliverList.list(
                 children: [
-                  if (!isGroup && !isDetail) ...[
-                    if (!compactHeader) const _PrayerLandscape(),
-                    _PrayerSummary(
-                      store: widget.store,
-                      nickname: widget.nickname,
-                      repository: widget.repository,
-                      onPublished: _basketTopicPublished,
-                      onViewRecords: widget.onViewRecords,
+                  if (_home) const WorldPrayers(),
+                  if (hasFeed && _home)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              spacing: 6,
+                              children: [
+                                for (final (source, title) in const [
+                                  (FeedSource.all, '전체'),
+                                  (FeedSource.groups, '내 모임'),
+                                  (FeedSource.following, '팔로잉'),
+                                ])
+                                  ChoiceChip(
+                                    showCheckmark: false,
+                                    shape: const StadiumBorder(),
+                                    selectedColor: forest,
+                                    labelStyle: _source == source
+                                        ? const TextStyle(color: Colors.white)
+                                        : null,
+                                    label: UiText(title),
+                                    selected: _source == source,
+                                    onSelected: (_) => _select(source),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: AppCopy.text(context, '피드 새로고침'),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _loading ? null : _refresh,
+                          icon: const Icon(Icons.refresh, size: 20),
+                        ),
+                      ],
                     ),
-                    const WorldPrayers(),
-                    if (widget.store.error case final message?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: UiErrorText(message),
+                  if (_live case final room?) _banner(room),
+                  if (_needsConnections)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: widget.onOpenConnections,
+                        icon: const Icon(Icons.group_add_outlined),
+                        label: const UiText('우리 소그룹 연결하기'),
                       ),
-                    SizedBox(height: compactHeader ? 12 : 24),
+                    ),
+                  if (_home && widget.store.error != null)
+                    UiErrorText(widget.store.error!),
+                  if (!hasFeed && _home) ...[
+                    uiHeading('기도 피드'),
+                    if (widget.store.loaded && widget.store.entries.isEmpty)
+                      uiNote('첫 기도를 시작해 보세요'),
                   ],
                   if (widget.group case final group?) ...[
                     OutlinedButton.icon(
@@ -968,7 +1115,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                     ),
                     const SizedBox(height: 16),
                   ],
-                  if (!isDetail)
+                  if (isGroup)
                     SizedBox(
                       width: double.infinity,
                       child: Wrap(
@@ -978,7 +1125,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            AppCopy.text(context, isGroup ? '모임 피드' : '기도 피드'),
+                            AppCopy.text(context, '모임 피드'),
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
@@ -1016,12 +1163,11 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                                   ),
                                   label: const UiText('기도제목 쓰기'),
                                 ),
-                              if (isGroup)
-                                IconButton(
-                                  tooltip: AppCopy.text(context, '피드 새로고침'),
-                                  onPressed: _loading ? null : _load,
-                                  icon: const Icon(Icons.refresh),
-                                ),
+                              IconButton(
+                                tooltip: AppCopy.text(context, '피드 새로고침'),
+                                onPressed: _loading ? null : _load,
+                                icon: const Icon(Icons.refresh),
+                              ),
                             ],
                           ),
                         ],
@@ -1040,103 +1186,6 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                       onProfile: _openMember,
                       onFollow: (id) => _setFollowing(id, true),
                     ),
-                  if (hasFeed && !isGroup && !isDetail) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        for (final (source, title) in [
-                          (FeedSource.all, '기도 나눔'),
-                          (FeedSource.groups, '내 모임 소식'),
-                        ])
-                          Expanded(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                border: Border(
-                                  bottom: BorderSide(
-                                    color: _source == source
-                                        ? Theme.of(context).colorScheme.primary
-                                        : const Color(0xFFE3DDD1),
-                                    width: _source == source ? 2.5 : 1,
-                                  ),
-                                ),
-                              ),
-                              child: TextButton(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: _source == source
-                                      ? Theme.of(context).colorScheme.primary
-                                      : Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                ),
-                                onPressed: () => _select(source),
-                                child: UiText(
-                                  title,
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: _source == source
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: const Color(0xFFE3DDD0)),
-                          ),
-                          child: DropdownButton<FeedSource>(
-                            value: _source,
-                            isDense: true,
-                            underline: const SizedBox.shrink(),
-                            icon: const Icon(
-                              Icons.arrow_drop_down,
-                              size: 20,
-                              color: forest,
-                            ),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            items: [
-                              for (final source in FeedSource.values)
-                                DropdownMenuItem(
-                                  value: source,
-                                  child: UiText(source.label),
-                                ),
-                            ],
-                            onChanged: (source) {
-                              if (source != null) _select(source);
-                            },
-                          ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          tooltip: AppCopy.text(context, '피드 새로고침'),
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _loading ? null : _load,
-                          icon: const Icon(Icons.refresh, size: 20),
-                        ),
-                      ],
-                    ),
-                  ],
                   const SizedBox(height: 8),
                   if (_loading && topics.isEmpty)
                     const LinearProgressIndicator(),
@@ -1283,7 +1332,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 widget.answerId == null)
               answerSection(topics.first, gutter),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
+              padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _home ? 96 : 24),
               sliver: SliverList.list(
                 children: [
                   if (_error case final message?) ...[
@@ -1308,70 +1357,55 @@ class _HomeFeedPageState extends State<HomeFeedPage>
           ],
         ),
       );
+      if (!_home) return feed;
+      final store = widget.store;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          feed,
+          PositionedDirectional(
+            bottom: 16,
+            end: gutter,
+            child: SafeArea(
+              top: false,
+              child: FloatingActionButton.extended(
+                isExtended:
+                    widget.showQuickPrayer &&
+                    MediaQuery.textScalerOf(context).scale(16) *
+                                AppCopy.text(
+                                  context,
+                                  '지금 기도하기',
+                                ).characters.length +
+                            88 <
+                        constraints.maxWidth - gutter * 2,
+                tooltip: AppCopy.text(context, '지금 기도하기'),
+                backgroundColor: forest,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const UiText('지금 기도하기'),
+                onPressed: () => openPage(
+                  context,
+                  SetupPage(
+                    store: store,
+                    initialTitle:
+                        store.loaded &&
+                            !store.recordsLoading &&
+                            store.recordError == null &&
+                            store.entries.isEmpty
+                        ? '첫 기도'
+                        : null,
+                    onViewRecords: widget.onViewRecords,
+                    repository: widget.repository,
+                    onPublished: _basketTopicPublished,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
     },
   );
-}
-
-class _PrayerLandscape extends StatelessWidget {
-  const _PrayerLandscape();
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 86,
-    child: CustomPaint(
-      painter: const _LandscapePainter(),
-      child: const Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(start: 12, end: 70),
-          child: UiText(
-            '함께 기도하고, 끝까지 기도하는\n기도 커뮤니티 아멘모아',
-            style: TextStyle(fontSize: 15, height: 1.55),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _LandscapePainter extends CustomPainter {
-  const _LandscapePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final end = (w - 18).clamp(w * .75, w);
-    final paint = Paint();
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * .24, h)
-        ..cubicTo(w * .45, h * .96, w * .61, h * .60, w * .74, h * .45)
-        ..cubicTo(w * .83, h * .34, w * .92, h * .42, end, h)
-        ..close(),
-      paint..color = const Color(0xFFDDE0D0),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(w * .40, h)
-        ..cubicTo(w * .58, h * .84, w * .72, h * .92, w * .81, h * .62)
-        ..cubicTo(w * .87, h * .43, w * .94, h * .58, end, h)
-        ..close(),
-      paint..color = const Color(0xFFA9B395),
-    );
-    final x = w * .84;
-    canvas.drawLine(
-      Offset(x, h * .28),
-      Offset(x, h * .51),
-      paint
-        ..color = const Color(0xFF637453)
-        ..strokeWidth = 1.5,
-    );
-    canvas.drawLine(Offset(x - 6, h * .36), Offset(x + 6, h * .36), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _LandscapePainter oldDelegate) => false;
 }
 
 class _GroupMembersDialog extends StatelessWidget {
@@ -1711,207 +1745,6 @@ class _RecommendedPrayerMembers extends StatelessWidget {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrayerSummary extends StatelessWidget {
-  const _PrayerSummary({
-    required this.store,
-    this.nickname,
-    this.repository,
-    this.onPublished,
-    this.onViewRecords,
-  });
-  final PrayerStore store;
-  final String? nickname;
-  final PrayerFeedRepository? repository;
-  final ValueChanged<FeedTopic>? onPublished;
-  final VoidCallback? onViewRecords;
-
-  @override
-  Widget build(BuildContext context) {
-    final seconds = store.todaySeconds;
-    final goal = store.dailyPrayerGoalMinutes;
-    final progress = goal > 0 ? (seconds / (goal * 60)).clamp(0.0, 1.0) : 0.0;
-    final percent = (progress * 100).floor();
-    final firstPrayer =
-        store.loaded &&
-        !store.recordsLoading &&
-        store.recordError == null &&
-        store.entries.isEmpty;
-    final start = FilledButton.icon(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 46),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        backgroundColor: forest,
-        foregroundColor: Colors.white,
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
-      ),
-      onPressed: () => openPage(
-        context,
-        SetupPage(
-          store: store,
-          initialTitle: firstPrayer ? '첫 기도' : null,
-          onViewRecords: onViewRecords,
-          repository: repository,
-          onPublished: onPublished,
-        ),
-      ),
-      icon: const Icon(Icons.play_circle_fill, size: 20),
-      label: const UiText('기도 시작'),
-    );
-    return Paper(
-      color: const Color(0xFFF6F1E6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const UiText(
-                      '오늘 내가 모은 기도',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (nickname case final name? when !firstPrayer)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: UiText(
-                          '{name}님',
-                          values: {'name': name},
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                PopupMenuButton<int>(
-                  tooltip: AppCopy.text(context, '하루 기도 목표'),
-                  initialValue: goal,
-                  onSelected: (minutes) {
-                    unawaited(store.setDailyPrayerGoal(minutes));
-                  },
-                  itemBuilder: (context) => [
-                    for (final minutes in dailyPrayerGoals)
-                      CheckedPopupMenuItem(
-                        value: minutes,
-                        checked: minutes == goal,
-                        child: UiText(
-                          minutes == 0 ? '설정 안 함' : '{minutes}분',
-                          values: {'minutes': minutes},
-                        ),
-                      ),
-                  ],
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEDE6D7),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: const Color(0xFFDFD6C3)),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.flag_outlined, size: 16, color: forest),
-                        SizedBox(width: 5),
-                        UiText(
-                          '목표 설정',
-                          style: TextStyle(
-                            color: forest,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Icon(Icons.arrow_drop_down, size: 18, color: forest),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final progressBlock = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    prayerDurationText(context, seconds),
-                    style: const TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                      height: 1.2,
-                    ),
-                  ),
-                  if (goal > 0) ...[
-                    const SizedBox(height: 10),
-                    LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 7,
-                      backgroundColor: const Color(0xFFDCE3D3),
-                      color: forest,
-                      borderRadius: BorderRadius.circular(999),
-                      semanticsLabel: AppCopy.text(context, '하루 기도 목표'),
-                      semanticsValue: '$percent%',
-                    ),
-                    const SizedBox(height: 6),
-                    UiText(
-                      percent == 100
-                          ? '목표 {minutes}분 · 달성'
-                          : '목표 {minutes}분 · {percent}%',
-                      values: {'minutes': goal, 'percent': percent},
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ],
-              );
-              final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-              if (constraints.maxWidth < (268 * scale).clamp(268, 440)) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 10,
-                  children: [progressBlock, start],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 14,
-                children: [
-                  Expanded(child: progressBlock),
-                  start,
-                ],
-              );
-            },
-          ),
-          if (firstPrayer) ...[
-            const SizedBox(height: 10),
-            uiHeading('첫 기도를 시작해 보세요'),
-            uiNote('기도를 마치면 오늘 기록에서 확인할 수 있어요.'),
-          ],
         ],
       ),
     );
@@ -2377,7 +2210,7 @@ class FeedTopicCard extends StatelessWidget {
                               .onSecondaryContainer,
                         ),
                         icon: const Icon(Icons.auto_awesome, size: 17),
-                        label: const Text('기도응답 읽기 ›'),
+                        label: const UiText('기도응답 읽기 ›'),
                         onPressed: () => openFeedTopic(
                           context,
                           store: store,
@@ -2521,8 +2354,8 @@ class FeedTopicCard extends StatelessWidget {
                   Row(
                     children: [
                       for (final action in <Widget>[
-                        reactionAction,
-                        commentAction,
+                        if (!isFeedList) reactionAction,
+                        if (!isFeedList) commentAction,
                         ?repostAction,
                         readers,
                         bookmarkAction,
@@ -2628,32 +2461,24 @@ class FeedTopicCard extends StatelessWidget {
                       onTap: onParticipants,
                     ),
                   if (isFeedList)
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFEAF2E5),
-                          foregroundColor: forest,
-                          minimumSize: const Size(double.infinity, 46),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 11,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                          ),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 6,
+                      children: [
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [reactionAction, commentAction],
                         ),
-                        onPressed: onPray,
-                        icon: const Icon(
-                          Icons.volunteer_activism_outlined,
-                          size: 18,
+                        FilledButton.tonal(
+                          onPressed: onPray,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFE5EDD9),
+                            foregroundColor: forest,
+                          ),
+                          child: const UiText('함께 기도하기'),
                         ),
-                        label: const UiText('이 제목으로 기도하기'),
-                      ),
+                      ],
                     )
                   else ...[
                     const SizedBox(height: 4),

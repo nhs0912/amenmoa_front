@@ -12,6 +12,7 @@ import 'group_invitation_list.dart';
 import 'group_requests_page.dart';
 import 'home_feed_page.dart';
 import 'prayer_feed.dart';
+import 'prayer_rooms.dart';
 
 Future<bool?> showCreateGathering(
   BuildContext context,
@@ -27,16 +28,21 @@ class FeedConnectionsPage extends StatefulWidget {
     super.key,
     required this.repository,
     required this.store,
+    this.showRooms = false,
+    this.onSegmentChanged,
   });
 
   final PrayerFeedRepository repository;
   final PrayerStore store;
+  final bool showRooms;
+  final ValueChanged<bool>? onSegmentChanged;
 
   @override
   State<FeedConnectionsPage> createState() => _FeedConnectionsPageState();
 }
 
 class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
+  late bool _rooms = widget.showRooms;
   List<FeedGroup> _groups = [];
   List<FeedGroup> _discover = [];
   bool _loading = false, _working = false;
@@ -262,150 +268,161 @@ class _FeedConnectionsPageState extends State<FeedConnectionsPage> {
   Widget build(BuildContext context) {
     final busy = _working || _loading;
     return PageBody(
-      title: '모임',
+      title: '함께',
       children: [
-        if (_loading) const LinearProgressIndicator(),
-        if (_error case final message?) ...[
-          UiErrorText(message),
-          TextButton(
-            onPressed: busy ? null : _load,
-            child: const UiText('다시 불러오기'),
-          ),
-        ],
-        FilledButton.tonalIcon(
-          onPressed: busy ? null : _showRequests,
-          icon: const Icon(Icons.how_to_reg_outlined),
-          label: const UiText('모임 가입 요청'),
+        TogetherSegments(
+          rooms: _rooms,
+          onChanged: (rooms) {
+            setState(() => _rooms = rooms);
+            widget.onSegmentChanged?.call(rooms);
+          },
         ),
-        uiHeading('가입한 모임'),
-        if (_groups.isEmpty && !_loading && _error == null)
-          uiNote('모임을 만들거나 초대 코드로 가입해 보세요.'),
-        for (final group in _groups)
-          Paper(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Tooltip(
-                message: AppCopy.text(
-                  context,
-                  group.public ? '공개 모임' : '비공개 모임',
-                ),
-                child: Icon(group.public ? Icons.public : Icons.lock_outline),
-              ),
-              title: Text(group.name),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  UiText(group.public ? '공개 · 모임 피드' : '비공개 · 모임 피드'),
-                  if (group.canDelete) _deleteGroup(group),
-                ],
-              ),
-              onTap: busy ? null : () => _openGroup(group),
-              trailing: group.inviteCode == null
-                  ? IconButton(
-                      tooltip: AppCopy.text(context, '모임 나가기'),
-                      icon: const Icon(Icons.exit_to_app),
-                      onPressed: busy
-                          ? null
-                          : () => _remove(
-                              AppCopy.text(context, '{name} 모임에서 나갈까요?', {
-                                'name': group.name,
-                              }),
-                              '나가기',
-                              () => _repository.leaveGroup(group.id),
-                            ),
-                    )
-                  : PopupMenuButton<bool>(
-                      tooltip: AppCopy.text(context, '모임 관리'),
-                      onSelected: (visibility) {
-                        if (!visibility) {
-                          _showInvite(group);
-                        } else {
-                          _remove(
-                            group.public ? '비공개 모임으로 바꿀까요?' : '공개 모임으로 바꿀까요?',
-                            '변경',
-                            () => _repository.setGroupVisibility(
-                              group.id,
-                              !group.public,
-                            ),
-                          );
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(
-                          value: false,
-                          child: UiText('모임 초대 코드'),
-                        ),
-                        PopupMenuItem(
-                          value: true,
-                          child: UiText(group.public ? '비공개로 변경' : '공개로 변경'),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      final created = await showCreateGathering(
-                        context,
-                        _repository,
-                      );
-                      if (mounted && created == true) await _load();
-                    },
-              icon: const Icon(Icons.add),
-              label: const UiText('모임 만들기'),
-            ),
-            OutlinedButton.icon(
-              onPressed: busy
-                  ? null
-                  : () => _enter(
-                      '모임 가입 요청',
-                      '모임장의 초대 코드',
-                      _repository.joinGroup,
-                      maxLength: 32,
-                    ),
-              icon: const Icon(Icons.vpn_key_outlined),
-              label: const UiText('초대 코드로 가입 요청'),
+        if (_rooms)
+          PrayerRoomDirectory(repository: _repository, store: widget.store)
+        else ...[
+          if (_loading) const LinearProgressIndicator(),
+          if (_error case final message?) ...[
+            UiErrorText(message),
+            TextButton(
+              onPressed: busy ? null : _load,
+              child: const UiText('다시 불러오기'),
             ),
           ],
-        ),
-        const Divider(),
-        uiHeading('초대 받은 모임'),
-        GroupInvitationList(repository: _repository, onChanged: _load),
-        uiHeading('공개 모임 둘러보기'),
-        if (_discover.isEmpty && !_loading && _error == null)
-          uiNote('아직 가입할 수 있는 공개 모임이 없어요.'),
-        for (final group in _discover)
-          Paper(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.public),
-              title: Text(group.name),
-              subtitle: group.canDelete ? _deleteGroup(group) : null,
-              trailing: group.pending
-                  ? const UiText('승인 대기 중')
-                  : TextButton(
-                      onPressed: busy
-                          ? null
-                          : () => _remove(
-                              AppCopy.text(context, '{name} 모임에 가입을 요청할까요?', {
-                                'name': group.name,
-                              }),
-                              AppCopy.text(context, '가입 요청'),
-                              () async {
-                                await _repository.joinPublicGroup(group.id);
-                                if (mounted) _submitted();
-                              },
-                            ),
-                      child: const UiText('가입 요청'),
-                    ),
-            ),
+          FilledButton.tonalIcon(
+            onPressed: busy ? null : _showRequests,
+            icon: const Icon(Icons.how_to_reg_outlined),
+            label: const UiText('모임 가입 요청'),
           ),
+          uiHeading('가입한 모임'),
+          if (_groups.isEmpty && !_loading && _error == null)
+            uiNote('모임을 만들거나 초대 코드로 가입해 보세요.'),
+          for (final group in _groups)
+            Paper(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Tooltip(
+                  message: AppCopy.text(
+                    context,
+                    group.public ? '공개 모임' : '비공개 모임',
+                  ),
+                  child: Icon(group.public ? Icons.public : Icons.lock_outline),
+                ),
+                title: Text(group.name),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    UiText(group.public ? '공개 · 모임 피드' : '비공개 · 모임 피드'),
+                    if (group.canDelete) _deleteGroup(group),
+                  ],
+                ),
+                onTap: busy ? null : () => _openGroup(group),
+                trailing: group.inviteCode == null
+                    ? IconButton(
+                        tooltip: AppCopy.text(context, '모임 나가기'),
+                        icon: const Icon(Icons.exit_to_app),
+                        onPressed: busy
+                            ? null
+                            : () => _remove(
+                                AppCopy.text(context, '{name} 모임에서 나갈까요?', {
+                                  'name': group.name,
+                                }),
+                                '나가기',
+                                () => _repository.leaveGroup(group.id),
+                              ),
+                      )
+                    : PopupMenuButton<bool>(
+                        tooltip: AppCopy.text(context, '모임 관리'),
+                        onSelected: (visibility) {
+                          if (!visibility) {
+                            _showInvite(group);
+                          } else {
+                            _remove(
+                              group.public ? '비공개 모임으로 바꿀까요?' : '공개 모임으로 바꿀까요?',
+                              '변경',
+                              () => _repository.setGroupVisibility(
+                                group.id,
+                                !group.public,
+                              ),
+                            );
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: false,
+                            child: UiText('모임 초대 코드'),
+                          ),
+                          PopupMenuItem(
+                            value: true,
+                            child: UiText(group.public ? '비공개로 변경' : '공개로 변경'),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final created = await showCreateGathering(
+                          context,
+                          _repository,
+                        );
+                        if (mounted && created == true) await _load();
+                      },
+                icon: const Icon(Icons.add),
+                label: const UiText('모임 만들기'),
+              ),
+              OutlinedButton.icon(
+                onPressed: busy
+                    ? null
+                    : () => _enter(
+                        '모임 가입 요청',
+                        '모임장의 초대 코드',
+                        _repository.joinGroup,
+                        maxLength: 32,
+                      ),
+                icon: const Icon(Icons.vpn_key_outlined),
+                label: const UiText('초대 코드로 가입 요청'),
+              ),
+            ],
+          ),
+          const Divider(),
+          uiHeading('초대 받은 모임'),
+          GroupInvitationList(repository: _repository, onChanged: _load),
+          uiHeading('공개 모임 둘러보기'),
+          if (_discover.isEmpty && !_loading && _error == null)
+            uiNote('아직 가입할 수 있는 공개 모임이 없어요.'),
+          for (final group in _discover)
+            Paper(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.public),
+                title: Text(group.name),
+                subtitle: group.canDelete ? _deleteGroup(group) : null,
+                trailing: group.pending
+                    ? const UiText('승인 대기 중')
+                    : TextButton(
+                        onPressed: busy
+                            ? null
+                            : () => _remove(
+                                AppCopy.text(context, '{name} 모임에 가입을 요청할까요?', {
+                                  'name': group.name,
+                                }),
+                                AppCopy.text(context, '가입 요청'),
+                                () async {
+                                  await _repository.joinPublicGroup(group.id);
+                                  if (mounted) _submitted();
+                                },
+                              ),
+                        child: const UiText('가입 요청'),
+                      ),
+              ),
+            ),
+        ],
       ],
     );
   }

@@ -9,7 +9,6 @@ import 'browser_history.dart';
 import 'discovery.dart';
 import '../features/prayer_feed/prayer_rooms.dart';
 import 'web_app_features.dart';
-import 'theme/theme_toggle_button.dart';
 import '../features/auth/presentation/brand_logo.dart';
 import '../features/auth/presentation/device_page.dart';
 import '../features/experience/experience.dart';
@@ -63,7 +62,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   static const _destinations = [
     NavigationDestination(icon: Icon(Icons.home_outlined), label: '홈'),
-    NavigationDestination(icon: Icon(Icons.groups_outlined), label: '모임'),
+    NavigationDestination(icon: Icon(Icons.groups_outlined), label: '함께'),
     NavigationDestination(
       icon: Icon(Icons.volunteer_activism_outlined),
       label: '기도',
@@ -77,6 +76,8 @@ class _AppShellState extends State<AppShell> {
 
   late final PrayerStore store;
   int selected = 0;
+  bool? _showRooms;
+  bool _hasLive = false;
   int _gatheringGeneration = 0;
   int _recordsVisit = 0;
   int _feedVisit = 0;
@@ -404,8 +405,8 @@ class _AppShellState extends State<AppShell> {
       _headerVisible = true;
       _menuVisible = true;
     });
-    if (value == 0 || value == 3) unawaited(store.refreshGoal());
-    if (value == 3) unawaited(store.refreshRecords());
+    if (value == 0 || value == 2 || value == 3) unawaited(store.refreshGoal());
+    if (value == 2 || value == 3) unawaited(store.refreshRecords());
   }
 
   bool _onScroll(ScrollNotification notification) {
@@ -511,21 +512,34 @@ class _AppShellState extends State<AppShell> {
         key: ValueKey(_feedVisit),
         store: store,
         repository: widget.feedRepository,
-        nickname: widget.accountNickname,
-        onOpenConnections: () => _select(1),
+        showQuickPrayer: _headerVisible,
+        onLiveChanged: (active) => _hasLive = active,
+        onOpenConnections: () {
+          _showRooms = false;
+          _select(1);
+        },
         onViewRecords: () {
           if (mounted) _select(3);
         },
       ),
       1 =>
         widget.feedRepository == null
-            ? GroupsScreen(store: store)
+            ? GroupsScreen(
+                store: store,
+                showRooms: _showRooms ?? false,
+                onSegmentChanged: (rooms) => setState(() => _showRooms = rooms),
+              )
             : FeedConnectionsPage(
                 key: ValueKey(_gatheringGeneration),
+                showRooms: _showRooms ?? _hasLive,
+                onSegmentChanged: (rooms) => _showRooms = rooms,
                 repository: widget.feedRepository!,
                 store: store,
               ),
       2 => PrayerScreen(
+        onViewRecords: () {
+          if (mounted) _select(3);
+        },
         store: store,
         repository: widget.feedRepository,
         onShareTopic: widget.feedRepository == null ? null : _writeTopic,
@@ -610,11 +624,11 @@ class _AppShellState extends State<AppShell> {
                   );
                   if (mounted && created == true) {
                     setState(() => _gatheringGeneration++);
+                    _showRooms = false;
                     _select(1);
                   }
                 },
               ),
-            const ThemeToggleButton(),
             IconButton(
               tooltip: AppCopy.text(context, '알림'),
               onPressed: _openNotifications,

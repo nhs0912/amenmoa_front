@@ -1,6 +1,5 @@
 import 'package:amenmoa_front/app/app_shell.dart';
 import 'package:amenmoa_front/features/experience/experience.dart';
-import 'package:amenmoa_front/features/prayer_feed/home_feed_page.dart';
 import 'package:amenmoa_front/features/prayer_feed/prayer_activity_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,7 +64,7 @@ void main() {
     expect(find.byType(CheckboxListTile), findsNothing);
   });
 
-  testWidgets('home sets a prayer goal and tracks recorded time', (
+  testWidgets('prayer tab sets a prayer goal and tracks recorded time', (
     tester,
   ) async {
     final store = PrayerStore();
@@ -76,15 +75,15 @@ void main() {
         home: Scaffold(
           body: ListenableBuilder(
             listenable: store,
-            builder: (_, _) => HomeFeedPage(store: store, repository: null),
+            builder: (_, _) => PrayerScreen(store: store),
           ),
         ),
       ),
     );
     final gauge = find.byType(LinearProgressIndicator);
-    expect(find.text('오늘 내가 모은 기도'), findsOneWidget);
+    expect(find.text('오늘 기도 시작'), findsOneWidget);
     expect(gauge, findsNothing);
-    await tester.tap(find.text('목표 설정'));
+    await tester.tap(find.byTooltip('하루 기도 목표'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.byWidgetPredicate(
@@ -139,7 +138,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: AppShell()));
     await tester.pumpAndSettle();
     expect(find.text('첫 기도를 시작해 보세요'), findsOneWidget);
-    await tester.tap(find.text('기도 시작'));
+    await tester.tap(find.text('지금 기도하기'));
     await tester.pumpAndSettle();
     expect(find.text('기도 타이머 설정'), findsOneWidget);
     expect(find.text('첫 기도'), findsOneWidget);
@@ -171,8 +170,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('기도').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text('최근 기도 기록'), findsOneWidget);
-    expect(startText, findsOneWidget);
+    expect(find.text('최근 기도 기록'), findsNothing);
+    expect(find.text('타이머 바로 시작'), findsOneWidget);
   });
 
   testWidgets('five storyboard tabs navigate on small and enlarged screens', (
@@ -187,8 +186,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('기도 피드'), findsOneWidget);
     for (final pair in {
-      '모임': '내 그룹',
-      '기도': '마음을 모으는 기도',
+      '함께': '내 그룹',
+      '기도': '오늘 기도 시작',
       '기록': '기도의 발자취',
       '프로필': '내 프로필',
     }.entries) {
@@ -235,7 +234,7 @@ void main() {
     expect(find.text('내 프로필'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.text('마음을 모으는 기도'), findsOneWidget);
+    expect(find.text('오늘 기도 시작'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('기도 피드'), findsOneWidget);

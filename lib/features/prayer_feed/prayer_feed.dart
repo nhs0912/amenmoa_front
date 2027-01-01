@@ -7,10 +7,10 @@ enum FeedSource {
   all('전체'),
   following('팔로잉'),
   groups('모임'),
-  mine('나의 글'),
-  saved('저장한 글'),
+  mine('내 기도'),
+  saved('저장한 기도'),
   reposted('리포스트'),
-  liked('하트한 글');
+  liked('하트 누른 기도');
 
   const FeedSource(this.label);
   final String label;

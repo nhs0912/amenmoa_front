@@ -196,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('닫기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('같이 기도하기'));
+    await tester.tap(find.text('지금 입장하기'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('기도방 친구 초대'), findsOneWidget);
     await tester.tap(find.byTooltip('참여자 2명'));
@@ -290,7 +290,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('같이 기도하기'));
+      await tester.tap(find.text('지금 입장하기'));
       await tester.pumpAndSettle();
 
       // Displays synced live clock around 05:00, not 00:00 or 10:00 countdown.
@@ -365,7 +365,7 @@ void main() {
     expect(find.text('15분 목표 기도방'), findsNothing);
     await tester.tap(find.text('목표기도방'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('같이 기도하기'));
+    await tester.tap(find.text('지금 입장하기'));
     await tester.pumpAndSettle();
 
     expect(find.text('남은 기도 시간'), findsOneWidget);
