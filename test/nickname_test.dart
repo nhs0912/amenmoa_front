@@ -152,6 +152,12 @@ Future<void> disposeApp(
   await repository?.close();
 }
 
+Future<void> expectProfileNickname(WidgetTester tester, String nickname) async {
+  await tester.tap(find.widgetWithText(NavigationDestination, '프로필'));
+  await tester.pumpAndSettle();
+  expect(find.text('@$nickname'), findsOneWidget);
+}
+
 void main() {
   testWidgets('profile edit sends Name and unique userName separately', (
     tester,
@@ -248,10 +254,13 @@ void main() {
       expect(repository.savedNicknames.single, '은혜');
 
       repository.rejectSave = false;
+      // Let the email verification snackbar clear before tapping the bottom navigation.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       await tapVisible(tester, find.byKey(const ValueKey('nickname-submit')));
       expect(find.byType(AppShell), findsOneWidget);
       expect(find.byKey(const ValueKey('nickname-screen')), findsNothing);
-      expect(find.textContaining('은혜님'), findsOneWidget);
+      await expectProfileNickname(tester, '은혜');
       await disposeApp(tester, repository: repository);
     },
   );
@@ -271,7 +280,7 @@ void main() {
       await tapVisible(tester, find.byKey(const ValueKey('nickname-submit')));
       expect(repository.savedNickname, '평안');
       expect(find.byType(AppShell), findsOneWidget);
-      expect(find.textContaining('평안님'), findsOneWidget);
+      await expectProfileNickname(tester, '평안');
       await disposeApp(tester);
     },
   );
@@ -284,14 +293,7 @@ void main() {
       await mountApp(tester, repository);
       expect(find.byType(AppShell), findsOneWidget);
       expect(find.byKey(const ValueKey('nickname-screen')), findsNothing);
-      expect(find.textContaining('하늘님'), findsOneWidget);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text('프로필'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await expectProfileNickname(tester, '하늘');
       expect(find.text('하늘'), findsOneWidget);
       expect(find.text('seoyun@example.com'), findsOneWidget);
       expect(repository.savedNicknames, isEmpty);
@@ -312,13 +314,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('기쁨님'), findsOneWidget);
+      await expectProfileNickname(tester, '기쁨');
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       await mountApp(tester, repository);
       expect(find.byKey(const ValueKey('nickname-screen')), findsNothing);
-      expect(find.textContaining('기쁨님'), findsOneWidget);
+      await expectProfileNickname(tester, '기쁨');
       await disposeApp(tester, repository: repository);
     },
   );

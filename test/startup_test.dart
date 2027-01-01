@@ -224,7 +224,9 @@ void main() {
     );
     await tester.tap(find.text('기기 저장 모드로 둘러보기'));
     await tester.pumpAndSettle();
-    expect(find.text('2분 0초'), findsOneWidget);
+    await tester.tap(find.widgetWithText(NavigationDestination, '기록'));
+    await tester.pumpAndSettle();
+    expect(find.text('2분 0초'), findsWidgets);
 
     await tester.tap(
       find.descendant(
@@ -250,7 +252,9 @@ void main() {
     );
     await tester.tap(find.text('기기 저장 모드로 둘러보기'));
     await tester.pumpAndSettle();
-    expect(find.text('2분 0초'), findsOneWidget);
+    await tester.tap(find.widgetWithText(NavigationDestination, '기록'));
+    await tester.pumpAndSettle();
+    expect(find.text('2분 0초'), findsWidgets);
     final preferences = await SharedPreferences.getInstance();
     final records = jsonDecode(preferences.getString('entries')!) as List;
     expect(records.single['id'], 'saved-prayer');
