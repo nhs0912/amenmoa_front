@@ -43,6 +43,9 @@ void main() {
             reads++;
             return http.Response('{"unreadCount":1}', 200);
           }
+          if (path == '$feed/activity/goal') {
+            return http.Response('{"minutes":10,"history":{}}', 200);
+          }
           if (path == feed) return http.Response('{"items":[]}', 200);
           return http.Response('[]', 200);
         }),

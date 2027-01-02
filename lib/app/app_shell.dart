@@ -352,7 +352,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<void> _checkLogins(ApiPrayerTopicRepository api) async {
     try {
       final rows = await api.devices();
-      final current = rows.firstWhere((r) => r['current'] == true);
+      final current = rows.where((r) => r['current'] == true).firstOrNull;
+      if (current == null) return;
       final prefs = await SharedPreferences.getInstance();
       final key = 'reviewed-login-${current['id']}';
       final seen = prefs.getInt(key) ?? int.parse(current['id'] as String);
