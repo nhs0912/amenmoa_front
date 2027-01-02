@@ -89,6 +89,12 @@ class SupabaseEmailAuthRepository
         ? '${Uri.base.origin}/'
         : 'com.amenmoa.app://auth/callback';
     final auth = client.auth;
+    final oauth = provider == 'apple'
+        ? OAuthProvider.apple
+        : OAuthProvider(provider);
+    final launchMode = !kIsWeb && oauth == OAuthProvider.apple
+        ? LaunchMode.externalApplication
+        : LaunchMode.platformDefault;
     // Supabase appends 'scopes' to Kakao defaults. The OAuth 'scope'
     // parameter replaces them, excluding the unconfigured email consent.
     final queryParams = provider == 'kakao'
@@ -98,12 +104,14 @@ class SupabaseEmailAuthRepository
     try {
       final opened = link
           ? await auth.linkIdentity(
-              OAuthProvider(provider),
+              oauth,
+              authScreenLaunchMode: launchMode,
               redirectTo: redirect,
               queryParams: queryParams,
             )
           : await auth.signInWithOAuth(
-              OAuthProvider(provider),
+              oauth,
+              authScreenLaunchMode: launchMode,
               redirectTo: redirect,
               queryParams: queryParams,
             );

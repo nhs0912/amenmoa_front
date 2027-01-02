@@ -1,4 +1,8 @@
 const englishCopy = <String, String>{
+  '연결과 공유 상태를 확인하고 다시 시도해 주세요.': 'Check your connection and whether this link is still active, then try again.',
+  '함께 기도해 주셔서 감사해요.': 'Thank you for praying together.',
+  '로그인 없이 함께 기도할 수 있어요.': 'You can pray together without signing in.',
+  '기도제목 보기': 'View prayer request',
   '기도타이머': 'Prayer timer',
   '기도피드': 'Prayer feed',
   '나중에': 'Later',

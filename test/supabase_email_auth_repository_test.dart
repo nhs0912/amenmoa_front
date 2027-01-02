@@ -204,7 +204,7 @@ void main() {
     });
   }
 
-  for (final provider in ['google', 'custom:line']) {
+  for (final provider in ['google', 'custom:line', 'apple']) {
     test(
       '$provider linking sends the provider without Kakao scope override',
       () async {
@@ -237,50 +237,40 @@ void main() {
   }
 
   for (final link in [false, true]) {
-    testWidgets(
-      'Google, Kakao, and LINE are enabled while Apple is pending (link: $link)',
-      (tester) async {
-        final auth = (await tester.runAsync(() async => AuthFixture()))!;
-        addTearDown(auth.dispose);
-        if (link) await tester.runAsync(auth.signIn);
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SocialButtons(repository: auth.repository, link: link),
-            ),
+    testWidgets('All OAuth providers are enabled (link: $link)', (
+      tester,
+    ) async {
+      final auth = (await tester.runAsync(() async => AuthFixture()))!;
+      addTearDown(auth.dispose);
+      if (link) await tester.runAsync(auth.signIn);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SocialButtons(repository: auth.repository, link: link),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        FilledButton button(String label) => tester.widget<FilledButton>(
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byWidgetPredicate(
-              (widget) => widget is FilledButton,
-            ),
-          ),
-        );
+      FilledButton button(String label) => tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+        ),
+      );
 
-        final expectedEnabled = link
-            ? ['Google 계정 연결', '카카오톡 계정 연결', 'LINE 계정 연결']
-            : ['Google로 계속하기', '카카오톡으로 계속하기', 'LINE으로 계속하기'];
+      final expectedEnabled = link
+          ? ['Google 계정 연결', '카카오톡 계정 연결', 'LINE 계정 연결', 'Apple 계정 연결']
+          : ['Google로 계속하기', '카카오톡으로 계속하기', 'LINE으로 계속하기', 'Apple로 계속하기'];
 
-        for (final label in expectedEnabled) {
-          expect(button(label).onPressed, isNotNull);
-        }
-
-        final pending = button('Apple · 준비 중');
-        expect(pending.onPressed, isNull);
-        expect(
-          pending.style?.backgroundColor?.resolve({WidgetState.disabled}),
-          const Color(0xFFE9ECEA),
-        );
-      },
-    );
+      for (final label in expectedEnabled) {
+        expect(button(label).onPressed, isNotNull);
+      }
+    });
   }
 
   testWidgets(
-    'LoginScreen shows Google, Kakao, LINE, Email outside in order and only Apple inside expandable tile',
+    'LoginScreen shows all providers before email without an empty expansion tile',
     (tester) async {
       final auth = (await tester.runAsync(() async => AuthFixture()))!;
       addTearDown(auth.dispose);
@@ -303,14 +293,10 @@ void main() {
 
       expect(googleY, lessThan(kakaoY));
       expect(kakaoY, lessThan(lineY));
-      expect(lineY, lessThan(emailY));
-      expect(find.text('Apple · 준비 중'), findsNothing);
-
-      await tester.ensureVisible(find.text('다른 로그인 방법'));
-      await tester.tap(find.text('다른 로그인 방법'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Apple · 준비 중'), findsOneWidget);
+      final appleY = tester.getTopLeft(find.text('Apple로 계속하기')).dy;
+      expect(lineY, lessThan(appleY));
+      expect(appleY, lessThan(emailY));
+      expect(find.text('다른 로그인 방법'), findsNothing);
       expect(find.text('Google로 계속하기'), findsOneWidget);
       expect(find.text('카카오톡으로 계속하기'), findsOneWidget);
       expect(find.text('LINE으로 계속하기'), findsOneWidget);
@@ -354,6 +340,72 @@ void main() {
     expect(find.text('카카오톡 연결됨'), findsNothing);
     expect(find.text('카카오톡 계정 연결'), findsOneWidget);
   });
+
+  test(
+    'Apple relay survives onboarding and respects a separate contact email',
+    () async {
+      const relay = 'member@privaterelay.appleid.com';
+      String? nickname;
+      String? contact;
+      final server = MockClient((request) async {
+        if (request.method == 'PUT') {
+          final data = jsonDecode(request.body) as Map;
+          expect(data.keys, ['nickname']);
+          nickname = data['nickname'] as String;
+        }
+        return response({
+          'supabaseUserId': testUserId,
+          'nickname': nickname ?? '아멘모아 회원',
+          'nicknameRegistered': nickname != null,
+          'contactEmail': contact,
+        });
+      });
+      addTearDown(server.close);
+      final fixture = AuthFixture(
+        nicknameApi: SupabaseNicknameApi(
+          Uri.parse('https://app.example'),
+          client: server,
+        ),
+      );
+      addTearDown(fixture.dispose);
+      final user = userJson(confirmed: false)
+        ..['email'] = relay
+        ..['app_metadata'] = {
+          'provider': 'apple',
+          'providers': ['apple'],
+        }
+        ..['identities'] = [
+          {
+            'provider': 'apple',
+            'id': 'apple',
+            'identity_id': 'apple-id',
+            'user_id': testUserId,
+          },
+        ]
+        ..['user_metadata'] = {'email': relay, 'full_name': 'Apple user'};
+      fixture.route = (request) async => response(user);
+      await fixture.client.auth.recoverSession(
+        jsonEncode(sessionJson()..['user'] = user),
+      );
+      final auth = fixture.repository;
+      expect((await auth.restoreSession())!.hasNickname, isFalse);
+      expect(auth.contactEmail(testUserId), relay);
+      expect(auth.needsContactEmail(testUserId), isFalse);
+      await auth.saveNickname('평안한서윤');
+      expect((await auth.restoreSession())!.hasNickname, isTrue);
+      expect(auth.contactEmail(testUserId), relay);
+      user['user_metadata'] = {'contact_email': 'legacy@example.org'};
+      await fixture.client.auth.recoverSession(
+        jsonEncode(sessionJson()..['user'] = user),
+      );
+      await auth.restoreSession();
+      expect(auth.contactEmail(testUserId), 'legacy@example.org');
+      contact = 'member@example.org';
+      await auth.restoreSession();
+      expect(auth.contactEmail(testUserId), contact);
+      expect(auth.contactEmail('other'), isNull);
+    },
+  );
 
   test('the authenticated nickname API checks, saves, and restores the canonical nickname', () async {
     String? savedNickname;

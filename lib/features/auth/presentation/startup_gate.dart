@@ -6,6 +6,8 @@ import '../../prayer_feed/world_prayers.dart';
 import '../../../app/localization/app_language.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/discovery.dart';
+import '../../../app/native_links.dart';
+import '../../prayer_feed/guest_prayer_page.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../app/theme/theme_toggle_button.dart';
 import '../../../app/web_app_features.dart';
@@ -124,10 +126,24 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
       },
     );
     unawaited(_restore());
+    pendingLink.addListener(_openGuestPrayer);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openGuestPrayer());
+  }
+
+  void _openGuestPrayer() {
+    final link = pendingLink.value;
+    if (!mounted || link == null || link.kind != LinkKind.prayer) return;
+    pendingLink.value = null;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GuestPrayerPage(token: link.token),
+      ),
+    );
   }
 
   @override
   void dispose() {
+    pendingLink.removeListener(_openGuestPrayer);
     if (widget.sessionRepository case final SupabaseEmailAuthRepository repo) {
       repo.onWithdrawalPending = null;
     }
@@ -883,31 +899,12 @@ class LoginScreen extends StatelessWidget {
                   TextButton(onPressed: onRetry, child: const UiText('다시 확인')),
                 ],
                 if (socialRepository case final repository?)
-                  SocialButtons(
-                    repository: repository,
-                    link: false,
-                    enabledOnly: true,
-                  ),
+                  SocialButtons(repository: repository, link: false),
                 _LoginOption(
                   label: '이메일로 로그인',
                   icon: Icons.mail_outlined,
                   onPressed: onEmailLogin,
                 ),
-                if (socialRepository case final repository?)
-                  ExpansionTile(
-                    shape: const Border(),
-                    collapsedShape: const Border(),
-                    tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-                    childrenPadding: const EdgeInsets.only(bottom: 4),
-                    title: const UiText('다른 로그인 방법'),
-                    children: [
-                      SocialButtons(
-                        repository: repository,
-                        link: false,
-                        pendingOnly: true,
-                      ),
-                    ],
-                  ),
                 if (onEmailSignUp != null)
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(

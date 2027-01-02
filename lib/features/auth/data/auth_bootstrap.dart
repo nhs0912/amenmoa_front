@@ -175,7 +175,8 @@ Uri? configuredApiOrigin() {
         : Uri.parse(webOrigin.origin);
   } else if (!kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS)) {
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS)) {
     origin = Uri.parse('https://www.amenmoa.com');
   }
   return origin != null && isSpringApiOrigin(origin) ? origin : null;
