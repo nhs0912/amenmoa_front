@@ -2626,7 +2626,9 @@ Future<void> _sharePrayer(
     return;
   }
   final origin = repository.baseUri;
-  final url = origin.resolve('/api/v1/pray/$token').toString();
+  final url = const {'app.amenmoa.com', 'www.amenmoa.com'}.contains(origin.host)
+      ? Uri.https('www.amenmoa.com', '/pray/$token').toString()
+      : origin.resolve('/api/v1/pray/$token').toString();
   await showModalBottomSheet<void>(
     context: context,
     builder: (sheet) => SafeArea(

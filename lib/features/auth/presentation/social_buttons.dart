@@ -24,14 +24,10 @@ class SocialButtons extends StatefulWidget {
     super.key,
     required this.repository,
     required this.link,
-    this.enabledOnly = false,
-    this.pendingOnly = false,
   });
 
   final SupabaseEmailAuthRepository repository;
   final bool link;
-  final bool enabledOnly;
-  final bool pendingOnly;
 
   @override
   State<SocialButtons> createState() => _SocialButtonsState();
@@ -188,7 +184,7 @@ class _SocialButtonsState extends State<SocialButtons>
     ('apple', 'Apple', 'apple'),
   ];
 
-  static const _enabledProviders = {'google', 'kakao', 'custom:line'};
+  static const _enabledProviders = {'google', 'kakao', 'custom:line', 'apple'};
 
   static ({
     Color background,
@@ -228,9 +224,7 @@ class _SocialButtonsState extends State<SocialButtons>
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final (id, name, logo) in _providers)
-        if ((!widget.enabledOnly || _enabledProviders.contains(id)) &&
-            (!widget.pendingOnly || !_enabledProviders.contains(id)))
-          _buildButton(id, AppCopy.text(context, name), logo),
+        _buildButton(id, AppCopy.text(context, name), logo),
       if (widget.link && _checkFailed)
         TextButton.icon(
           onPressed: _refreshLinkedProviders,

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'localization/app_language.dart';
 import 'browser_history.dart';
 import 'discovery.dart';
+import 'native_links.dart';
 import '../features/prayer_feed/prayer_rooms.dart';
 import 'web_app_features.dart';
 import '../features/auth/presentation/brand_logo.dart';
@@ -155,7 +156,9 @@ class _AppShellState extends State<AppShell> {
       }
     }
     final intent =
-        widget.userId != null && const bool.fromEnvironment('DISCOVERY_ENABLED')
+        kIsWeb &&
+            widget.userId != null &&
+            const bool.fromEnvironment('DISCOVERY_ENABLED')
         ? discoveryIntent()
         : null;
     final reviewId = kIsWeb ? Uri.base.queryParameters['loginDevice'] : null;
@@ -163,8 +166,13 @@ class _AppShellState extends State<AppShell> {
         kIsWeb &&
         Uri.base.queryParameters['notifications'] == '1' &&
         widget.feedRepository != null;
+    final canOpenInvite =
+        !kIsWeb && widget.userId != null && feed is ApiPrayerTopicRepository;
+    final hasInvite =
+        canOpenInvite && pendingLink.value?.kind == LinkKind.invite;
     final ready = store.load(
-      onResumeTimer: reviewId != null || showNotifications || intent != null
+      onResumeTimer:
+          reviewId != null || showNotifications || intent != null || hasInvite
           ? null
           : (draft) {
               if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
@@ -193,7 +201,14 @@ class _AppShellState extends State<AppShell> {
               );
             },
     );
-    if (intent != null && feed is ApiPrayerTopicRepository) {
+    if (canOpenInvite) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await ready;
+        if (!mounted) return;
+        pendingLink.addListener(_consumeInvite);
+        _consumeInvite();
+      });
+    } else if (intent != null && feed is ApiPrayerTopicRepository) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await ready;
         if (mounted) await _openDiscovery(intent, feed);
@@ -257,6 +272,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    pendingLink.removeListener(_consumeInvite);
     if (_shellRoute case final route?) _browserHistory?.clearTabs(route);
     _notificationPoll?.cancel();
     store.removeListener(_updateTextScale);
@@ -350,6 +366,26 @@ class _AppShellState extends State<AppShell> {
       },
     ),
   );
+
+  bool _openingInvite = false;
+  Future<void> _consumeInvite() async {
+    final link = pendingLink.value;
+    final api = widget.feedRepository;
+    if (_openingInvite ||
+        link == null ||
+        link.kind != LinkKind.invite ||
+        api is! ApiPrayerTopicRepository) {
+      return;
+    }
+    _openingInvite = true;
+    pendingLink.value = null;
+    try {
+      await _openDiscovery('invite=${link.token}', api);
+    } finally {
+      _openingInvite = false;
+      if (mounted && pendingLink.value != null) unawaited(_consumeInvite());
+    }
+  }
 
   Future<void> _openDiscovery(
     String intent,

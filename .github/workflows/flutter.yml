@@ -54,7 +54,11 @@ jobs:
       - run: node --test scripts/*.test.mjs
       - run: flutter test
       - run: flutter build web --release --dart-define-from-file=config/auth.dev.json --dart-define=DISCOVERY_ENABLED=true --dart-define=INVITES_ENABLED=true
+      - run: python3 -m unittest discover -s landing
       - run: python3 landing/build.py && cp -r build/landing build/web/discovery
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ANDROID_SHA256_CERT_FINGERPRINTS: ${{ vars.ANDROID_SHA256_CERT_FINGERPRINTS }}
 
       - name: Read emergency update policy
         id: update-policy
@@ -75,6 +79,7 @@ jobs:
         with:
           name: amenmoa-image
           path: build/web/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 
@@ -128,7 +129,7 @@ for path, lang, suffix in pages:
 <a href="https://www.instagram.com/amenmoa_153/" target="_blank" rel="noopener noreferrer">Instagram · @amenmoa_153</a></footer></div></main></body></html>'''
     (out / lang).mkdir(exist_ok=True)
     (out / ((path or 'index') + '.html')).write_text(html)
-(out/'robots.txt').write_text(f'User-agent: *\nAllow: /\nDisallow: /invite/\nDisallow: /api/\nSitemap: {www}/sitemap.xml\n')
+(out/'robots.txt').write_text(f'User-agent: *\nAllow: /\nDisallow: /invite/\nDisallow: /pray/\nDisallow: /api/\nSitemap: {www}/sitemap.xml\n')
 (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{www}/{p}</loc></url>' for p,_,_ in pages)+'</urlset>')
 for file in ['landing.css','landing.js','continuity.js']:
     shutil.copyfile(source/file,out/file)
@@ -142,3 +143,34 @@ shutil.copyfile(source.parent/'assets/design/prayer-forest.jpg',out/'forest.jpg'
 <h2 lang="ko">사용할 수 없는 초대입니다.</h2><p lang="ko">방장에게 새 링크를 요청하세요.</p>
 <h2 lang="ja">この招待はご利用いただけません。</h2><p lang="ja">主催者に新しいリンクを依頼してください。</p>
 <a href="/">AmenMoa →</a></main></html>""")
+
+
+def build_associations(landing, web):
+    package = 'com.amenmoa.app'
+    team = os.getenv('APPLE_TEAM_ID', '').strip()
+    if team and not re.fullmatch(r'[A-Z0-9]{10}', team):
+        raise ValueError('Invalid APPLE_TEAM_ID')
+    fingerprints = [
+        item.strip().upper()
+        for item in re.split(r'[,\n]', os.getenv('ANDROID_SHA256_CERT_FINGERPRINTS', ''))
+        if item.strip()
+    ]
+    if not all(re.fullmatch(r'(?:[0-9A-F]{2}:){31}[0-9A-F]{2}', fp)
+               for fp in fingerprints):
+        raise ValueError('Invalid ANDROID_SHA256_CERT_FINGERPRINTS')
+    # Empty arrays revoke stale associations on a build without public IDs.
+    statements = [{
+        'relation': ['delegate_permission/common.handle_all_urls'],
+        'target': {'namespace': 'android_app', 'package_name': package,
+                   'sha256_cert_fingerprints': fingerprints},
+    }] if fingerprints else []
+    for root, paths in [(landing, ['/invite/*', '/pray/*']), (web, ['/invite/*'])]:
+        directory = root / '.well-known'
+        directory.mkdir(parents=True, exist_ok=True)
+        details = [{'appID': f'{team}.{package}', 'paths': paths}] if team else []
+        aasa = {'applinks': {'apps': [], 'details': details}}
+        (directory / 'apple-app-site-association').write_text(json.dumps(aasa))
+        (directory / 'assetlinks.json').write_text(json.dumps(statements))
+
+
+build_associations(out, out.parent / 'web')
