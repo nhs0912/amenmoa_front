@@ -37,3 +37,20 @@ test('HTTPS invite path is cleared before OAuth and takes precedence over the fr
   assert.equal(stored.get('amenmoa.discovery'), 'invite=' + token);
   assert.deepEqual(replaced, ['/']);
 });
+
+test('anonymous guest visit is scoped to the app tab and stripped before auth', () => {
+  const id = '01234567-89ab-4000-8000-abcdefabcdef';
+  const stored = new Map();
+  const replaced = [];
+  const visit = (hash, search = '') => vm.runInNewContext(capture, {
+    location: {pathname: '/', hash, search},
+    sessionStorage: {setItem: (key, value) => stored.set(key, value)},
+    history: {replaceState: (_, __, url) => replaced.push(url)},
+  });
+  visit('#guest-visit=invalid');
+  visit('#guest-visit=' + id, '?code=oauth');
+  assert.equal(stored.size, 0);
+  visit('#guest-visit=' + id);
+  assert.equal(stored.get('amenmoa.growth.guest'), id);
+  assert.deepEqual(replaced, ['/']);
+});
