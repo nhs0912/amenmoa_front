@@ -53,7 +53,6 @@ class HomeFeedPage extends StatefulWidget {
     required this.store,
     required this.repository,
     this.archive,
-    this.showQuickPrayer = true,
     this.onLiveChanged,
     this.onOpenConnections,
     this.onViewRecords,
@@ -65,7 +64,6 @@ class HomeFeedPage extends StatefulWidget {
   final PrayerStore store;
   final PrayerFeedRepository? repository;
   final FeedSource? archive;
-  final bool showQuickPrayer;
   final ValueChanged<bool>? onLiveChanged;
   final VoidCallback? onOpenConnections;
   final VoidCallback? onViewRecords;
@@ -1046,7 +1044,56 @@ class _HomeFeedPageState extends State<HomeFeedPage>
               padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 12),
               sliver: SliverList.list(
                 children: [
-                  if (_home) const WorldPrayers(),
+                  if (_home) ...[
+                    const WorldPrayers(),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: FilledButton.icon(
+                        key: const ValueKey('quick-prayer'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(context).brightness == Brightness.light
+                              ? sage
+                              : Theme.of(context)
+                                    .colorScheme
+                                    .secondaryContainer,
+                          foregroundColor:
+                              Theme.of(context).brightness == Brightness.light
+                              ? forest
+                              : Theme.of(context)
+                                    .colorScheme
+                                    .onSecondaryContainer,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          minimumSize: const Size(0, 48),
+                          shape: const StadiumBorder(),
+                        ),
+                        icon: const Icon(
+                          Icons.play_circle_outline_rounded,
+                          size: 22,
+                        ),
+                        label: const UiText('지금 기도하기'),
+                        onPressed: () => openPage(
+                          context,
+                          SetupPage(
+                            store: widget.store,
+                            initialTitle:
+                                widget.store.loaded &&
+                                    !widget.store.recordsLoading &&
+                                    widget.store.recordError == null &&
+                                    widget.store.entries.isEmpty
+                                ? '첫 기도'
+                                : null,
+                            onViewRecords: widget.onViewRecords,
+                            repository: widget.repository,
+                            onPublished: _basketTopicPublished,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (hasFeed && _home)
                     Row(
                       children: [
@@ -1332,7 +1379,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
                 widget.answerId == null)
               answerSection(topics.first, gutter),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _home ? 96 : 24),
+              padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
               sliver: SliverList.list(
                 children: [
                   if (_error case final message?) ...[
@@ -1357,53 +1404,7 @@ class _HomeFeedPageState extends State<HomeFeedPage>
           ],
         ),
       );
-      if (!_home) return feed;
-      final store = widget.store;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          feed,
-          PositionedDirectional(
-            bottom: 16,
-            end: gutter,
-            child: SafeArea(
-              top: false,
-              child: FloatingActionButton.extended(
-                isExtended:
-                    widget.showQuickPrayer &&
-                    MediaQuery.textScalerOf(context).scale(16) *
-                                AppCopy.text(
-                                  context,
-                                  '지금 기도하기',
-                                ).characters.length +
-                            88 <
-                        constraints.maxWidth - gutter * 2,
-                tooltip: AppCopy.text(context, '지금 기도하기'),
-                backgroundColor: forest,
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const UiText('지금 기도하기'),
-                onPressed: () => openPage(
-                  context,
-                  SetupPage(
-                    store: store,
-                    initialTitle:
-                        store.loaded &&
-                            !store.recordsLoading &&
-                            store.recordError == null &&
-                            store.entries.isEmpty
-                        ? '첫 기도'
-                        : null,
-                    onViewRecords: widget.onViewRecords,
-                    repository: widget.repository,
-                    onPublished: _basketTopicPublished,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
+      return feed;
     },
   );
 }
@@ -1918,8 +1919,8 @@ class FeedTopicCard extends StatelessWidget {
         final scaledBody = MediaQuery.textScalerOf(context).scale(14);
         final compact = constraints.maxWidth < 360;
         final largeText = scaledBody >= 18 || constraints.maxWidth < 340;
-        final horizontalPadding = compact ? 16.0 : 20.0;
-        final verticalPadding = compact ? 16.0 : 20.0;
+        final horizontalPadding = compact ? 14.0 : 18.0;
+        final verticalPadding = compact ? 14.0 : 18.0;
         final canFollow = !topic.mine && topic.authorId != null;
 
         final followAction = FeedFollowButton(
@@ -2056,8 +2057,8 @@ class FeedTopicCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x08163F34),
-                blurRadius: 14,
+                color: Color(0x0A163F34),
+                blurRadius: 20,
                 offset: Offset(0, 3),
               ),
             ],
@@ -2067,7 +2068,8 @@ class FeedTopicCard extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
               side: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
+                color: Theme.of(context).colorScheme.outlineVariant
+                    .withValues(alpha: .52),
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -2109,9 +2111,9 @@ class FeedTopicCard extends StatelessWidget {
                         memberId: topic.authorId,
                         version: topic.authorAvatarVersion,
                         onTap: onAuthor,
-                        size: 38,
+                        size: compact ? 40 : 44,
                       ),
-                      const SizedBox(width: 11),
+                      const SizedBox(width: 9),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

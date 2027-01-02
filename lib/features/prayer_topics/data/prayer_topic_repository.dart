@@ -577,6 +577,42 @@ class ApiPrayerTopicRepository
         ) as Map<String, dynamic>,
       );
 
+  String? _registeredPushToken;
+  Future<void> _pushWrite = Future.value();
+
+  Future<void> registerMobilePush(String token, String platform) {
+    return _pushWrite = _pushWrite
+        .then((_) async {
+          if (_registeredPushToken == token || !isAvailable) return;
+          final id = await _installation;
+          if (id == null) return;
+          await _request(
+            'PUT',
+            '$_feed/notifications/device-token',
+            body: {'platform': platform, 'token': token, 'deviceId': id},
+          );
+          _registeredPushToken = token;
+        })
+        .catchError((Object _) {});
+  }
+
+  Future<void> unregisterMobilePush() {
+    return _pushWrite = _pushWrite
+        .then((_) async {
+          final token = _registeredPushToken;
+          if (token == null || !isAvailable) return;
+          final id = await _installation;
+          if (id == null) return;
+          await _request(
+            'DELETE',
+            '$_feed/notifications/device-token',
+            body: {'token': token, 'deviceId': id},
+          );
+          _registeredPushToken = null;
+        })
+        .catchError((Object _) {});
+  }
+
   Future<int> loadUnreadNotifications() async {
     final data = await _request('GET', '$_feed/notifications/unread') as Map;
     return data['unreadCount'] as int;

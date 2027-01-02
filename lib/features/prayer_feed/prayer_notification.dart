@@ -15,6 +15,7 @@ enum PrayerNotificationKind {
   follow('FOLLOW', '새 팔로워가 생겼어요'),
   topicTimerStart('TOPIC_TIMER_START', '누군가 내 기도제목으로 기도를 시작했어요'),
   topicTimerFinish('TOPIC_TIMER_FINISH', '친구가 내 기도제목으로 기도를 마쳤어요'),
+  answerReminder('ANSWER_REMINDER', '그동안의 기도를 돌아볼까요?'),
   prayerAnswer('PRAYER_ANSWER', '함께 기도한 제목에 응답이 왔어요'),
   topicHeart('TOPIC_HEART', '내 기도제목에 새 하트'),
   prayerGoal('PRAYER_GOAL', '기도 목표 달성');

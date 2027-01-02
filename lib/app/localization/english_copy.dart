@@ -1,4 +1,5 @@
 const englishCopy = <String, String>{
+  '그동안의 기도를 돌아볼까요?': 'Would you like to reflect on your prayer?',
   '연결과 공유 상태를 확인하고 다시 시도해 주세요.': 'Check your connection and whether this link is still active, then try again.',
   '함께 기도해 주셔서 감사해요.': 'Thank you for praying together.',
   '로그인 없이 함께 기도할 수 있어요.': 'You can pray together without signing in.',

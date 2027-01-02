@@ -34,6 +34,7 @@ function notificationCopy(payload, language) {
     PRAYER_GOAL: t('기도 목표 달성', 'Prayer goal achieved', '祈りの目標達成'),
     NEW_LOGIN: t('새 기기에서 로그인했어요', 'New device sign-in', '新しい端末からログイン'),
     FOLLOW: t('새 팔로워가 생겼어요', 'You have a new follower', '新しいフォロワー'),
+    ANSWER_REMINDER: t('그동안의 기도를 돌아볼까요?', 'Would you like to reflect on your prayer?', 'これまでの祈りを振り返ってみませんか？'),
     PRAYER_ANSWER: t('함께 기도한 제목에 응답이 왔어요', 'An update on a prayer you prayed for', '一緒に祈った課題に応答がありました'),
     TOPIC_HEART: t('내 기도제목에 새 하트', 'New heart on my prayer', '祈りのリクエストに新しいハート'),
     TAG_COMMENT: t('태그된 기도제목에 새 댓글이 달렸어요', 'New comment on a prayer you’re tagged in', 'タグ付けされた祈りに新しいコメントがあります'),
@@ -79,6 +80,7 @@ function notificationCopy(payload, language) {
         body: t(`${handle} 님이 팔로우했어요.`, `${handle} started following you.`, `${handle} さんがあなたをフォローしました。`),
       };
     }
+    case 'ANSWER_REMINDER':
     case 'PRAYER_ANSWER': return {title, body: subject || ''};
     case 'TOPIC_HEART': {
       const actor = compactText(payload.actor);
