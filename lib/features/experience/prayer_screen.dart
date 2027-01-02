@@ -51,29 +51,38 @@ class _PrayerScreenState extends State<PrayerScreen> {
     await store.save();
   }
 
-  void _start() {
-    final topic = store.prayerBasket[store.quickTopicId];
-    openPage(
-      context,
-      TimerPage(
-        store: store,
-        repository: widget.repository,
-        onViewRecords: widget.onViewRecords,
-        title: topic?.title ?? (store.entries.isEmpty ? '첫 기도' : '오늘의 감사'),
-        body: topic?.body ?? '',
-        topicAuthor: topic == null || topic.author.isEmpty
-            ? null
-            : topic.author,
-        topicId: topic == null ? null : _feedTopicId(topic),
-        kind: topic == null ? '개인 기도' : '기도바구니',
-        timerOptions: (
-          mode: _minutes == 0
-              ? PrayerTimerMode.countUp
-              : PrayerTimerMode.countDown,
-          minutes: _minutes == 0 ? defaultPrayerTimerGoal : _minutes,
+  bool _opening = false;
+
+  Future<void> _start() async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      final topic = store.prayerBasket[store.quickTopicId];
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TimerPage(
+            store: store,
+            repository: widget.repository,
+            onViewRecords: widget.onViewRecords,
+            title: topic?.title ?? (store.entries.isEmpty ? '첫 기도' : '오늘의 감사'),
+            body: topic?.body ?? '',
+            topicAuthor: topic == null || topic.author.isEmpty
+                ? null
+                : topic.author,
+            topicId: topic == null ? null : _feedTopicId(topic),
+            kind: topic == null ? '개인 기도' : '기도바구니',
+            timerOptions: (
+              mode: _minutes == 0
+                  ? PrayerTimerMode.countUp
+                  : PrayerTimerMode.countDown,
+              minutes: _minutes == 0 ? defaultPrayerTimerGoal : _minutes,
+            ),
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _opening = false;
+    }
   }
 
   @override
@@ -122,57 +131,88 @@ class _PrayerScreenState extends State<PrayerScreen> {
           ),
         ),
         children: [
-          Paper(
-            color: forest,
-            onTap: _start,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                if (!store.recordsLoading && store.recordError == null)
-                  UiText(
-                    streak > 0 ? '연속 {days}일째 기도 중' : '오늘의 기도를 시작해 보세요',
-                    values: {'days': streak},
-                    style: const TextStyle(
-                      color: Color(0xFFD9E8AF),
-                      fontWeight: FontWeight.w600,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [forest, Color(0xFF22594A)],
+              ),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(
+                MediaQuery.sizeOf(context).width < 360 ? 16 : 22,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  if (!store.recordsLoading && store.recordError == null)
+                    UiText(
+                      streak > 0 ? '연속 {days}일째 기도 중' : '오늘의 기도를 시작해 보세요',
+                      values: {'days': streak},
+                      style: const TextStyle(
+                        color: Color(0xFFD9E8AF),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  const Row(
+                    children: [
+                      Expanded(
+                        child: UiText(
+                          '오늘 기도 시작',
+                          style: TextStyle(
+                            fontSize: 24,
+                            letterSpacing: -.6,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      ExcludeSemantics(
+                        child: Icon(
+                          Icons.wb_twilight_rounded,
+                          size: 36,
+                          color: Color(0xFFFFD4B7),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (goal > 0) ...[
+                    LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(6),
+                      color: sage,
+                      backgroundColor: Colors.white24,
+                    ),
+                    UiText(
+                      progress == 1
+                          ? '목표 {minutes}분 · 달성'
+                          : '목표 {minutes}분 · {percent}%',
+                      values: {
+                        'minutes': goal,
+                        'percent': (progress * 100).floor(),
+                      },
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                  FilledButton.icon(
+                    onPressed: _start,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFD9E8AF),
+                      foregroundColor: forest,
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                    label: const UiText(
+                      '타이머 바로 시작',
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                const UiText(
-                  '오늘 기도 시작',
-                  style: TextStyle(
-                    fontSize: 23,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                if (goal > 0) ...[
-                  LinearProgressIndicator(
-                    value: progress,
-                    color: sage,
-                    backgroundColor: Colors.white24,
-                  ),
-                  UiText(
-                    progress == 1
-                        ? '목표 {minutes}분 · 달성'
-                        : '목표 {minutes}분 · {percent}%',
-                    values: {
-                      'minutes': goal,
-                      'percent': (progress * 100).floor(),
-                    },
-                    style: const TextStyle(color: Colors.white),
-                  ),
                 ],
-                FilledButton.icon(
-                  onPressed: _start,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFD9E8AF),
-                    foregroundColor: forest,
-                  ),
-                  icon: const Icon(Icons.play_arrow),
-                  label: const UiText('타이머 바로 시작'),
-                ),
-              ],
+              ),
             ),
           ),
           Row(
@@ -205,9 +245,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   labelStyle: minutes == _minutes
                       ? const TextStyle(color: Colors.white)
                       : null,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  shape: const StadiumBorder(),
                   label: minutes == 0
                       ? const UiText('자유')
                       : UiText('{minutes}분', values: {'minutes': minutes}),
@@ -229,6 +267,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
                       : Theme.of(context).colorScheme.outlineVariant,
                 ),
               ),
+              color: topic.id == store.quickTopicId
+                  ? Theme.of(context).colorScheme.secondaryContainer
+                        .withValues(alpha: .6)
+                  : Theme.of(context).colorScheme.surfaceContainerLowest,
               child: RadioListTile<String>(
                 toggleable: true,
                 value: topic.id,

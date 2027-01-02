@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,7 @@ import 'localization/app_language.dart';
 import 'browser_history.dart';
 import 'discovery.dart';
 import 'native_links.dart';
+import 'mobile_push.dart';
 import '../features/prayer_feed/prayer_rooms.dart';
 import 'web_app_features.dart';
 import '../features/auth/presentation/brand_logo.dart';
@@ -32,6 +34,7 @@ class AppShell extends StatefulWidget {
     this.recordRepository,
     this.textScale,
     this.feedRepository,
+    this.mobilePush,
     this.accountEmail,
     this.accountNickname,
     this.accountName,
@@ -47,6 +50,7 @@ class AppShell extends StatefulWidget {
   final PrayerRecordRepository? recordRepository;
   final ValueNotifier<double>? textScale;
   final PrayerFeedRepository? feedRepository;
+  final MobilePushSource? mobilePush;
   final String? accountEmail;
   final String? accountNickname;
   final String? accountName;
@@ -60,7 +64,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   static const _destinations = [
     NavigationDestination(icon: Icon(Icons.home_outlined), label: '홈'),
     NavigationDestination(icon: Icon(Icons.groups_outlined), label: '함께'),
@@ -104,6 +108,44 @@ class _AppShellState extends State<AppShell> {
 
   int _unreadNotifications = 0;
   Timer? _notificationPoll;
+  StreamSubscription<MobilePushEvent>? _pushEvents;
+  MobilePushSource? _push;
+  int _tokenRead = 0;
+
+  Future<void> _syncToken() async {
+    final api = widget.feedRepository;
+    if (api is! ApiPrayerTopicRepository ||
+        widget.userId == null ||
+        widget.signingOut) {
+      return;
+    }
+    final read = ++_tokenRead;
+    try {
+      final token = await _push?.currentToken();
+      if (!mounted ||
+          read != _tokenRead ||
+          widget.signingOut ||
+          token == null ||
+          token.isEmpty) {
+        return;
+      }
+      await api.registerMobilePush(
+        token,
+        defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID',
+      );
+    } on Object {
+      // Retry registration at the next resume without blocking the inbox.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !widget.signingOut) {
+      unawaited(_refreshNotifications());
+      unawaited(_syncToken());
+    }
+  }
+
   int _notificationRefresh = 0;
   final _tabHistory = <int>[];
   BrowserHistory? _browserHistory;
@@ -244,10 +286,34 @@ class _AppShellState extends State<AppShell> {
         unawaited(api.refreshExistingPushKeys());
       }
       unawaited(_refreshNotifications());
-      _notificationPoll = Timer.periodic(
-        const Duration(seconds: 30),
-        (_) => _refreshNotifications(),
-      );
+      if (kIsWeb) {
+        _notificationPoll = Timer.periodic(
+          const Duration(seconds: 30),
+          (_) => _refreshNotifications(),
+        );
+      } else {
+        WidgetsBinding.instance.addObserver(this);
+        if (widget.mobilePush != null ||
+            defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) {
+          _push = widget.mobilePush ?? PlatformMobilePush.instance;
+          _pushEvents = _push!.events.listen((event) {
+            if (!mounted || widget.signingOut) return;
+            switch (event) {
+              case MobilePushEvent.received:
+                unawaited(_refreshNotifications());
+              case MobilePushEvent.tokenChanged:
+                unawaited(_syncToken());
+              case MobilePushEvent.disabled:
+                _tokenRead++;
+                if (feed is ApiPrayerTopicRepository) {
+                  unawaited(feed.unregisterMobilePush());
+                }
+            }
+          });
+          unawaited(_syncToken());
+        }
+      }
     }
   }
 
@@ -275,6 +341,8 @@ class _AppShellState extends State<AppShell> {
     pendingLink.removeListener(_consumeInvite);
     if (_shellRoute case final route?) _browserHistory?.clearTabs(route);
     _notificationPoll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_pushEvents?.cancel());
     store.removeListener(_updateTextScale);
     if (kIsWeb) setWebUpdateGuard(null);
     store.dispose();
@@ -284,7 +352,8 @@ class _AppShellState extends State<AppShell> {
   Future<void> _checkLogins(ApiPrayerTopicRepository api) async {
     try {
       final rows = await api.devices();
-      final current = rows.firstWhere((r) => r['current'] == true);
+      final current = rows.where((r) => r['current'] == true).firstOrNull;
+      if (current == null) return;
       final prefs = await SharedPreferences.getInstance();
       final key = 'reviewed-login-${current['id']}';
       final seen = prefs.getInt(key) ?? int.parse(current['id'] as String);
@@ -548,7 +617,6 @@ class _AppShellState extends State<AppShell> {
         key: ValueKey(_feedVisit),
         store: store,
         repository: widget.feedRepository,
-        showQuickPrayer: _headerVisible,
         onLiveChanged: (active) => _hasLive = active,
         onOpenConnections: () {
           _showRooms = false;

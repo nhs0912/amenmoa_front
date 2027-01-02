@@ -456,6 +456,16 @@ class _StartupGateState extends State<StartupGate> with WidgetsBindingObserver {
 
   Future<void> _exitToLogin({bool remote = false, bool all = false}) async {
     if (_signingOut) return;
+    if (!remote && _session != null) {
+      try {
+        await _feedRepository?.unregisterMobilePush().timeout(
+          const Duration(seconds: 2),
+        );
+      } on TimeoutException {
+        // The session revocation below also removes this device's tokens.
+      }
+      if (!mounted || _signingOut) return;
+    }
     final revoke = remote
         ? null
         : _feedRepository?.revokeDevice(all ? null : 'current');

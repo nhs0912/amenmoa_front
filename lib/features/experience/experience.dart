@@ -686,25 +686,37 @@ class PageBody extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final gutter = pageGutter(constraints.maxWidth);
+      final compact =
+          constraints.maxWidth < 360 || MediaQuery.sizeOf(context).height < 560;
+      final titleWidget = Text(
+        translateTitle ? AppCopy.text(context, title) : title,
+        style: TextStyle(
+          fontSize: compact ? 23 : 26,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.6,
+          height: 1.3,
+        ),
+      );
+      final stackHeader =
+          titleAction != null &&
+          MediaQuery.textScalerOf(context).scale(26) * 9 >
+              constraints.maxWidth - gutter * 2;
       return ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 28),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  translateTitle ? AppCopy.text(context, title) : title,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-              ?titleAction,
-            ],
-          ),
+          if (stackHeader)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [titleWidget, ?titleAction],
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: titleWidget),
+                ?titleAction,
+              ],
+            ),
           if (subtitle != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -713,8 +725,8 @@ class PageBody extends StatelessWidget {
                 style: const TextStyle(color: Color(0xFF6C7E74), height: 1.5),
               ),
             ),
-          const SizedBox(height: 24),
-          ...children.expand((w) => [w, const SizedBox(height: 16)]),
+          SizedBox(height: compact ? 14 : 20),
+          ...children.expand((w) => [w, SizedBox(height: compact ? 12 : 16)]),
         ],
       );
     },
@@ -743,7 +755,8 @@ class Paper extends StatelessWidget {
         : RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
             side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
+              color: Theme.of(context).colorScheme.outlineVariant
+                  .withValues(alpha: .54),
             ),
           ),
     clipBehavior: Clip.antiAlias,
@@ -2510,7 +2523,7 @@ class _TimerPageState extends State<TimerPage>
                     minimumSize: const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
-                  onPressed: completed != null || clock.goalReached
+                  onPressed: finishing || completed != null || clock.goalReached
                       ? null
                       : _togglePause,
                   child: UiText(

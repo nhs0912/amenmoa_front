@@ -222,6 +222,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
               store: widget.store,
             ),
           );
+        case PrayerNotificationKind.answerReminder:
         case PrayerNotificationKind.prayerAnswer:
         case PrayerNotificationKind.tagReaction:
         case PrayerNotificationKind.topicHeart:
@@ -461,6 +462,8 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                       PrayerNotificationKind.follow =>
                         Icons.person_add_alt_1_outlined,
                       PrayerNotificationKind.prayerGoal => Icons.flag_outlined,
+                      PrayerNotificationKind.answerReminder =>
+                        Icons.auto_stories_outlined,
                       PrayerNotificationKind.prayerAnswer =>
                         Icons.auto_awesome_outlined,
                       PrayerNotificationKind.topicHeart =>

@@ -249,17 +249,46 @@ class FeedAvatar extends StatelessWidget {
                   )
                 : fallback,
           );
+    final avatar = Material(
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: photo,
+      ),
+    );
     return SizedBox.square(
       dimension: size,
-      child: Material(
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: photo,
-        ),
-      ),
+      child: size < 36 || onTap == null
+          ? avatar
+          : DecoratedBox(
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [
+                    Color(0xFFF3B89D),
+                    Color(0xFFD8DDAA),
+                    Color(0xFF448671),
+                  ],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(1.6),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.surfaceContainerLowest,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(1.6),
+                    child: avatar,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }
