@@ -62,12 +62,8 @@ void main() {
       push.controller.add(MobilePushEvent.received);
       await tester.pumpAndSettle();
       expect(reads, 2);
-      await tester.binding.handleAppLifecycleStateChanged(
-        AppLifecycleState.paused,
-      );
-      await tester.binding.handleAppLifecycleStateChanged(
-        AppLifecycleState.resumed,
-      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(reads, 3);
       expect(requests, hasLength(1));
