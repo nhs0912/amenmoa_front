@@ -61,15 +61,20 @@ Future<bool> shareLink(String url, String channel) async {
 }
 
 const _visitor = 'amenmoa.growth.visitor';
+const _guest = 'amenmoa.growth.guest';
 const _pending = 'amenmoa.growth.pending';
 
 Future<void> recordGuestVisit() async {
   try {
     final browser = web.window;
     final storage = browser.localStorage;
-    final id = storage.getItem(_visitor) ?? browser.crypto.randomUUID();
-    storage.setItem(_visitor, id);
-    storage.setItem(_pending, id);
+    final guest = browser.sessionStorage.getItem(_guest);
+    final id =
+        guest ?? storage.getItem(_visitor) ?? browser.crypto.randomUUID();
+    if (guest == null) {
+      storage.setItem(_visitor, id);
+      storage.setItem(_pending, id);
+    }
     await browser
         .fetch(
           '/api/v1/discovery/event'.toJS,
@@ -89,7 +94,8 @@ Future<void> recordGuestVisit() async {
 
 String? pendingGrowthVisit() {
   try {
-    return web.window.localStorage.getItem(_pending);
+    return web.window.sessionStorage.getItem(_guest) ??
+        web.window.localStorage.getItem(_pending);
   } on Object {
     return null;
   }
@@ -97,6 +103,7 @@ String? pendingGrowthVisit() {
 
 void clearGrowthVisit() {
   try {
+    web.window.sessionStorage.removeItem(_guest);
     web.window.localStorage.removeItem(_pending);
   } on Object {
     return;
